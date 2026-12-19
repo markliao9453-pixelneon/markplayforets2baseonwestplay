@@ -3,31 +3,6 @@
 What changed in each release of MarkPlay. The newest release's notes are what the app shows when it offers the
 update.
 
-## 2.6.0 (2026-12-20)
-### [zh-TW] 繁體中文
-- **美卡（ATS）原廠中控螢幕與 Road Trip 小車全面支援**：新增接管 Volvo VNL（2018／2025）、Volvo VNR Electric、Kenworth T680（2022）、Freightliner Cascadia（2019／2024）、Western Star 57X／49X、Mack Anthem／Pinnacle、Peterbilt 579，以及 Road Trip DLC（**Ford F-150／Bronco** 與 **Dodge Challenger SRT／Ram 1500** 直立螢幕），完整保留原廠倒車顯影；Ford Mustang／Crown Victoria、Dodge Charger／Viper 支援車內平板掛載。
-- **歐卡（ETS2）Isuzu GIGA 原廠 2-DIN 中控支援與通用平板支架**：接管 Isuzu GIGA 原廠螢幕；新增中控 DIN 懸浮支架（`din_casel`／`din_caser`）與前擋吸盤支架（`set_lglass`），並修復支架破圖與位置偏移。
-- **美卡大空間多聲道音響系統**：新增美卡長頭臥鋪 12 聲道與小車／皮卡 8 聲道空間音場，並修復無 `cab_mark` 模組車轉頭時誤判為車外變悶的問題。
-- **導航縮放、Apple Music 與伴生設定優化**：地圖最大縮放提升至 `21.0`；修正 Apple Music 直播電台暫停、Select 電台網頁備援（含 Shadow DOM）與試聽無聲問題；伴生「設定」新增「遊戲關閉後自動退出」，非地圖 DLC／MOD 不再觸發整張地圖重製。
-
-### [zh-CN] 简体中文
-- **美卡（ATS）原厂中控屏幕与 Road Trip 小车全面支持**：新增接管 Volvo VNL（2018／2025）、Volvo VNR Electric、Kenworth T680（2022）、Freightliner Cascadia（2019／2024）、Western Star 57X／49X、Mack Anthem／Pinnacle、Peterbilt 579，以及 Road Trip DLC（**Ford F-150／Bronco** 与 **Dodge Challenger SRT／Ram 1500** 竖屏），完整保留原厂倒车影像；Ford Mustang／Crown Victoria、Dodge Charger／Viper 支持车内平板挂载。
-- **欧卡（ETS2）Isuzu GIGA 原厂 2-DIN 中控支持与通用平板支架**：接管 Isuzu GIGA 原厂屏幕；新增中控 DIN 悬浮支架（`din_casel`／`din_caser`）与前挡吸盘支架（`set_lglass`），并修复支架破图与位置偏移。
-- **美卡大空间多声道音响系统**：新增美卡长头卧铺 12 声道与小车／皮卡 8 声道空间音场，并修复无 `cab_mark` 模组车转头时误判为车外变闷的问题。
-- **导航缩放、Apple Music 与伴生设置优化**：地图最大缩放提升至 `21.0`；修复 Apple Music 直播电台暂停、Select 电台网页备用（含 Shadow DOM）与试听无声问题；伴生「设置」新增「游戏关闭后自动退出」，非地图 DLC／MOD 不再触发整张地图重制。
-
-### [ja] 日本語
-- **ATS 純正センターディスプレイ＆Road Trip 小型車に全面対応**：Volvo VNL（2018／2025）、Volvo VNR Electric、Kenworth T680（2022）、Freightliner Cascadia（2019／2024）、Western Star 57X／49X、Mack Anthem／Pinnacle、Peterbilt 579、および Road Trip DLC（**Ford F-150／Bronco**・**Dodge Challenger SRT／Ram 1500** 縦型画面）の純正画面に対応（バックカメラ保護付き）。Ford Mustang／Crown Victoria、Dodge Charger／Viper は車内タブレットマウントに対応。
-- **ETS2 Isuzu GIGA 純正 2-DIN 画面対応＆汎用タブレットマウント**：Isuzu GIGA の純正 2-DIN ナビ画面を直出し対応。DIN 浮遊マウント・フロントガラス吸盤マウント（`set_lglass`）を追加し、貫通・位置ズレを修正しました。
-- **ATS ワイドキャビン多チャンネル音響**：北米スリーパー向け 12 スピーカー音響と小型車／ピックアップ向け 8 スピーカー音響を追加し、`cab_mark` のない Mod 車で首振り時に音がこもる不具合を修正しました。
-- **地図ズーム・Apple Music・自動終了の最適化**：地図の最大ズームを `21.0` へ拡大。Apple Music のライブラジオ停止・Select 局 Web フォールバック（Shadow DOM 対応）・試聴無音を修正し、ゲーム終了後の自動終了設定と非マップ Mod の地図再生成防止を追加しました。
-
-### [en] English
-- **ATS Factory Infotainment Screens & Road Trip DLC Support**: Added native screen takeover (preserving parking cameras) for Volvo VNL (2018/2025), Volvo VNR Electric, Kenworth T680 (2022), Freightliner Cascadia (2019/2024), Western Star 57X/49X, Mack Anthem/Pinnacle, Peterbilt 579, plus Road Trip **Ford F-150 / Bronco** and **Dodge Challenger SRT / Ram 1500** (portrait); Ford Mustang / Crown Victoria and Dodge Charger / Viper are supported via the in-cabin tablet mount.
-- **ETS2 Isuzu GIGA 2-DIN Screen & Universal Tablet Mounts**: Added native screen takeover for Isuzu GIGA; added compact DIN (`din_casel`/`din_caser`) and windshield suction (`set_lglass`) mounts with clipping and placement fixes.
-- **ATS Multi-Channel Spatial Audio**: Added 12-speaker sleeper-cab and 8-speaker compact car/pickup speaker layouts, and fixed head-turn audio muffling on unmarked mod trucks.
-- **Map Zoom, Apple Music & Companion Improvements**: Raised map `maxZoom` to `21.0`; fixed Apple Music live radio pause, Select station web fallback (including Shadow DOM), and silent cross-origin previews; added "Auto-exit after game closes" and smarter non-map DLC/MOD rebuild filtering.
-
 ## 2.6.0-beta.7 (2026-12-19)
 ### [zh-TW] 繁體中文
 - **Beta 測試版（地圖最大縮放提升與 Apple Music 試聽有聲修正）**：本版為 Beta 測試版，僅推送給已開啟「接收 Beta 測試版更新」的使用者。
