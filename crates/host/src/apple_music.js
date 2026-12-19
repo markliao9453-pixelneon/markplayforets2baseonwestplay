@@ -1012,6 +1012,22 @@
   // SUBSCRIPTION_ERROR: open the station's official music.apple.com page inside this hidden WebView and click
   // its native Play button so Apple's web player starts the stream with its own entitlement flow.
   const PENDING_STATION_KEY = 'wp_play_station'
+  const queryDeep = (root, selector) => {
+    const direct = root.querySelector(selector)
+    if (direct) return direct
+    for (const el of root.querySelectorAll('*')) {
+      if (el.shadowRoot) {
+        const found = queryDeep(el.shadowRoot, selector)
+        if (found) return found
+      }
+    }
+    return null
+  }
+  const isVisibleButton = (el) => {
+    if (!el || el.disabled) return false
+    const rect = el.getBoundingClientRect?.()
+    return rect ? rect.width > 0 && rect.height > 0 : el.offsetParent !== null
+  }
   const findStationPlayButton = () => {
     const selectors = [
       'main button[data-testid="play-button"]',
@@ -1024,8 +1040,8 @@
       'main .product-page-header button.click-action',
     ]
     for (const selector of selectors) {
-      const el = document.querySelector(selector)
-      if (el && !el.disabled && el.offsetParent !== null) return el
+      const el = queryDeep(document, selector)
+      if (isVisibleButton(el)) return el
     }
     return null
   }

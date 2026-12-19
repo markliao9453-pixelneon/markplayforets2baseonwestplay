@@ -186,10 +186,34 @@ const OB_GPS_GLASS: &[(&str, Glass)] = &[
 /// real shape.
 /// - Isuzu GIGA (`isuzu.giga`, `interior/uk/model.pmg` piece 7): UV u=0.0171..0.9827, v=0.3080..0.7667 (top-down
 ///   0.2333..0.6920), 13.92 x 9.12 cm (1.527:1).
-const GENERIC_GLASS: &[(&str, Glass)] = &[(
-    "isuzu.giga",
-    Glass { left: 0.0122, right: 0.9876, top: 0.1816, bottom: 0.9299, width_cm: 13.92, height_cm: 9.12 },
-)];
+/// - Western Star 49X (`westernstar.49x`): UV u=0.0029..0.9969, v=0.1504..0.8488 (top-down 0.1512..0.8496),
+///   24.07 x 11.68 cm (2.061:1).
+/// - Mack Anthem (`mack.anthem`) & Mack Pinnacle (`mack.pinnacle`): UV u=0.0057..0.9963, v=0.2255..0.7708
+///   (top-down 0.2292..0.7745), 17.63 x 10.29 cm (1.713:1).
+/// - Peterbilt 579 (`peterbilt.579`): UV u=0.0064..0.9936, v=0.1639..0.8361 (top-down 0.1639..0.8361),
+///   13.09 x 7.62 cm (1.718:1).
+const GENERIC_GLASS: &[(&str, Glass)] = &[
+    (
+        "isuzu.giga",
+        Glass { left: 0.0122, right: 0.9876, top: 0.1816, bottom: 0.9299, width_cm: 13.92, height_cm: 9.12 },
+    ),
+    (
+        "westernstar.49x",
+        Glass { left: 0.0, right: 1.0, top: 0.0476, bottom: 1.0, width_cm: 24.07, height_cm: 11.68 },
+    ),
+    (
+        "mack.anthem",
+        Glass { left: 0.0007, right: 1.0, top: 0.1749, bottom: 1.0, width_cm: 17.63, height_cm: 10.29 },
+    ),
+    (
+        "mack.pinnacle",
+        Glass { left: 0.0007, right: 1.0, top: 0.1749, bottom: 1.0, width_cm: 17.63, height_cm: 10.29 },
+    ),
+    (
+        "peterbilt.579",
+        Glass { left: 0.0014, right: 0.9986, top: 0.0684, bottom: 1.0, width_cm: 13.09, height_cm: 7.62 },
+    ),
+];
 
 /// The glass of the screen at layout `index` in the truck `truck_id`, where WestPlay's image covers a shared screen
 /// script and a specific truck's display shows its own sub-rectangle of it (`ob-gps` coaches, or `generic` mod trucks
@@ -313,7 +337,19 @@ pub const TRUCK_UNSUPPORTED: u32 = 2;
 /// those only the Scania S and R's and the S BEV's (the S's 7" display) are WestPlay's. The other layouts are
 /// their own trucks' scripts.
 const SHARED_LAYOUT_TRUCKS: &[(&str, &[&str])] = &[
-    ("generic", &["scania.s_2016", "scania.r_2016", "scania.s_2024e", "isuzu.giga"]),
+    (
+        "generic",
+        &[
+            "scania.s_2016",
+            "scania.r_2016",
+            "scania.s_2024e",
+            "isuzu.giga",
+            "westernstar.49x",
+            "mack.anthem",
+            "mack.pinnacle",
+            "peterbilt.579",
+        ],
+    ),
     // The game's toy GPS (Cabin Accessories), WestPlay's only on Oyuncuyusbis' coaches' Gps parts ([`OB_GPS_GLASS`]).
     ("ob-gps", &["setra516hd", "t16shd", "setradt531", "manlions"]),
 ];
@@ -1277,6 +1313,10 @@ mod tests {
         assert!(screen_supported(generic, "scania.r_2016"));
         assert!(screen_supported(generic, "vehicle.scania.s_2024e"));
         assert!(screen_supported(generic, "vehicle.isuzu.giga"));
+        assert!(screen_supported(generic, "vehicle.westernstar.49x"));
+        assert!(screen_supported(generic, "vehicle.mack.anthem"));
+        assert!(screen_supported(generic, "vehicle.mack.pinnacle"));
+        assert!(screen_supported(generic, "vehicle.peterbilt.579"));
         // The Actros MP4 (and the game's other trucks) name the same stock screen.
         assert!(!screen_supported(generic, "vehicle.mercedes.actros2014"));
         assert!(!screen_supported(generic, "vehicle.volvo.fh16_2012"));
@@ -1355,6 +1395,15 @@ mod tests {
         let giga = page_place(generic, "vehicle.isuzu.giga");
         assert_eq!(giga, place(15, 130, 1250, 540, 819));
         assert!(giga.left + giga.width <= SCREEN_WIDTH && giga.top + giga.rows <= SCREEN_HEIGHT);
+        for truck in [
+            "vehicle.westernstar.49x",
+            "vehicle.mack.anthem",
+            "vehicle.mack.pinnacle",
+            "vehicle.peterbilt.579",
+        ] {
+            let placed = page_place(generic, truck);
+            assert!(placed.left + placed.width <= SCREEN_WIDTH && placed.top + placed.rows <= SCREEN_HEIGHT, "{truck}");
+        }
         // ATS dedicated layouts keep their measured page heights.
         assert_eq!(page_height(index("volvo-vnl-2025")), 712);
         assert_eq!(page_height(index("volvo-vnl-2018")), 768);

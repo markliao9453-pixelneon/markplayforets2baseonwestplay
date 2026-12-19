@@ -195,10 +195,10 @@ pub const ATS_TRUCKS: &[Truck] = &[
         source: Source::Game("westernstar.57x"),
         layout: Some("cascadia-digital"),
     },
-    Truck { id: "western-star-49x", name: "Western Star 49X", source: Source::Game("westernstar.49x"), layout: None },
-    Truck { id: "mack-anthem", name: "Mack Anthem", source: Source::Game("mack.anthem"), layout: None },
-    Truck { id: "mack-pinnacle", name: "Mack Pinnacle", source: Source::Game("mack.pinnacle"), layout: None },
-    Truck { id: "peterbilt-579", name: "Peterbilt 579", source: Source::Game("peterbilt.579"), layout: None },
+    Truck { id: "western-star-49x", name: "Western Star 49X", source: Source::Game("westernstar.49x"), layout: Some("generic") },
+    Truck { id: "mack-anthem", name: "Mack Anthem", source: Source::Game("mack.anthem"), layout: Some("generic") },
+    Truck { id: "mack-pinnacle", name: "Mack Pinnacle", source: Source::Game("mack.pinnacle"), layout: Some("generic") },
+    Truck { id: "peterbilt-579", name: "Peterbilt 579", source: Source::Game("peterbilt.579"), layout: Some("generic") },
     // The Road Trip Ford DLC's cars (`dlc_rt_ford.scs`): the F-150's and the Bronco's own 12" screens are WestPlay's
     // directly (preserving their parking cameras); the Crown Victoria (a 256 x 256 cluster window only) and the Mustang
     // (no screen) use the tablet, on their hanging items or the windscreen's suction mount (`set_lglass`).
@@ -415,7 +415,7 @@ mod tests {
         let fits = fit(Kind::Ats, &files, &["generic", "tablet"], &[], &[]);
         let of = |id: &str| fits.iter().find(|(truck, _)| truck.id == id).unwrap().1;
         assert_eq!(of("volvo-vnl-2018"), Fit::NotYet);
-        assert_eq!(of("mack-anthem"), Fit::NotYet);
+        assert_eq!(of("mack-anthem"), Fit::Ready);
         assert_eq!(of("peterbilt-579"), Fit::NotInGame);
         assert_eq!(of("any-truck-tablet"), Fit::Ready);
         let ready = fit(Kind::Ats, &files, &["volvo-vnl-2018", "tablet"], &[], &[]);
