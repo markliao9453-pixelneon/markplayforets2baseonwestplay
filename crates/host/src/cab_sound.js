@@ -146,11 +146,23 @@ window.westplayCabSound = (media, say) => {
     }
     for (const [name, value] of Object.entries(values)) listener[name].setTargetAtTime(value, currentTime, 0.03)
   }
+  const isCrossOriginNoCors = (el) => {
+    const src = el.currentSrc || el.getAttribute('src') || ''
+    if (!src || src.startsWith('blob:') || src.startsWith('data:') || el.crossOrigin) return false
+    try {
+      return new URL(src, location.href).origin !== location.origin
+    } catch {
+      return false
+    }
+  }
   const wire = () => {
     const video = media()
     // The sound is the page's own until there are speakers to play it (and a head to hear them), a cab's walls
     // to come through, a tone to give it, or its spectrum to measure.
     if (!video || (!audio && !(speakers && head) && !outside && flat() && !spectrumWanted)) return
+    // Chromium mutes cross-origin media elements without CORS when attached to Web Audio; leave them on the
+    // page's own output so previews (e.g. Apple Music 90s previews) still play with sound.
+    if (!sources.has(video) && isCrossOriginNoCors(video)) return
     if (!audio) {
       audio = { context: new AudioContext(), video: null, source: null, nodes: [], meters: null, muffle: null, wired: undefined }
     }

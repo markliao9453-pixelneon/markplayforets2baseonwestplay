@@ -111,7 +111,7 @@ describe('recentring', () => {
 
   it('keeps the following zoom within reach of its speed zoom', () => {
     expect(clampZoomOffset(1)).toBe(1)
-    expect(clampZoomOffset(9)).toBe(2)
+    expect(clampZoomOffset(9)).toBe(3.5)
     expect(clampZoomOffset(-9)).toBe(-4)
   })
 })
@@ -136,7 +136,7 @@ describe('zoomOffsetFor', () => {
     expect(zoomOffsetFor(18.7, 0)).toBeCloseTo(1.5)
     expect(zoomForSpeed(25) + zoomOffsetFor(18.7, 0)).toBeCloseTo(zoomForSpeed(25) + 1.5)
     // No further than the camera may be pulled in or out.
-    expect(zoomOffsetFor(30, 0)).toBe(2)
+    expect(zoomOffsetFor(30, 0)).toBe(3.5)
     expect(zoomOffsetFor(5, 0)).toBe(-4)
   })
 })

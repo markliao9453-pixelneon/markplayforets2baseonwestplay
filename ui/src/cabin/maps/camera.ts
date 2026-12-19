@@ -92,7 +92,7 @@ export const AUTO_RECENTRE_MS = 15_000
  * How far the player may zoom the following camera in or out from its speed-based zoom (zoom levels):
  * pulled out over a region, or in to a junction, without losing the camera's feel for speed.
  */
-export const ZOOM_OFFSET_LIMITS: readonly [number, number] = [-4, 2]
+export const ZOOM_OFFSET_LIMITS: readonly [number, number] = [-4, 3.5]
 
 export function clampZoomOffset(offset: number): number {
   return Math.min(ZOOM_OFFSET_LIMITS[1], Math.max(ZOOM_OFFSET_LIMITS[0], offset))

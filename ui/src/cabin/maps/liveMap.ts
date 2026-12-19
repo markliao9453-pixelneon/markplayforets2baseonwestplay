@@ -111,7 +111,7 @@ let stopTextSize: (() => void) | undefined
 /** Zoom levels per wheel notch (120 units). */
 const WHEEL_ZOOM = 0.5
 const MIN_ZOOM = 9
-const MAX_ZOOM = 19.5
+const MAX_ZOOM = 21.0
 /** How far the truck moves along the route before the route's head is drawn again from it, metres. */
 const ROUTE_HEAD_STEP = 0.5
 

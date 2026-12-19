@@ -3,6 +3,27 @@
 What changed in each release of MarkPlay. The newest release's notes are what the app shows when it offers the
 update.
 
+## 2.6.0-beta.7 (2026-12-19)
+### [zh-TW] 繁體中文
+- **Beta 測試版（地圖最大縮放提升與 Apple Music 試聽有聲修正）**：本版為 Beta 測試版，僅推送給已開啟「接收 Beta 測試版更新」的使用者。
+- **地圖最大比例尺上限調大**：將導航／地圖最大縮放等級由 `19.5` 提升至 `21.0`（跟隨偏移上限由 `+2` 提升至 `+3.5`），在市區路口、交流道與停車時可放大看清更多細節。
+- **修正 Apple Music 無訂閱試聽沒有聲音**：偵測跨網域且未帶 CORS 的試聽串流時自動繞過 Web Audio 靜音限制，讓 90 秒試聽也能正常出聲。
+
+### [zh-CN] 简体中文
+- **Beta 测试版（地图最大缩放提升与 Apple Music 试听有声修复）**：本版为 Beta 测试版，仅推送给已开启「接收 Beta 测试版更新」的用户。
+- **地图最大比例尺上限调大**：将导航／地图最大缩放等级由 `19.5` 提升至 `21.0`（跟随偏移上限由 `+2` 提升至 `+3.5`），在市区路口、立交桥与停车时可放大看清更多细节。
+- **修复 Apple Music 无订阅试听没有声音**：检测跨域且未带 CORS 的试听流时自动绕过 Web Audio 静音限制，让 90 秒试听也能正常出声。
+
+### [ja] 日本語
+- **Beta 先行版（地図の最大ズーム引き上げ・Apple Music 試聴無音の修正）**：本リリースは Beta 先行版です。「Beta 版アップデートを受け取る」をオンにしているユーザーのみに配信されます。
+- **地図の最大拡大スケールを引き上げ**：最大ズームレベルを `19.5` から `21.0` へ（追従オフセット上限を `+2` から `+3.5` へ）拡大し、交差点や車庫入れ時の視認性を向上しました。
+- **Apple Music 試聴再生で音が出ない不具合を修正**：CORS なしのクロスオリジン試聴ストリームを検知した場合に Web Audio のミュート制限を回避し、90 秒プレビューでも音声が再生されるようにしました。
+
+### [en] English
+- **Beta Preview (Higher Map Max Zoom & Apple Music Preview Audio Fix)**: This is a Beta pre-release delivered only to users who opted in to "Receive Beta updates".
+- **Increased Map Max Zoom Scale**: Raised the map `maxZoom` from `19.5` to `21.0` (and follow zoom offset cap from `+2` to `+3.5`) for closer detail at junctions and parking spots.
+- **Fixed Silent Apple Music Previews**: Cross-origin media streams without CORS (such as 90-second previews) now bypass Web Audio capture so Chromium/WebView2 no longer mutes playback.
+
 ## 2.6.0-beta.6 (2026-12-18)
 ### [zh-TW] 繁體中文
 - **Beta 測試版（ATS Dodge / Ram Road Trip DLC 車款支援）**：本版為 Beta 測試版，僅推送給已開啟「接收 Beta 測試版更新」的使用者。
