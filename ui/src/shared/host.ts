@@ -1,4 +1,5 @@
 import type { CustomWallpaper, IconSet } from './customize'
+import type { RadarConfig } from '../cabin/maps/radar'
 
 /**
  * Messages from the WestPlay host to the cabin page (WebView2 web messages). Mirrors the Rust side:
@@ -184,6 +185,8 @@ export type HostMessage =
       smartZoom?: boolean
       /** Target frame rate cap for capture & map rendering (`30` or `60`). */
       targetFps?: number
+      /** Speed-camera & road-warning system settings. */
+      radar?: RadarConfig
       /** The player's own tone curve (Settings › Equalizer), and whether it plays (Custom) or not (Recommended). */
       equalizer?: Equalizer
       equalizerCustom?: boolean
@@ -404,6 +407,8 @@ export type PageMessage =
   | { type: 'wallpaper'; id: string }
   /** Map driving options toggled in Settings › Dashboard, synced back to the companion's settings. */
   | { type: 'mapOptions'; autoExpand?: boolean; speedZoom?: boolean; playerNames?: boolean; smartZoom?: boolean; targetFps?: number }
+  /** Speed-camera & road-warning settings changed in Settings › Speed Alert, synced back to the companion. */
+  | { type: 'radar'; radar: RadarConfig }
   /** The Vehicle Bar (the truck's strip) kept or not, chosen in Settings › Appearance, kept the same way. */
   | { type: 'truckStrip'; strip: 'auto' | 'off' }
   /** The players' tone, set in Settings › Equalizer: the player's curve, and whether it plays (Custom) or the

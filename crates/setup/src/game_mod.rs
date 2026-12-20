@@ -380,6 +380,16 @@ pub fn build_with_mods(
             }
             continue;
         }
+        // `generic-full` shares `ui/gps.sii` with `generic` (both elements are injected together when `generic`
+        // patches `ui/gps.sii`, with the inactive texture kept transparent by the plugin).
+        if layout.id == "generic-full" {
+            if game.read(STOCK_GPS).map_err(|e| BuildError::Read(e.to_string()))?.is_some() {
+                built.patched.push(layout.id);
+            } else {
+                built.missing.push(layout.id);
+            }
+            continue;
+        }
         // Each of its scripts the game has (a layout whose scripts it has none of is missing).
         let scripts = game_screen_scripts(game, index)?;
         if scripts.is_empty() {
@@ -452,6 +462,7 @@ pub fn build_with_mods(
     built.auto = westplay_shared::AutoLayouts {
         screens: auto_screens,
         generic_glasses: discovery.auto_layouts.generic_glasses,
+        generic_full_glasses: discovery.auto_layouts.generic_full_glasses,
         cars: discovery.auto_layouts.cars,
     };
     files.sort_by(|a, b| a.0.cmp(&b.0));
@@ -484,11 +495,26 @@ fn game_screen_scripts(game: &GameFiles, index: usize) -> Result<Vec<(String, Ve
             (None, None) => continue,
         };
         let shown = SHOWN_PARTS.iter().find(|(id, _)| *id == layout.id).map(|(_, part)| part);
-        let patched = match window {
+        let mut patched = match window {
             Some(window) => patch_window_script(&text, &texture, &window.shown, rows),
             None => patch_gps_script(&text, &texture, shown, rows),
         }
         .map_err(|problem| BuildError::Script { script, problem })?;
+        if layout.id == "generic"
+            && let Some(full_index) = screen_layouts().iter().position(|l| l.id == "generic-full")
+        {
+            let full_layout = &screen_layouts()[full_index];
+            let full_texture = texture_name(full_layout);
+            let full_rows = ScreenLayout::texture_height(full_index);
+            patched = add_screen_to_gps_script(
+                &patched,
+                "_nameless.westplay.screen_full",
+                &full_texture,
+                None,
+                full_rows,
+            )
+            .map_err(|problem| BuildError::Script { script, problem })?;
+        }
         files.push((script.to_owned(), patched.into_bytes()));
     }
     Ok(files)
@@ -497,7 +523,7 @@ fn game_screen_scripts(game: &GameFiles, index: usize) -> Result<Vec<(String, Ve
 /// Whether the layout at `index` is a screen the game draws itself ([`game_screen_scripts`]).
 fn game_screen(index: usize) -> bool {
     let id = screen_layouts()[index].id;
-    id != TABLET && !OWN_SCREENS.iter().any(|own| own.layout == id)
+    id != TABLET && id != "generic-full" && !OWN_SCREENS.iter().any(|own| own.layout == id)
 }
 
 /// The coaches' screens files ([`BUS_SCREENS`]) made [`BUS_SIZE`], of those whose script's layout is among `patched`
@@ -544,6 +570,28 @@ pub fn game_screens_current(game: &GameFiles, built: &Path) -> bool {
         .iter()
         .chain(ATS_SIZED_SCREENS)
         .all(|&(path, _)| same(path, sized.iter().find(|(at, _)| at == path).map(|(_, bytes)| bytes)))
+}
+
+/// Whether the auto-layouts file beside `built` and the auto-discovered screens/size upgrades inside `built`
+/// match what `crate::discover::scan` finds in `game` and `mods` right now.
+pub fn auto_layouts_current(kind: Kind, game: &GameFiles, mods: &[PathBuf], built: &Path) -> bool {
+    let Some(dir) = built.parent() else { return false };
+    let auto_path = dir.join(westplay_shared::auto_layouts_file(kind.sdk_id()));
+    let Ok(saved) = std::fs::read_to_string(auto_path) else { return false };
+    let discovery = crate::discover::scan(kind, game, mods);
+    if saved != westplay_shared::write_auto_layouts(&discovery.auto_layouts) {
+        return false;
+    }
+    if discovery.screens.is_empty() && discovery.size_upgrades.is_empty() {
+        return true;
+    }
+    let Ok(archive) = Archive::open(built) else { return false };
+    let ours = GameFiles::new(vec![Mount::Archive(archive)]);
+    discovery.screens.iter().all(|s| ours.read(&s.script).ok().flatten().is_some())
+        && discovery
+            .size_upgrades
+            .iter()
+            .all(|u| ours.read(&u.path).ok().flatten().as_deref() == Some(u.contents.as_slice()))
 }
 
 /// Writes the mod into `mod_dir` (WestPlay's own folder), replacing the one there whole: written beside it
@@ -661,6 +709,14 @@ fn field<'a>(lines: &[&'a str], block: &Block, name: &str) -> Option<&'a str> {
     })
 }
 
+/// Whether `text` is a GPS UI script with a "screen on" `ui::group` (`id: 100`) that [`patch_gps_script`] can patch.
+pub(crate) fn has_screen_on_group(text: &str) -> bool {
+    let newline = if text.contains("\r\n") { "\r\n" } else { "\n" };
+    let lines: Vec<&str> = text.split(newline).collect();
+    let blocks = blocks(&lines);
+    blocks.iter().any(|block| block.kind == "ui::group" && field(&lines, block, "id") == Some(SCREEN_ON_GROUP))
+}
+
 /// Adds the WestPlay screen image `texture` as the top layer of the GPS script's "screen on" group (id 100):
 /// a child of the group, over the whole of it, or over the part of it the display shows (`shown`). The texture is
 /// `rows` tall (`ScreenLayout::texture_height`): the frame's [`SCREEN_HEIGHT`] rows go on that part, the rows beyond
@@ -669,7 +725,32 @@ fn field<'a>(lines: &[&'a str], block: &Block, name: &str) -> Option<&'a str> {
 /// screen's bottom edge (2026-11-03). The rest of the script stays as it is.
 pub fn patch_gps_script(text: &str, texture: &str, shown: Option<&ShownPart>, rows: u32) -> Result<String, String> {
     let lifted = lift_parking_camera(text)?;
-    let text = lifted.as_str();
+    let mut patched = add_screen_to_gps_script(&lifted, "_nameless.westplay.screen", texture, shown, rows)?;
+    let newline = if lifted.contains("\r\n") { "\r\n" } else { "\n" };
+    let lines: Vec<&str> = lifted.split(newline).collect();
+    let blocks = blocks(&lines);
+    // The parking camera's mark in each parking camera group (e.g. `910`, and `911` on Ford F-150), drawn with it:
+    // the screen under the camera then (no clicks to it).
+    for (index, camera) in parking_cameras(&lines, &blocks).into_iter().enumerate() {
+        let mark_name = if index == 0 {
+            "_nameless.westplay.parking".to_owned()
+        } else {
+            format!("_nameless.westplay.parking{index}")
+        };
+        patched = add_to(&patched, camera.name, &mark_name, PARKING_MARK, mark_corner)?;
+    }
+    Ok(patched)
+}
+
+/// Inserts a single WestPlay screen `ui::text` element (`element`, `texture`) into the GPS script's "screen on"
+/// group (`id: 100`).
+fn add_screen_to_gps_script(
+    text: &str,
+    element: &str,
+    texture: &str,
+    shown: Option<&ShownPart>,
+    rows: u32,
+) -> Result<String, String> {
     let newline = if text.contains("\r\n") { "\r\n" } else { "\n" };
     let lines: Vec<&str> = text.split(newline).collect();
     let blocks = blocks(&lines);
@@ -707,7 +788,6 @@ pub fn patch_gps_script(text: &str, texture: &str, shown: Option<&ShownPart>, ro
     let bottom = top - (top - bottom) * f64::from(rows) / f64::from(SCREEN_HEIGHT);
     let at = |value: f64| format!("{}", value.round() as i64);
     let (left, right, top, bottom) = (at(l + (r - l) * part.left), at(l + (r - l) * part.right), at(top), at(bottom));
-    let element = "_nameless.westplay.screen";
 
     let mut body = Vec::new();
     for line in &lines[group.start + 1..group.end] {
@@ -752,18 +832,7 @@ pub fn patch_gps_script(text: &str, texture: &str, shown: Option<&ShownPart>, ro
     patched.extend(lines[group.end..=last_end].iter().map(|line| (*line).to_owned()));
     patched.extend(screen);
     patched.extend(lines[last_end + 1..].iter().map(|line| (*line).to_owned()));
-    let mut patched = patched.join(newline);
-    // The parking camera's mark in each parking camera group (e.g. `910`, and `911` on Ford F-150), drawn with it:
-    // the screen under the camera then (no clicks to it).
-    for (index, camera) in parking_cameras(&lines, &blocks).into_iter().enumerate() {
-        let mark_name = if index == 0 {
-            "_nameless.westplay.parking".to_owned()
-        } else {
-            format!("_nameless.westplay.parking{index}")
-        };
-        patched = add_to(&patched, camera.name, &mark_name, PARKING_MARK, mark_corner)?;
-    }
-    Ok(patched)
+    Ok(patched.join(newline))
 }
 
 /// A GPS script's parking camera groups: every `ui::group` whose `id` is in [`PARKING_CAMERA_GROUPS`].

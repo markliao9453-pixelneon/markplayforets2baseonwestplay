@@ -15,6 +15,7 @@
     "windows": {
       "nsis": {
         "installMode": "currentUser",
+        "compression": "lzma",
         "installerIcon": "icons/icon.ico",
         "installerHooks": "installer/hooks.nsh",
         "displayLanguageSelector": false,

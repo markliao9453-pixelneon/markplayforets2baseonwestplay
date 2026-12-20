@@ -306,6 +306,9 @@ pub fn run(mut config: Config, stop: Arc<AtomicBool>) -> Result<(), Error> {
     let safari_pictures = config.data_dir.join("safari-tabs");
     let _ = std::fs::create_dir_all(&safari_pictures);
     webview.map_folder_to_any_page(safari::TABS_HOST, &safari_pictures)?;
+    // Custom speed-alert voice packs (`Documents\WestPlay\voices\`, served at `https://westplay.voices/`).
+    let voices_dir = ensure_voices_dir(&config.data_dir);
+    webview.map_folder_to_any_page("westplay.voices", &voices_dir)?;
     // The folder and its songs as last listed (sent again when the page reloads).
     let mut music_dir: Option<PathBuf> = None;
     let mut music_listing: Option<String> = None;
@@ -1075,6 +1078,15 @@ pub fn run(mut config: Config, stop: Arc<AtomicBool>) -> Result<(), Error> {
                             p.capture.set_fps(next.target_fps);
                         }
                         settings.map = next;
+                        config.settings.set(settings.clone());
+                        (config.on_settings)(&settings);
+                    }
+                }
+                Some(PageMessage::Radar { radar }) => {
+                    let mut settings = config.settings.get();
+                    let next = radar.sanitized();
+                    if settings.radar != next {
+                        settings.radar = next;
                         config.settings.set(settings.clone());
                         (config.on_settings)(&settings);
                     }
@@ -2694,9 +2706,42 @@ fn settings_message(settings: &settings::Settings) -> String {
         "playerNames": settings.map.player_names,
         "smartZoom": settings.map.smart_zoom,
         "targetFps": settings.map.target_fps,
+        "radar": settings.radar,
         "language": settings.language.as_ref().map(|code| code.as_str()),
     })
     .to_string()
+}
+
+/// Directory storing custom speed-alert voice packs (`Documents\WestPlay\voices`, falling back to `data_dir\voices`).
+pub fn voices_dir(data_dir: &std::path::Path) -> PathBuf {
+    westplay_setup::places::westplay_documents()
+        .map(|dir| dir.join("voices"))
+        .unwrap_or_else(|| data_dir.join("voices"))
+}
+
+/// Ensures the custom speed-alert voice pack directory and its `README.txt` exist, returning its path.
+pub fn ensure_voices_dir(data_dir: &std::path::Path) -> PathBuf {
+    let dir = voices_dir(data_dir);
+    let _ = std::fs::create_dir_all(&dir);
+    let readme = dir.join("README.txt");
+    if !readme.exists() {
+        let _ = std::fs::write(
+            &readme,
+            "MarkPlay Custom Speed-Alert Voice Pack / 自訂測速語音包說明\r\n\
+             ============================================================\r\n\
+             Drop .mp3, .wav, or .ogg audio files into this folder using these names:\r\n\
+             將 .mp3、.wav 或 .ogg 音檔依下列檔名放入本資料夾即可自動生效（未放入的項目會自動使用內建語音／提示音）：\r\n\r\n\
+             - camera.mp3     : 固定測速照相語音 (Speed camera)\r\n\
+             - weigh.mp3      : 地磅站語音 (Weigh station)\r\n\
+             - toll.mp3       : 收費站語音 (Toll gate)\r\n\
+             - border.mp3     : 邊境檢查站語音 (Border crossing)\r\n\
+             - overspeed.mp3  : 超速警示語音 (Overspeed alert)\r\n\
+             - approach.mp3   : 接近提示音 (Approach chime, replaces ding-dong)\r\n\
+             - beep.mp3       : 超速警示音 (Overspeed beep)\r\n\
+             - clear.mp3      : 通過解除音 (Pass-clear chime)\r\n",
+        );
+    }
+    dir
 }
 
 /// `{"type":"customize","wallpapers":[…],"iconSets":[…]}`: the player's own wallpapers and icon sets
@@ -2779,6 +2824,8 @@ enum PageMessage {
         #[serde(default)]
         target_fps: Option<u32>,
     },
+    /// Speed-camera & road-warning settings changed in the cab's Settings, synced back to the companion.
+    Radar { radar: settings::RadarSettings },
     /// The truck's information bar beside WestPlay, kept or not, chosen in the cab's Settings (Appearance).
     TruckStrip { strip: settings::TruckStrip },
     /// The players' tone, set in the cab's Settings (Equalizer): the player's curve (bass, mid and treble, dB
@@ -3350,6 +3397,19 @@ mod tests {
                 "playerNames": true,
                 "smartZoom": true,
                 "targetFps": 60,
+                "radar": {
+                    "enabled": true,
+                    "voiceEnabled": true,
+                    "chimeEnabled": true,
+                    "customVoicePack": true,
+                    "camera": true,
+                    "weigh": true,
+                    "toll": true,
+                    "border": true,
+                    "overspeed": true,
+                    "distanceMetres": 500,
+                    "toleranceKmh": 5,
+                },
                 "language": null,
             })
         );

@@ -347,6 +347,8 @@ pub fn discovered_fit(
         built.auto.screens.iter().map(|s| s.id.as_str()).collect();
     let generic_ok = built.patched.contains(&"generic")
         && !built.auto.generic_glasses.is_empty();
+    let generic_full_ok = built.patched.contains(&"generic-full")
+        && !built.auto.generic_full_glasses.is_empty();
     discovery
         .vehicles
         .into_iter()
@@ -354,6 +356,7 @@ pub fn discovered_fit(
             let auto_id = format!("auto:{}", v.id);
             let ready = auto_screens.contains(auto_id.as_str())
                 || (generic_ok && built.auto.generic_glasses.iter().any(|(id, _)| id == &v.id))
+                || (generic_full_ok && built.auto.generic_full_glasses.iter().any(|(id, _)| id == &v.id))
                 || tablet_ready;
             let name = format!("{} ({})", v.id, v.kind);
             DiscoveredTruck {

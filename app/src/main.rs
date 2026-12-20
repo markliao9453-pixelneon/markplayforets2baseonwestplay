@@ -8,6 +8,7 @@ mod customize;
 mod maps;
 mod setup;
 mod update;
+mod voices;
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -293,6 +294,7 @@ fn main() {
         .manage(Accounts(accounts.clone()))
         .register_asynchronous_uri_scheme_protocol(maps::SCHEME, maps::serve)
         .register_asynchronous_uri_scheme_protocol(maps::CUSTOMIZE_SCHEME, maps::serve_customize)
+        .register_asynchronous_uri_scheme_protocol(maps::VOICES_SCHEME, maps::serve_voices)
         .invoke_handler(tauri::generate_handler![
             companion_ready,
             window_in_front,
@@ -326,6 +328,10 @@ fn main() {
             customize::add_icon_set,
             customize::remove_wallpaper,
             customize::remove_icon_set,
+            voices::voices_info,
+            voices::open_voices_folder,
+            voices::import_voice_file,
+            voices::remove_voice_file,
             update::update_offer,
             update::look_for_update,
             update::install_update,

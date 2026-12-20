@@ -21,7 +21,8 @@ import { timeframeName } from '../safari/SafariApp'
 import { go, useCabin, useLive } from '../../state/store'
 import type { CardDetailOptions } from '../../dashboard/gridLayout'
 import { CURRENCY_SETTINGS, currencyOptionLabel, currencyShortLabel } from '../vehicle/units'
-import { radarStrings } from '../../maps/radar'
+import { radarAnnouncement, radarStrings } from '../../maps/radar'
+import { clearCustomVoiceCache, playApproach, playVoiceAlert } from '../../maps/radarAudio'
 import { useLanguage, useText } from '../../state/text'
 import { TEXT_SIZES } from '../../state/textSize'
 import {
@@ -72,6 +73,8 @@ function PageContent({ page }: { page: SettingsPage }) {
       return <WallpaperPage />
     case 'dashboard':
       return <DashboardPage />
+    case 'radar':
+      return <RadarPage />
     case 'nowPlaying':
       return <NowPlayingPage />
     case 'sound':
@@ -107,6 +110,8 @@ function ListPage() {
   const safariIcon = useAppIcon('safari')
   const mode = useCabin((state) => state.appearanceMode)
   const currency = useCabin((state) => state.currency)
+  const radarEnabled = useCabin((state) => state.radar.enabled)
+  const radarText = radarStrings(useLanguage())
   const gameCurrencyInfo = useLive((state) => state.gameCurrencyInfo)
   const isZh = text.locale.toLowerCase().startsWith('zh')
   const wanted = useWantedAppearance()
@@ -133,6 +138,13 @@ function ListPage() {
           icon={<DashboardGlyph />}
           label={text.settings.dashboard}
           onOpen={() => open('dashboard')}
+        />
+        <NavRow
+          tile="#f59e0b"
+          icon={<RadarGlyph />}
+          label={radarText.section}
+          value={radarEnabled ? (isZh ? '開啟' : 'On') : isZh ? '關閉' : 'Off'}
+          onOpen={() => open('radar')}
         />
         <NavRow
           tile="var(--apple-pink)"
@@ -552,9 +564,6 @@ function DashboardPage() {
   const setMapSmartZoom = useCabin((state) => state.setMapSmartZoom)
   const targetFps = useCabin((state) => state.targetFps)
   const setTargetFps = useCabin((state) => state.setTargetFps)
-  const radar = useCabin((state) => state.radar)
-  const setRadar = useCabin((state) => state.setRadar)
-  const radarText = radarStrings(useLanguage())
 
   const detailRows: { key: keyof CardDetailOptions; label: string }[] = [
     { key: 'nowPlayingControls', label: isZh ? '正在播放：播放控制鈕' : 'Now Playing: Playback Controls' },
@@ -623,10 +632,69 @@ function DashboardPage() {
       <Group footer={text.markplay.settings.mapSmartZoomFooter}>
         <SwitchRow label={text.markplay.settings.mapSmartZoom} on={mapSmartZoom} onToggle={setMapSmartZoom} />
       </Group>
-      <Group header={radarText.section} footer={radarText.enableFooter}>
+      <Group header={text.markplay.settings.fpsSection} footer={text.markplay.settings.fpsFooter}>
+        <CheckRow label={text.markplay.settings.fps60} on={targetFps === 60} onPick={() => setTargetFps(60)} />
+        <CheckRow label={text.markplay.settings.fps30} on={targetFps === 30} onPick={() => setTargetFps(30)} />
+      </Group>
+    </Page>
+  )
+}
+
+/** Speed-camera & road-warning settings on its own clean sub-page. */
+function RadarPage() {
+  const radar = useCabin((state) => state.radar)
+  const setRadar = useCabin((state) => state.setRadar)
+  const lang = useLanguage()
+  const imperial = useLive((state) => state.mph)
+  const radarText = radarStrings(lang)
+  const [radarTested, setRadarTested] = useState(false)
+  const testRadar = () => {
+    clearCustomVoiceCache()
+    if (radar.chimeEnabled) playApproach(radar.customVoicePack)
+    if (radar.voiceEnabled) {
+      const sample = {
+        id: 'test',
+        kind: 'camera' as const,
+        distanceMetres: 400,
+        speedKmh: 85,
+        limitKmh: 80,
+        overspeed: false,
+      }
+      playVoiceAlert('camera', radarAnnouncement(sample, lang, imperial), radarText.speechLang, radar.customVoicePack)
+    }
+    setRadarTested(true)
+    window.setTimeout(() => setRadarTested(false), 1800)
+  }
+
+  return (
+    <Page title={radarText.section}>
+      <Group footer={radarText.enableFooter}>
         <SwitchRow label={radarText.enable} on={radar.enabled} onToggle={(enabled) => setRadar({ enabled })} />
-        {radar.enabled && (
-          <>
+      </Group>
+      {radar.enabled && (
+        <>
+          <Group footer={radarText.customVoiceFooter}>
+            <SwitchRow
+              label={radarText.voiceEnabled}
+              on={radar.voiceEnabled}
+              onToggle={(voiceEnabled) => setRadar({ voiceEnabled })}
+            />
+            <SwitchRow
+              label={radarText.chimeEnabled}
+              on={radar.chimeEnabled}
+              onToggle={(chimeEnabled) => setRadar({ chimeEnabled })}
+            />
+            <SwitchRow
+              label={radarText.customVoicePack}
+              on={radar.customVoicePack}
+              onToggle={(customVoicePack) => setRadar({ customVoicePack })}
+            />
+            <ActionRow
+              label={radarTested ? radarText.testStatus : radarText.testButton}
+              onClick={testRadar}
+            />
+          </Group>
+          <Group>
             <SwitchRow label={radarText.camera} on={radar.camera} onToggle={(camera) => setRadar({ camera })} />
             <SwitchRow label={radarText.weigh} on={radar.weigh} onToggle={(weigh) => setRadar({ weigh })} />
             <SwitchRow label={radarText.toll} on={radar.toll} onToggle={(toll) => setRadar({ toll })} />
@@ -636,36 +704,43 @@ function DashboardPage() {
               on={radar.overspeed}
               onToggle={(overspeed) => setRadar({ overspeed })}
             />
-          </>
-        )}
-      </Group>
-      {radar.enabled && (
-        <>
+          </Group>
           <Group header={radarText.distance}>
-            <CheckRow label="300 m" on={radar.distanceMetres === 300} onPick={() => setRadar({ distanceMetres: 300 })} />
-            <CheckRow label="500 m" on={radar.distanceMetres === 500} onPick={() => setRadar({ distanceMetres: 500 })} />
-            <CheckRow label="800 m" on={radar.distanceMetres === 800} onPick={() => setRadar({ distanceMetres: 800 })} />
+            <CheckRow
+              label={imperial ? '1000 ft' : '300 m'}
+              on={radar.distanceMetres === 300}
+              onPick={() => setRadar({ distanceMetres: 300 })}
+            />
+            <CheckRow
+              label={imperial ? '1600 ft' : '500 m'}
+              on={radar.distanceMetres === 500}
+              onPick={() => setRadar({ distanceMetres: 500 })}
+            />
+            <CheckRow
+              label={imperial ? '2600 ft' : '800 m'}
+              on={radar.distanceMetres === 800}
+              onPick={() => setRadar({ distanceMetres: 800 })}
+            />
           </Group>
           <Group header={radarText.tolerance}>
-            <CheckRow label="+0 km/h" on={radar.toleranceKmh === 0} onPick={() => setRadar({ toleranceKmh: 0 })} />
-            <CheckRow label="+5 km/h" on={radar.toleranceKmh === 5} onPick={() => setRadar({ toleranceKmh: 5 })} />
-            <CheckRow label="+10 km/h" on={radar.toleranceKmh === 10} onPick={() => setRadar({ toleranceKmh: 10 })} />
-          </Group>
-          <Group header={radarText.mode}>
-            <CheckRow label={radarText.modeVoice} on={radar.mode === 'voice'} onPick={() => setRadar({ mode: 'voice' })} />
-            <CheckRow label={radarText.modeChime} on={radar.mode === 'chime'} onPick={() => setRadar({ mode: 'chime' })} />
             <CheckRow
-              label={radarText.modeVisual}
-              on={radar.mode === 'visual'}
-              onPick={() => setRadar({ mode: 'visual' })}
+              label={imperial ? '+0 mph' : '+0 km/h'}
+              on={radar.toleranceKmh === 0}
+              onPick={() => setRadar({ toleranceKmh: 0 })}
+            />
+            <CheckRow
+              label={imperial ? '+3 mph' : '+5 km/h'}
+              on={radar.toleranceKmh === 5}
+              onPick={() => setRadar({ toleranceKmh: 5 })}
+            />
+            <CheckRow
+              label={imperial ? '+6 mph' : '+10 km/h'}
+              on={radar.toleranceKmh === 10}
+              onPick={() => setRadar({ toleranceKmh: 10 })}
             />
           </Group>
         </>
       )}
-      <Group header={text.markplay.settings.fpsSection} footer={text.markplay.settings.fpsFooter}>
-        <CheckRow label={text.markplay.settings.fps60} on={targetFps === 60} onPick={() => setTargetFps(60)} />
-        <CheckRow label={text.markplay.settings.fps30} on={targetFps === 30} onPick={() => setTargetFps(30)} />
-      </Group>
     </Page>
   )
 }
@@ -1053,5 +1128,27 @@ function SwitchRow({ on, onToggle, ...start }: RowLabel & { on: boolean; onToggl
         <span className="apple-switch-thumb" />
       </span>
     </button>
+  )
+}
+
+/** A tappable action row styled with Apple accent colour (e.g. test alert playback). */
+function ActionRow({ label, onClick }: { label: string; onClick: () => void }) {
+  return (
+    <button type="button" className="settings-row settings-action" onClick={onClick}>
+      {label}
+    </button>
+  )
+}
+
+/** Speed-camera icon for the Settings list tile. */
+function RadarGlyph() {
+  return (
+    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="M2 12a10 10 0 0 1 17-7.1" />
+      <path d="M5.5 12a6.5 6.5 0 0 1 11-4.6" />
+      <circle cx="12" cy="12" r="2.2" fill="currentColor" stroke="none" />
+      <path d="M12 14.5v5.5" />
+      <path d="M8.5 20h7" />
+    </svg>
   )
 }

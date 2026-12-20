@@ -1,14 +1,80 @@
+import { isInHost } from '../../shared/host'
+import { radarAnnouncement, radarStrings, type AlertKind } from './radar'
+
 /**
- * Synthesized classic Aegis (神盾) warning chimes via Web Audio API (100% available without system voice packs)
- * paired with optional Web Speech API multi-language announcements.
+ * Road-alert audio engine: supports optional custom voice packs in `Documents\WestPlay\voices\`
+ * (`https://westplay.voices/<name>.{mp3,wav,ogg}` in cabin WebView2, or
+ * `http://westplay-voices.localhost/<name>.{mp3,wav,ogg}` in the Tauri companion window)
+ * with seamless fallback to Web Audio synthesized chimes and Web Speech API multi-language announcements.
  */
 
+const CABIN_VOICES_HOST = 'https://westplay.voices'
+const COMPANION_VOICES_HOST = 'http://westplay-voices.localhost'
+const EXTENSIONS = ['mp3', 'wav', 'ogg'] as const
+
+export type VoiceSlot = 'camera' | 'weigh' | 'toll' | 'border' | 'overspeed' | 'approach' | 'beep' | 'clear'
+
 let ctx: AudioContext | null = null
+const resolvedClip = new Map<string, string | null>()
+let activeClip: HTMLAudioElement | null = null
+let cacheGeneration = 1
+
+function voicesBaseUrl(): string | null {
+  if (typeof window === 'undefined') return null
+  if (isInHost()) return CABIN_VOICES_HOST
+  if ('__TAURI_INTERNALS__' in window) return COMPANION_VOICES_HOST
+  return null
+}
+
+/** Clears the cached clip lookup so newly dropped or imported files in `Documents\WestPlay\voices\` take effect immediately. */
+export function clearCustomVoiceCache(): void {
+  resolvedClip.clear()
+  cacheGeneration += 1
+}
+
+async function resolveCustomClip(name: string): Promise<string | null> {
+  const base = voicesBaseUrl()
+  if (!base) return null
+  if (resolvedClip.has(name)) return resolvedClip.get(name) ?? null
+  for (const ext of EXTENSIONS) {
+    const url = `${base}/${name}.${ext}?v=${cacheGeneration}`
+    try {
+      const res = await fetch(url, { method: 'HEAD', cache: 'no-store' })
+      if (res.ok) {
+        resolvedClip.set(name, url)
+        return url
+      }
+    } catch {
+      // Ignore network/host errors and try next extension.
+    }
+  }
+  resolvedClip.set(name, null)
+  return null
+}
+
+async function playCustomClip(name: string): Promise<boolean> {
+  const url = await resolveCustomClip(name)
+  if (!url || typeof Audio === 'undefined') return false
+  try {
+    if (activeClip) {
+      activeClip.pause()
+      activeClip.currentTime = 0
+    }
+    const audio = new Audio(url)
+    audio.volume = 0.95
+    activeClip = audio
+    await audio.play()
+    return true
+  } catch {
+    return false
+  }
+}
 
 function audioContext(): AudioContext | null {
   if (typeof window === 'undefined') return null
   if (!ctx) {
-    const Ctor = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
+    const Ctor =
+      window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
     if (!Ctor) return null
     try {
       ctx = new Ctor()
@@ -71,4 +137,83 @@ export function speakRadar(text: string, lang: string): void {
   } catch {
     // Gracefully fall back to chime + visual banner when system TTS is unavailable.
   }
+}
+
+export function playApproach(customPack: boolean): void {
+  if (!customPack) {
+    playApproachChime()
+    return
+  }
+  void playCustomClip('approach').then((played) => {
+    if (!played) playApproachChime()
+  })
+}
+
+export function playOverspeed(customPack: boolean): void {
+  if (!customPack) {
+    playOverspeedBeep()
+    return
+  }
+  void playCustomClip('beep').then((played) => {
+    if (!played) playOverspeedBeep()
+  })
+}
+
+export function playClear(customPack: boolean): void {
+  if (!customPack) {
+    playClearChime()
+    return
+  }
+  void playCustomClip('clear').then((played) => {
+    if (!played) playClearChime()
+  })
+}
+
+export function playVoiceAlert(kind: AlertKind, text: string, lang: string, customPack: boolean): void {
+  if (!customPack) {
+    speakRadar(text, lang)
+    return
+  }
+  void playCustomClip(kind).then((played) => {
+    if (!played) speakRadar(text, lang)
+  })
+}
+
+/**
+ * Previews any of the 8 voice/chime slots directly (e.g. from the companion window): plays the custom clip if
+ * enabled & present, otherwise plays the built-in chime or TTS speech.
+ */
+export async function previewVoiceSlot(
+  slot: VoiceSlot,
+  customPack: boolean,
+  locale: string,
+  imperial = false,
+): Promise<'custom' | 'builtin'> {
+  clearCustomVoiceCache()
+  if (customPack && (await playCustomClip(slot))) {
+    return 'custom'
+  }
+  if (slot === 'approach') {
+    playApproachChime()
+    return 'builtin'
+  }
+  if (slot === 'beep') {
+    playOverspeedBeep()
+    return 'builtin'
+  }
+  if (slot === 'clear') {
+    playClearChime()
+    return 'builtin'
+  }
+  const strings = radarStrings(locale)
+  const sample = {
+    id: `preview-${slot}`,
+    kind: slot,
+    distanceMetres: slot === 'overspeed' ? 0 : 400,
+    speedKmh: slot === 'overspeed' ? 98 : 80,
+    limitKmh: 80,
+    overspeed: slot === 'overspeed',
+  }
+  speakRadar(radarAnnouncement(sample, locale, imperial), strings.speechLang)
+  return 'builtin'
 }

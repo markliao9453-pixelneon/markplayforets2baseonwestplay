@@ -1,5 +1,6 @@
 import type { IconStyle } from '../shared/customize'
 import type { Equalizer } from '../shared/host'
+import type { RadarConfig } from '../cabin/maps/radar'
 import { call, on } from './bridge'
 import { useCallback, useEffect, useState } from 'react'
 
@@ -50,6 +51,8 @@ export interface Settings {
     smartZoom: boolean
     targetFps: number
   }
+  /** Speed-camera & road-warning system settings, synced live with the in-cabin Settings app. */
+  radar: RadarConfig
   /** The language WestPlay speaks in the cab and here: one of the game's (`de_de`), or `null`: the game's. */
   language: string | null
   /** Receive Beta pre-release update notifications in addition to stable releases (default: false). */

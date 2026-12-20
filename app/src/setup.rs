@@ -435,7 +435,14 @@ fn build_mod(game: &Game) -> Result<(Vec<u8>, game_mod::Built, Vec<u64>), String
     let marks = cab_mark::for_tablet(&files, &mods, &mod_trucks, &profiles_mods(game));
     log!("setup: the mod: made");
     let (bytes, built) = game_mod::build_with_mods(game.kind, &files, &mods, &mod_trucks, &marks).map_err(|e| e.to_string())?;
-    log!("setup: the mod: made, {} bytes", bytes.len());
+    log!(
+        "setup: the mod: made, {} bytes (auto: {} screens, {} generic, {} generic-full, {} cars)",
+        bytes.len(),
+        built.auto.screens.len(),
+        built.auto.generic_glasses.len(),
+        built.auto.generic_full_glasses.len(),
+        built.auto.cars.len()
+    );
     Ok((bytes, built, apart))
 }
 
@@ -551,11 +558,15 @@ fn look_at_game_mods(game: &Game, looked: &mut HashMap<PathBuf, ModsStamp>) {
     // The game's own screens as it has them now (a DLC installed since, as the Coaches DLC's coaches, or a script a
     // game update changed).
     let game_screens_current = game_mod::game_screens_current(&files, &ours);
+    let auto_current = game_mod::auto_layouts_current(game.kind, &files, &mods, &ours);
     let marks = cab_mark::for_tablet(&files, &mods, &mod_trucks, &profiles_mods(game));
     let marks_current = cab_mark::current(&marks, &ours);
-    if wanted != present || !tablet_current || !game_screens_current || !marks_current {
+    if wanted != present || !tablet_current || !game_screens_current || !auto_current || !marks_current {
         if !game_screens_current {
             log!("setup: the game's screens in WestPlay's mod aren't as the game has them (a DLC since, an update)");
+        }
+        if !auto_current {
+            log!("setup: auto-discovered vehicle screens changed (new/updated DLC or mod)");
         }
         let made = game_mod::build_with_mods(game.kind, &files, &mods, &mod_trucks, &marks).map_err(|error| error.to_string());
         let made = made.and_then(|(bytes, built)| {
@@ -571,11 +582,14 @@ fn look_at_game_mods(game: &Game, looked: &mut HashMap<PathBuf, ModsStamp>) {
         };
         log!(
             "setup: WestPlay's mod made again: the tablet at {} places (was {}), {} of them the mods' trucks'; the \
-             cab's mark in {} dashboards",
+             cab's mark in {} dashboards; auto: {} screens, {} generic, {} generic-full",
             wanted.len(),
             present.len(),
             wanted.iter().filter(|spot| mod_trucks.contains(spot)).count(),
-            built.cab_marks
+            built.cab_marks,
+            built.auto.screens.len(),
+            built.auto.generic_glasses.len(),
+            built.auto.generic_full_glasses.len()
         );
         for (script, why) in &marks.left {
             log!("setup: the cab's mark not in {script}: {why}");

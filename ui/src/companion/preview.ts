@@ -1,3 +1,4 @@
+import { DEFAULT_RADAR_CONFIG } from '../cabin/maps/radar'
 import type { GameCheck, GameInfo, InstallReport, SetupState } from './setup'
 import type { Customizations } from '../shared/customize'
 import type { Added } from './customize'
@@ -94,6 +95,7 @@ let settings: Settings = {
     smartZoom: true,
     targetFps: 60,
   },
+  radar: { ...DEFAULT_RADAR_CONFIG },
   language: null,
   receiveBetaUpdates: false,
   autoExitMinutes: 0,
@@ -457,6 +459,38 @@ export function answer(command: string, args?: Record<string, unknown>): Promise
       custom.iconSets = custom.iconSets.filter((set) => set.name !== args?.name)
       if (settings.look.iconSet === args?.name) setLook({ iconSet: null })
       return later(undefined)
+    case 'voices_info':
+      return later({
+        folder: 'C:\\Users\\Driver\\Documents\\WestPlay\\voices',
+        slots: [
+          { key: 'camera', file: null },
+          { key: 'weigh', file: null },
+          { key: 'toll', file: null },
+          { key: 'border', file: null },
+          { key: 'overspeed', file: null },
+          { key: 'approach', file: null },
+          { key: 'beep', file: null },
+          { key: 'clear', file: null },
+        ],
+      })
+    case 'open_voices_folder':
+      return later(undefined)
+    case 'import_voice_file':
+      return later(null)
+    case 'remove_voice_file':
+      return later({
+        folder: 'C:\\Users\\Driver\\Documents\\WestPlay\\voices',
+        slots: [
+          { key: 'camera', file: null },
+          { key: 'weigh', file: null },
+          { key: 'toll', file: null },
+          { key: 'border', file: null },
+          { key: 'overspeed', file: null },
+          { key: 'approach', file: null },
+          { key: 'beep', file: null },
+          { key: 'clear', file: null },
+        ],
+      })
     case 'open_google_app_passwords':
       window.open('https://myaccount.google.com/apppasswords', '_blank', 'noopener')
       return later(undefined)

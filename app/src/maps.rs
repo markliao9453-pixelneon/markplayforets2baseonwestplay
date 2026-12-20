@@ -11,6 +11,7 @@ use tauri::{Manager, Runtime, UriSchemeContext, UriSchemeResponder};
 
 pub const SCHEME: &str = "westplay-maps";
 pub const CUSTOMIZE_SCHEME: &str = "westplay-customize";
+pub const VOICES_SCHEME: &str = "westplay-voices";
 
 /// Answers a request for a file of the maps folder (its tiles are fetched by MapLibre's worker, from another
 /// origin: allowed).
@@ -27,21 +28,53 @@ pub fn serve_customize<R: Runtime>(
     serve_folder(context, request, responder, westplay_host::customize::FOLDER);
 }
 
+/// Answers a request for one of the player's custom speed-alert voice pack audio files.
+pub fn serve_voices<R: Runtime>(
+    context: UriSchemeContext<'_, R>,
+    request: Request<Vec<u8>>,
+    responder: UriSchemeResponder,
+) {
+    let dir = context
+        .app_handle()
+        .path()
+        .app_local_data_dir()
+        .ok()
+        .map(|data_dir| westplay_host::voices_dir(&data_dir));
+    serve_dir(dir, request, responder);
+}
+
 fn serve_folder<R: Runtime>(
     context: UriSchemeContext<'_, R>,
     request: Request<Vec<u8>>,
     responder: UriSchemeResponder,
     folder: &str,
 ) {
-    let maps = context.app_handle().path().app_local_data_dir().map(|dir| dir.join(folder));
+    let dir = context.app_handle().path().app_local_data_dir().ok().map(|dir| dir.join(folder));
+    serve_dir(dir, request, responder);
+}
+
+fn serve_dir(dir: Option<PathBuf>, request: Request<Vec<u8>>, responder: UriSchemeResponder) {
     let path = request.uri().path().to_owned();
+    let is_head = request.method() == tauri::http::Method::HEAD;
     let range = request
         .headers()
         .get(header::RANGE)
         .and_then(|value| value.to_str().ok())
         .map(str::to_owned);
     std::thread::spawn(move || {
-        let response = match maps.ok().and_then(|maps| file_in(&maps, &path)) {
+        let response = match dir.and_then(|root| file_in(&root, &path)) {
+            Some(file) if is_head => match std::fs::metadata(&file) {
+                Ok(meta) if meta.is_file() => Response::builder()
+                    .status(StatusCode::OK)
+                    .header(header::CONTENT_TYPE, content_type(&file))
+                    .header(header::ACCEPT_RANGES, "bytes")
+                    .header(header::CONTENT_LENGTH, meta.len())
+                    .header(header::ACCESS_CONTROL_ALLOW_ORIGIN, "*")
+                    .header(header::CACHE_CONTROL, "no-cache")
+                    .body(Vec::new())
+                    .unwrap_or_default(),
+                _ => respond(StatusCode::NOT_FOUND, "text/plain", Vec::new()),
+            },
             Some(file) => match std::fs::read(&file) {
                 Ok(bytes) => respond_range(content_type(&file), bytes, range.as_deref()),
                 Err(_) => respond(StatusCode::NOT_FOUND, "text/plain", Vec::new()),
@@ -152,6 +185,9 @@ fn content_type(file: &Path) -> &'static str {
         Some("svg") => "image/svg+xml",
         Some("mp4") => "video/mp4",
         Some("webm") => "video/webm",
+        Some("mp3") => "audio/mpeg",
+        Some("wav") => "audio/wav",
+        Some("ogg") => "audio/ogg",
         _ => "application/octet-stream",
     }
 }

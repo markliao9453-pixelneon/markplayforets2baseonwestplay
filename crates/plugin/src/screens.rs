@@ -97,6 +97,32 @@ fn auto_layouts() -> AutoLayouts {
     AUTO_LAYOUTS.lock().unwrap_or_else(|e| e.into_inner()).clone()
 }
 
+/// Loads `auto_layouts[_ats].txt` written by setup beside the mod: called both on plugin startup (before the
+/// game creates screen texture views) and whenever the player changes truck.
+pub fn reload_auto_layouts() {
+    let game_id = crate::game_id();
+    if game_id.is_empty() {
+        return;
+    }
+    let auto_file = westplay_shared::auto_layouts_file(game_id);
+    let auto = crate::log::log_dir()
+        .parent()
+        .and_then(|dir| std::fs::read_to_string(dir.join(auto_file)).ok())
+        .map(|text| westplay_shared::read_auto_layouts(&text))
+        .unwrap_or_default();
+    let mut slot = AUTO_LAYOUTS.lock().unwrap_or_else(|e| e.into_inner());
+    if *slot != auto {
+        log!(
+            "screen: loaded {auto_file} ({} screens, {} generic, {} generic-full, {} cars)",
+            auto.screens.len(),
+            auto.generic_glasses.len(),
+            auto.generic_full_glasses.len(),
+            auto.cars.len()
+        );
+        *slot = auto;
+    }
+}
+
 fn layout_name(index: usize, auto: &AutoLayouts) -> String {
     layout_id(index, auto).unwrap_or("unknown").to_owned()
 }
@@ -202,13 +228,7 @@ pub fn truck_changed(id: &str) {
             log!("tablet: kept blank in this truck");
         }
         TABLET_BLANK.store(blank, Ordering::Release);
-        let auto_file = westplay_shared::auto_layouts_file(crate::game_id());
-        let auto = crate::log::log_dir()
-            .parent()
-            .and_then(|dir| std::fs::read_to_string(dir.join(auto_file)).ok())
-            .map(|text| westplay_shared::read_auto_layouts(&text))
-            .unwrap_or_default();
-        *AUTO_LAYOUTS.lock().unwrap_or_else(|e| e.into_inner()) = auto;
+        reload_auto_layouts();
         // Another truck: its own screen not seen showing WestPlay yet, not known to be a bus's, the tablet not taken
         // over.
         OWN_SCREEN_SEEN.store(false, Ordering::Release);

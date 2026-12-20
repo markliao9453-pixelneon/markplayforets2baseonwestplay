@@ -8,6 +8,7 @@ export type SettingsPage =
   | 'textSize'
   | 'wallpaper'
   | 'dashboard'
+  | 'radar'
   | 'nowPlaying'
   | 'sound'
   | 'equalizer'

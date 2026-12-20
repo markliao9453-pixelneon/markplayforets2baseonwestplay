@@ -128,7 +128,7 @@ interface CabinState {
   mapSmartZoom: boolean
   /** Target render/capture frame rate cap (`30` or `60` FPS). */
   targetFps: 30 | 60
-  /** Aegis road & speed-camera warning system settings. */
+  /** Road & speed-camera warning system settings. */
   radar: RadarConfig
   /** The clock in 24-hour time (Settings › Date & Time; owner 2026-10-28): off, 12-hour with AM and PM. */
   hours24: boolean
@@ -360,7 +360,12 @@ export const useCabin = create<CabinState>()(
         set({ targetFps })
         if (isInHost()) postToHost({ type: 'mapOptions', targetFps })
       },
-      setRadar: (patch) => set((state) => ({ radar: { ...state.radar, ...patch } })),
+      setRadar: (patch) =>
+        set((state) => {
+          const radar = { ...state.radar, ...patch }
+          if (isInHost()) postToHost({ type: 'radar', radar })
+          return { radar }
+        }),
       setHours24: (hours24) => set({ hours24 }),
       setTextSize: (step) => set({ textSize: toTextSize(step) }),
       setReduceTransparency: (reduceTransparency) => set({ reduceTransparency }),
@@ -798,6 +803,7 @@ function receiveHostMessage(now: () => number): (message: HostMessage) => void {
           ...(typeof message.targetFps === 'number'
             ? { targetFps: message.targetFps <= 30 && message.targetFps > 0 ? 30 : 60 }
             : {}),
+          ...(message.radar ? { radar: sanitizeRadarConfig(message.radar) } : {}),
         })
         useLive.setState({ chosenLanguage: typeof message.language === 'string' ? message.language : null })
         setIcons({

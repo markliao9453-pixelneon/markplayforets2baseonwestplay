@@ -10,7 +10,7 @@ import {
   type ActiveAlert,
   type MapHazard,
 } from './radar'
-import { playApproachChime, playClearChime, playOverspeedBeep, speakRadar } from './radarAudio'
+import { playApproach, playClear, playOverspeed, playVoiceAlert } from './radarAudio'
 import './radar.css'
 
 const hazardsCache = new Map<string, Promise<MapHazard[]>>()
@@ -27,23 +27,53 @@ function loadHazards(url: string): Promise<MapHazard[]> {
   return cached
 }
 
-function kindEmoji(kind: ActiveAlert['kind']): string {
+function AlertIcon({ kind }: { kind: ActiveAlert['kind'] }) {
   switch (kind) {
     case 'camera':
-      return '📸'
+      return (
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+          <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z" />
+          <circle cx="12" cy="13" r="3.2" />
+        </svg>
+      )
     case 'weigh':
-      return '⚖️'
+      return (
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+          <path d="M12 3v17" />
+          <path d="M5 7h14" />
+          <path d="M3 14l2-7 2 7a2 2 0 0 1-4 0z" />
+          <path d="M17 14l2-7 2 7a2 2 0 0 1-4 0z" />
+          <path d="M8 20h8" />
+        </svg>
+      )
     case 'toll':
-      return '🛣️'
+      return (
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+          <rect x="3" y="11" width="6" height="9" rx="1" />
+          <path d="M9 14l12-4" />
+          <path d="M3 20h18" />
+        </svg>
+      )
     case 'border':
-      return '🛂'
+      return (
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+          <path d="M4 21V4" />
+          <path d="M4 5h14l-2.5 4L18 13H4" />
+        </svg>
+      )
     case 'overspeed':
-      return '⚠️'
+      return (
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+          <path d="M10.3 3.8L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.8a2 2 0 0 0-3.4 0z" />
+          <path d="M12 9v4" />
+          <circle cx="12" cy="17" r="0.8" fill="currentColor" stroke="none" />
+        </svg>
+      )
   }
 }
 
 /**
- * Floating Aegis-style road warning banner (speed cameras, weigh stations, toll gates, borders, overspeed)
+ * Floating road & speed-alert warning banner (speed cameras, weigh stations, toll gates, borders, overspeed)
  * rendered inside the cabin shell so alerts remain visible across Maps, Dashboard, and media apps.
  */
 export function RadarBanner() {
@@ -94,21 +124,26 @@ export function RadarBanner() {
     const curr = alert?.id ?? null
 
     if (prev && prev !== 'overspeed' && prev !== curr) {
-      if (radar.mode !== 'visual') playClearChime()
+      if (radar.chimeEnabled) playClear(radar.customVoicePack)
     }
 
     if (alert && curr !== prev) {
       lastId.current = curr
-      if (radar.mode !== 'visual') {
+      if (radar.chimeEnabled) {
         if (alert.overspeed) {
-          playOverspeedBeep()
+          playOverspeed(radar.customVoicePack)
           lastBeepAt.current = Date.now()
         } else {
-          playApproachChime()
+          playApproach(radar.customVoicePack)
         }
       }
-      if (radar.mode === 'voice') {
-        speakRadar(radarAnnouncement(alert, lang, imperial), radarStrings(lang).speechLang)
+      if (radar.voiceEnabled) {
+        playVoiceAlert(
+          alert.kind,
+          radarAnnouncement(alert, lang, imperial),
+          radarStrings(lang).speechLang,
+          radar.customVoicePack,
+        )
       }
       return
     }
@@ -118,15 +153,15 @@ export function RadarBanner() {
       return
     }
 
-    if (alert.overspeed && radar.mode !== 'visual') {
+    if (alert.overspeed && radar.chimeEnabled) {
       const now = Date.now()
       const cadence = alert.kind === 'overspeed' ? 3500 : Math.max(900, Math.min(2400, alert.distanceMetres * 4))
       if (now - lastBeepAt.current >= cadence) {
         lastBeepAt.current = now
-        playOverspeedBeep()
+        playOverspeed(radar.customVoicePack)
       }
     }
-  }, [alert, lang, imperial, radar.mode])
+  }, [alert, lang, imperial, radar.chimeEnabled, radar.voiceEnabled, radar.customVoicePack])
 
   if (!alert) return null
 
@@ -146,9 +181,9 @@ export function RadarBanner() {
       role="status"
       aria-live="polite"
     >
-      <span className="radar-banner-icon" aria-hidden>
-        {kindEmoji(alert.kind)}
-      </span>
+      <div className={`radar-banner-badge radar-kind-${alert.kind}`} aria-hidden>
+        <AlertIcon kind={alert.kind} />
+      </div>
       <div className="radar-banner-body">
         <div className="radar-banner-title">{alertLabel(alert.kind, lang)}</div>
         <div className="radar-banner-sub">

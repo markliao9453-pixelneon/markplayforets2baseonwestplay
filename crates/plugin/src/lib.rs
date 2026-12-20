@@ -71,6 +71,7 @@ unsafe fn init(version: u32, params: *const TelemetryInitParamsV100) -> i32 {
         let game_name = cstr(params.common.game_name);
         let game_id = cstr(params.common.game_id);
         let _ = GAME_ID.set(game_id.clone());
+        screens::reload_auto_layouts();
         let game_version = params.common.game_version;
         log!(
             "westplay {} loaded: {game_name} ({game_id}), telemetry game version {}.{}, api {}.{}",

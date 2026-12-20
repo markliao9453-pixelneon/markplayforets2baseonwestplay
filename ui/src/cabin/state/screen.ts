@@ -27,6 +27,7 @@ export const SCREEN_LAYOUT_IDS = [
   'dodge-challenger-2023',
   'ram-1500-2025',
   'man-tgx-2020',
+  'generic-full',
 ] as const
 
 export type ScreenLayoutId = (typeof SCREEN_LAYOUT_IDS)[number]
@@ -51,7 +52,9 @@ export const SCREEN_HEIGHT = 720
  */
 export function pageHeight(layout: ScreenLayoutId | string | null, autoPageHeight?: number | null): number {
   if (layout && isScreenLayoutId(layout)) return PAGE_HEIGHTS[layout] ?? SCREEN_HEIGHT
-  if (isAutoLayoutId(layout) && typeof autoPageHeight === 'number' && autoPageHeight > 0) return autoPageHeight
+  if (typeof autoPageHeight === 'number' && autoPageHeight > 0 && (layout === null || isAutoLayoutId(layout))) {
+    return autoPageHeight
+  }
   return SCREEN_HEIGHT
 }
 

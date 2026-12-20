@@ -353,6 +353,9 @@ const SHARED_LAYOUT_TRUCKS: &[(&str, &[&str])] = &[
     ),
     // The game's toy GPS (Cabin Accessories), WestPlay's only on Oyuncuyusbis' coaches' Gps parts ([`OB_GPS_GLASS`]).
     ("ob-gps", &["setra516hd", "t16shd", "setradt531", "manlions"]),
+    // Full-canvas stock GPS screen (`ui/gps.sii`, 0..1), enabled only for auto-discovered vehicles in
+    // `AutoLayouts::generic_full_glasses` whose UV extends outside Scania's 12.2%-73.5% strip.
+    ("generic-full", &[]),
 ];
 
 /// The buses' screens WestPlay is on (the Coaches DLC's own, the bus mods' Gps parts): in a bus the WestPlay tablet,
@@ -396,6 +399,7 @@ pub struct AutoScreen {
 pub struct AutoLayouts {
     pub screens: Vec<AutoScreen>,
     pub generic_glasses: Vec<(String, Glass)>,
+    pub generic_full_glasses: Vec<(String, Glass)>,
     pub cars: Vec<String>,
 }
 
@@ -420,6 +424,12 @@ pub fn write_auto_layouts(auto: &AutoLayouts) -> String {
             glass.left, glass.right, glass.top, glass.bottom, glass.width_cm, glass.height_cm
         ));
     }
+    for (truck, glass) in &auto.generic_full_glasses {
+        out.push_str(&format!(
+            "generic_full {truck} {:.6} {:.6} {:.6} {:.6} {:.4} {:.4}\n",
+            glass.left, glass.right, glass.top, glass.bottom, glass.width_cm, glass.height_cm
+        ));
+    }
     for car in &auto.cars {
         out.push_str(&format!("car {car}\n"));
     }
@@ -440,7 +450,8 @@ pub fn read_auto_layouts(text: &str) -> AutoLayouts {
                 let is_bus = bus == "1" || bus == "true";
                 auto.screens.push(AutoScreen { id: id.to_owned(), page_height, is_bus });
             }
-            Some("generic") => {
+            Some("generic" | "generic_full") => {
+                let is_full = line.starts_with("generic_full");
                 let (Some(truck), Some(l), Some(r), Some(t), Some(b), Some(w), Some(h)) = (
                     parts.next(),
                     parts.next().and_then(|v| v.parse::<f64>().ok()),
@@ -453,10 +464,15 @@ pub fn read_auto_layouts(text: &str) -> AutoLayouts {
                     continue;
                 };
                 if w > 0.0 && h > 0.0 {
-                    auto.generic_glasses.push((
+                    let entry = (
                         truck.to_owned(),
                         Glass { left: l, right: r, top: t, bottom: b, width_cm: w, height_cm: h },
-                    ));
+                    );
+                    if is_full {
+                        auto.generic_full_glasses.push(entry);
+                    } else {
+                        auto.generic_glasses.push(entry);
+                    }
                 }
             }
             Some("car") => {
@@ -504,6 +520,10 @@ pub fn screen_supported_with_auto(index: usize, truck_id: &str, auto: &AutoLayou
             let model = truck_id.strip_prefix("vehicle.").unwrap_or(truck_id);
             return auto.generic_glasses.iter().any(|(id, _)| id == model);
         }
+        if layout.id == "generic-full" {
+            let model = truck_id.strip_prefix("vehicle.").unwrap_or(truck_id);
+            return auto.generic_full_glasses.iter().any(|(id, _)| id == model);
+        }
         return false;
     }
     index - screen_layouts().len() < auto.screens.len()
@@ -519,6 +539,12 @@ pub fn page_place_with_auto(index: usize, truck_id: &str, auto: &AutoLayouts) ->
         if layout.id == "generic" {
             let model = truck_id.strip_prefix("vehicle.").unwrap_or(truck_id);
             if let Some((_, g)) = auto.generic_glasses.iter().find(|(id, _)| id == model) {
+                return g.place();
+            }
+        }
+        if layout.id == "generic-full" {
+            let model = truck_id.strip_prefix("vehicle.").unwrap_or(truck_id);
+            if let Some((_, g)) = auto.generic_full_glasses.iter().find(|(id, _)| id == model) {
                 return g.place();
             }
         }
@@ -1619,6 +1645,10 @@ mod tests {
                 "mod.truck".into(),
                 Glass { left: 0.01, right: 0.99, top: 0.1, bottom: 0.9, width_cm: 20.0, height_cm: 10.0 },
             )],
+            generic_full_glasses: vec![(
+                "volvofm22".into(),
+                Glass { left: 0.005, right: 0.993, top: 0.004, bottom: 0.994, width_cm: 20.55, height_cm: 11.34 },
+            )],
             cars: vec!["chevy.camaro_69".into()],
         };
         let text = write_auto_layouts(&auto);
@@ -1626,13 +1656,19 @@ mod tests {
         assert_eq!(parsed.screens, auto.screens);
         assert_eq!(parsed.cars, auto.cars);
         assert_eq!(parsed.generic_glasses.len(), 1);
+        assert_eq!(parsed.generic_full_glasses.len(), 1);
         let auto_idx = screen_layouts().len();
+        let full_idx = screen_layouts().iter().position(|l| l.id == "generic-full").unwrap();
         assert_eq!(screen_layout_for_texture_with_auto(SCREEN_WIDTH, SCREEN_HEIGHT + auto_idx as u32, 1), Some(auto_idx));
         assert_eq!(layout_id(auto_idx, &parsed), Some("auto:new.truck"));
         assert!(bus_layout_with_auto(auto_idx, &parsed));
         assert!(screen_supported_with_auto(auto_idx, "vehicle.new.truck", &parsed));
         assert!(screen_supported_with_auto(0, "vehicle.mod.truck", &parsed));
+        assert!(!screen_supported_with_auto(0, "vehicle.volvofm22", &parsed));
+        assert!(screen_supported_with_auto(full_idx, "vehicle.volvofm22", &parsed));
+        assert!(!screen_supported_with_auto(full_idx, "vehicle.unknown.truck", &parsed));
         assert!(!screen_supported_with_auto(0, "vehicle.unknown.truck", &parsed));
         assert_eq!(page_place_with_auto(auto_idx, "vehicle.new.truck", &parsed).height, 800);
+        assert_eq!(page_place_with_auto(full_idx, "vehicle.volvofm22", &parsed).rows, 714);
     }
 }

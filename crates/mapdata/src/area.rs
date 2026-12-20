@@ -109,7 +109,7 @@ pub struct Destination {
     pub also: Option<u64>,
 }
 
-/// A road-warning hazard point exported for the Aegis speed-camera & facility alert system:
+/// A road-warning hazard point exported for the speed-camera & facility alert system:
 /// fixed speed camera (`camera`), weigh station (`weigh`), toll gate (`toll`), or border (`border`).
 #[derive(Clone, Debug, PartialEq)]
 pub struct Hazard {

@@ -53,7 +53,9 @@ describe('radar forward scanning', () => {
   })
 
   it('sanitizes persisted config and formats multi-language announcements', () => {
-    expect(sanitizeRadarConfig({ distanceMetres: 800, mode: 'chime' }).distanceMetres).toBe(800)
+    expect(sanitizeRadarConfig({ distanceMetres: 800, voiceEnabled: false }).voiceEnabled).toBe(false)
+    expect(sanitizeRadarConfig({ mode: 'chime' }).voiceEnabled).toBe(false)
+    expect(sanitizeRadarConfig({ mode: 'chime' }).chimeEnabled).toBe(true)
     expect(sanitizeRadarConfig({ distanceMetres: 9999 }).distanceMetres).toBe(500)
     const text = radarAnnouncement(
       { id: 'c', kind: 'camera', distanceMetres: 420, speedKmh: 80, limitKmh: 70, overspeed: true },

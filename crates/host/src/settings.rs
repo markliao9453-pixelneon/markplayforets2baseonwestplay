@@ -35,6 +35,8 @@ pub struct Settings {
     pub sound: SoundSettings,
     #[serde(deserialize_with = "lenient")]
     pub map: MapSettings,
+    #[serde(deserialize_with = "lenient")]
+    pub radar: RadarSettings,
     /// The language WestPlay speaks, in the cab and the companion (the companion's Setup page): one of the
     /// game's, by its code (`tr_tr`), or `None`: the game's own (owner 2026-11-03).
     #[serde(deserialize_with = "lenient")]
@@ -125,6 +127,81 @@ impl Default for MapSettings {
             player_names: true,
             smart_zoom: true,
             target_fps: 60,
+        }
+    }
+}
+
+/// Speed-camera & road-warning system settings, shared between the companion window and the in-cabin Settings app.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct RadarSettings {
+    pub enabled: bool,
+    pub voice_enabled: bool,
+    pub chime_enabled: bool,
+    pub custom_voice_pack: bool,
+    pub camera: bool,
+    pub weigh: bool,
+    pub toll: bool,
+    pub border: bool,
+    pub overspeed: bool,
+    #[serde(deserialize_with = "deserialize_radar_distance")]
+    pub distance_metres: u32,
+    #[serde(deserialize_with = "deserialize_radar_tolerance")]
+    pub tolerance_kmh: u32,
+}
+
+fn deserialize_radar_distance<'de, D: Deserializer<'de>>(deserializer: D) -> Result<u32, D::Error> {
+    let raw = serde_json::Value::deserialize(deserializer)
+        .ok()
+        .and_then(|v| v.as_u64())
+        .and_then(|n| u32::try_from(n).ok())
+        .unwrap_or(500);
+    Ok(match raw {
+        300 | 500 | 800 => raw,
+        _ => 500,
+    })
+}
+
+fn deserialize_radar_tolerance<'de, D: Deserializer<'de>>(deserializer: D) -> Result<u32, D::Error> {
+    let raw = serde_json::Value::deserialize(deserializer)
+        .ok()
+        .and_then(|v| v.as_u64())
+        .and_then(|n| u32::try_from(n).ok())
+        .unwrap_or(5);
+    Ok(match raw {
+        0 | 5 | 10 => raw,
+        _ => 5,
+    })
+}
+
+impl RadarSettings {
+    pub fn sanitized(mut self) -> Self {
+        self.distance_metres = match self.distance_metres {
+            300 | 500 | 800 => self.distance_metres,
+            _ => 500,
+        };
+        self.tolerance_kmh = match self.tolerance_kmh {
+            0 | 5 | 10 => self.tolerance_kmh,
+            _ => 5,
+        };
+        self
+    }
+}
+
+impl Default for RadarSettings {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            voice_enabled: true,
+            chime_enabled: true,
+            custom_voice_pack: true,
+            camera: true,
+            weigh: true,
+            toll: true,
+            border: true,
+            overspeed: true,
+            distance_metres: 500,
+            tolerance_kmh: 5,
         }
     }
 }
@@ -586,6 +663,19 @@ mod tests {
                 smart_zoom: false,
                 target_fps: 30,
             },
+            radar: RadarSettings {
+                enabled: false,
+                voice_enabled: false,
+                chime_enabled: true,
+                custom_voice_pack: false,
+                camera: true,
+                weigh: false,
+                toll: false,
+                border: true,
+                overspeed: false,
+                distance_metres: 800,
+                tolerance_kmh: 10,
+            },
             language: LanguageCode::new("pt_br"),
             receive_beta_updates: true,
             auto_exit_minutes: 15,
@@ -761,5 +851,14 @@ mod tests {
         for invalid in [r#"{"autoExitMinutes": 7}"#, r#"{"autoExitMinutes": -5}"#, r#"{"autoExitMinutes": "fast"}"#] {
             assert_eq!(parse(invalid).unwrap().auto_exit_minutes, 0, "{invalid}");
         }
+    }
+
+    #[test]
+    fn radar_settings_sanitizes_distance_and_tolerance() {
+        let parsed = parse(r#"{"radar": {"distanceMetres": 999, "toleranceKmh": 3, "voiceEnabled": false}}"#).unwrap();
+        assert_eq!(parsed.radar.distance_metres, 500);
+        assert_eq!(parsed.radar.tolerance_kmh, 5);
+        assert!(!parsed.radar.voice_enabled);
+        assert!(parsed.radar.enabled);
     }
 }

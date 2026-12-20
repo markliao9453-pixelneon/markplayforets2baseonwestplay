@@ -62,3 +62,6 @@ dodge-challenger-2023 ui/dashboard/dodge_challengr_gps_23.sii
 ram-1500-2025         ui/dashboard/ram_1500_25_gps.sii
 # MAN TGX (2020, DLC): 1024 x 512 native, 29.48 x 11.20 cm (2.632:1).
 man-tgx-2020          ui/dashboard/man_tgx_2020_gps.sii
+# Full-canvas stock GPS screen (0..1 of ui/gps.sii), drawn alongside `generic` in ui/gps.sii (transparent
+# when inactive) for auto-discovered trucks whose 3D screen UV extends outside Scania's 12.2%-73.5% strip.
+generic-full          ui/gps.sii

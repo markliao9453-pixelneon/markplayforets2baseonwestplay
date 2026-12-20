@@ -3,19 +3,52 @@
 What changed in each release of MarkPlay. The newest release's notes are what the app shows when it offers the
 update.
 
+## 2.7.1 (2026-12-20)
+### [zh-TW] 繁體中文
+- **模組車與新車自動偵測全面修復與升級（支援 Volvo FM4／FM5 等拆包與配件螢幕）**：
+  - 支援跨壓縮包解析（如 `DEF_Volvo_FM5.scs`＋`VolvoFM5.scs`）、內裝配件 GPS 螢幕掃描（如 `tablet_gps.pmd`）與整數磁磚偏移 UV 還原（修正 Volvo FM4／FMX 等模組車無法量測螢幕的問題）。
+  - 新增全幅公版螢幕覆蓋層（`generic-full`）並自動將未設定解析度的公版螢幕升至 `1024×1024` 高畫質，全螢幕顯示無上下黑邊或原生導航露餡；同步修正專屬 GPS 腳本（如 Renault E-Tech T、Volvo 9700 等）自動偵測與 MOD 變動自動重編。
+- **測速系統自訂語音包與伴生視窗即時同步**：
+  - 車機內新增獨立「測速系統」設定子頁，伴生視窗「地圖」頁同步提供完整開關與即時試聽。
+  - 新增自訂語音包管理（`Documents\WestPlay\voices\`），支援 8 個語音／提示音槽位一鍵匯入 `.mp3`／`.wav`／`.ogg`、移除還原與個別試聽，未自訂項目自動回退內建語音與警示音。
+
+### [zh-CN] 简体中文
+- **模组车与新车自动检测全面修复与升级（支持 Volvo FM4／FM5 等拆包与配件屏幕）**：
+  - 支持跨压缩包解析（如 `DEF_Volvo_FM5.scs`＋`VolvoFM5.scs`）、内饰配件 GPS 屏幕扫描（如 `tablet_gps.pmd`）与整数瓦片偏移 UV 还原（修复 Volvo FM4／FMX 等模组车无法测量屏幕的问题）。
+  - 新增全幅公版屏幕覆盖层（`generic-full`）并自动将未设定分辨率的公版屏幕升至 `1024×1024` 高清画质，全屏显示无上下黑边或原生导航漏出；同步修复专属 GPS 脚本（如 Renault E-Tech T、Volvo 9700 等）自动检测与 MOD 变动自动重编。
+- **测速系统自定义语音包与伴生窗口实时同步**：
+  - 车机内新增独立「测速系统」设置子页，伴生窗口「地图」页同步提供完整开关与实时试听。
+  - 新增自定义语音包管理（`Documents\WestPlay\voices\`），支持 8 个语音／提示音槽位一键导入 `.mp3`／`.wav`／`.ogg`、移除还原与单独试听，未自定义项目自动回退内置语音与警示音。
+
+### [ja] 日本語
+- **Mod 車両・新車の自動検出を全面改善（Volvo FM4／FM5 等の分割 Mod・アクセサリー画面対応）**：
+  - 定義ファイルと 3D モデルが別アーカイブに分かれた分割 Mod、内装アクセサリー上の GPS 画面（`tablet_gps.pmd` 等）、および UV タイルオフセットを持つ車両（Volvo FM4／FMX 等）の自動検出に対応しました。
+  - 全面表示用ストック画面レイヤー（`generic-full`）と `1024×1024` 高解像度化を追加し、専用 GPS スクリプト（Renault E-Tech T・Volvo 9700 等）の検出漏れおよび Mod 追加時の自動再構築も修正しました。
+- **速度警報カスタム音声パック＆コンパニオン設定同期**：
+  - 車載設定に独立した「オービス・道路警報」サブページを追加し、コンパニオンの「マップ」画面とリアルタイム同期・試聴に対応しました。
+  - `Documents\WestPlay\voices\` の 8 スロットに対して `.mp3`／`.wav`／`.ogg` のインポート・削除・個別試聴が可能になりました（未設定スロットは内蔵音声／警報音へ自動フォールバック）。
+
+### [en] English
+- **Overhauled Vehicle Auto-Discovery (Volvo FM4 / FM5, Split-Archive Mods & Accessory Screens)**:
+  - Added cross-archive asset resolution for split mods (e.g. `DEF_Volvo_FM5.scs` + `VolvoFM5.scs`), interior accessory GPS screen scanning (e.g. `tablet_gps.pmd`), and integer-tiled UV unwrapping (fixing Volvo FM4 / FMX and similar mod trucks).
+  - Added full-canvas stock GPS overlay (`generic-full`) with automatic `1024×1024` sharp resolution upgrades for widescreen `ui/gps.sii` displays, fixed dedicated `id: 100` script discovery (e.g. Renault E-Tech T, Volvo 9700), and enabled automatic mod rebuilds when installed mods change.
+- **Custom Speed-Alert Voice Packs & Live Companion Sync**:
+  - Moved speed-alert settings to a dedicated in-cabin Settings sub-page with live two-way sync and test playback in the Companion Map page.
+  - Added an 8-slot custom voice/chime manager (`Documents\WestPlay\voices\`) supporting `.mp3` / `.wav` / `.ogg` import, per-slot preview, and seamless fallback to built-in speech and chimes.
+
 ## 2.7.0 (2026-12-20)
 ### [zh-TW] 繁體中文
-- **神盾測速與道路預警系統（多語語音＋即時合成警示音）**：
+- **測速系統與道路預警（多語語音＋即時合成警示音）**：
   - 自動從原版與模組地圖擷取固定測速照相點、地磅站、收費站與邊境檢查站，行駛時沿車頭方向掃描前方路段。
-  - 接近目標或超速時於車機頂部彈出神盾倒數浮窗（距離倒數、限速圓標、即時車速與超速紅框脈衝），並內建 Web Audio 經典叮咚／急促逼逼／解除提示音與多語系語音播報。
+  - 接近目標或超速時於車機頂部彈出預警倒數浮窗（距離倒數、限速圓標、即時車速與超速紅框脈衝），並內建 Web Audio 叮咚／急促逼逼／解除提示音與多語系語音播報。
   - 於車機「設定 › 儀表板」提供完整開關（測速照相／地磅／收費站／邊境／即時超速）、預警距離（300m／500m／800m）、超速容許值（+0／+5／+10 km/h）與提醒模式（語音＋警示音／僅警示音／僅視覺）。
 - **活動限定獨立地圖（Winterland／萬聖節等）支援**：自動偵測並建置遊戲內附的獨立活動地圖（如聖誕節 Winterland、萬聖節 Brackenreach 等 `.mbd`），進入活動傳送門後動態切換對應地圖圖磚，離開後自動切回主地圖。
 - **日本地圖（Project Japan）海陸多邊形與圖磚破圖修正**：修正凹多邊形海岸線與海灣孔洞在圖磚裁切時產生自交毛刺或整格孔洞殘留導致的方塊狀藍水覆蓋陸地問題，並修正海陸封閉邊界溢格。
 
 ### [zh-CN] 简体中文
-- **神盾测速与道路预警系统（多语语音＋实时合成警示音）**：
+- **测速系统与道路预警（多语语音＋实时合成警示音）**：
   - 自动从原版与模组地图提取固定测速照相点、地磅站、收费站与边境检查站，行驶时沿车头方向扫描前方路段。
-  - 接近目标或超速时在车机顶部弹出神盾倒数浮窗（距离倒数、限速圆标、实时车速与超速红框脉冲），并内置 Web Audio 经典叮咚／急促滴滴／解除提示音与多语系语音播报。
+  - 接近目标或超速时在车机顶部弹出预警倒数浮窗（距离倒数、限速圆标、实时车速与超速红框脉冲），并内置 Web Audio 叮咚／急促滴滴／解除提示音与多语系语音播报。
   - 在车机「设置 › 仪表板」提供完整开关（测速照相／地磅／收费站／边境／实时超速）、预警距离（300m／500m／800m）、超速容许值（+0／+5／+10 km/h）与提醒模式（语音＋警示音／仅警示音／仅视觉）。
 - **活动限定独立地图（Winterland／万圣节等）支持**：自动检测并构建游戏内附的独立活动地图（如圣诞节 Winterland、万圣节 Brackenreach 等 `.mbd`），进入活动传送门后动态切换对应地图瓦片，离开后自动切回主地图。
 - **日本地图（Project Japan）海陆多边形与瓦片破图修复**：修复凹多边形海岸线与海湾孔洞在瓦片裁切时产生自交毛刺或整格孔洞残留导致的方块状蓝水覆盖陆地问题，并修复海陆封闭边界溢格。
@@ -29,7 +62,7 @@ update.
 - **日本マップ（Project Japan）海陸ポリゴン・タイル描画崩れを修正**：凹形状の海岸線や湾の穴がタイル境界でクリップされる際の自己交差・全タイル穴残りによる四角い青水被りを解消し、海陸シールの 1 セル超過も修正しました。
 
 ### [en] English
-- **Aegis Speed-Camera & Road Warning System (Multi-Language Voice + Synthesized Chimes)**:
+- **Speed-Camera & Road Warning System (Multi-Language Voice + Synthesized Chimes)**:
   - Automatically extracts fixed speed cameras, weigh stations, toll gates, and border crossings from base and mod maps and scans ahead along your driving corridor.
   - Displays a top floating countdown banner (remaining distance, speed limit sign, live speed, and pulsing red overspeed alert) with synthesized Web Audio chimes (approach ding-dong, escalating overspeed beep, pass-clear chime) and Web Speech multi-language voice announcements.
   - Configurable in cabin Settings › Dashboard: individual hazard toggles, alert distance (300m / 500m / 800m), overspeed tolerance (+0 / +5 / +10 km/h), and mode (Voice + Chime / Chime Only / Visual Only).

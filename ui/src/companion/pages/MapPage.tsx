@@ -8,6 +8,7 @@ import { list, percent } from '../onboarding/words'
 import type { ProfileMap } from '../useHostStatus'
 import { memoryNote, type PageProps, useGameCheck } from './page'
 import { type MapChoice, PrepareMapsSheet } from './PrepareMapsSheet'
+import { RadarSection } from './RadarSection'
 
 /**
  * The map in the cab's Maps app: made from the player's own game, for the profile they play. Its state (built
@@ -301,6 +302,7 @@ export function MapPage(props: PageProps) {
           />
         </Group>
       )}
+      {settings && <RadarSection settings={settings} update={update} locale={words.locale} />}
       {(setup.games.length ? setup.games : [null]).map((game, at) => {
         const check = game ? checks[game.dir] : undefined
         // Each game's own profiles' maps (with two games, its name over them).

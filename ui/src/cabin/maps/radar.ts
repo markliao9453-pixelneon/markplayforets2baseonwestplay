@@ -2,7 +2,6 @@ import { bearingOf } from './camera'
 
 export type HazardKind = 'camera' | 'weigh' | 'toll' | 'border'
 export type AlertKind = HazardKind | 'overspeed'
-export type RadarMode = 'voice' | 'chime' | 'visual'
 
 export interface MapHazard {
   kind: HazardKind
@@ -11,7 +10,14 @@ export interface MapHazard {
 }
 
 export interface RadarConfig {
+  /** Master on/off toggle for the entire speed-alert system. */
   enabled: boolean
+  /** Spoken voice announcements on/off (TTS or custom voice pack). */
+  voiceEnabled: boolean
+  /** Synthesized or custom alert chimes on/off. */
+  chimeEnabled: boolean
+  /** Prefer audio files placed in `Documents\WestPlay\voices\` when present. */
+  customVoicePack: boolean
   camera: boolean
   weigh: boolean
   toll: boolean
@@ -19,11 +25,13 @@ export interface RadarConfig {
   overspeed: boolean
   distanceMetres: 300 | 500 | 800
   toleranceKmh: 0 | 5 | 10
-  mode: RadarMode
 }
 
 export const DEFAULT_RADAR_CONFIG: RadarConfig = {
   enabled: true,
+  voiceEnabled: true,
+  chimeEnabled: true,
+  customVoicePack: true,
   camera: true,
   weigh: true,
   toll: true,
@@ -31,7 +39,6 @@ export const DEFAULT_RADAR_CONFIG: RadarConfig = {
   overspeed: true,
   distanceMetres: 500,
   toleranceKmh: 5,
-  mode: 'voice',
 }
 
 export interface RadarTelemetry {
@@ -144,9 +151,16 @@ export function sanitizeRadarConfig(raw: unknown): RadarConfig {
   const r = raw as Record<string, unknown>
   const dist = r.distanceMetres === 300 || r.distanceMetres === 500 || r.distanceMetres === 800 ? r.distanceMetres : 500
   const tol = r.toleranceKmh === 0 || r.toleranceKmh === 5 || r.toleranceKmh === 10 ? r.toleranceKmh : 5
-  const mode: RadarMode = r.mode === 'voice' || r.mode === 'chime' || r.mode === 'visual' ? r.mode : 'voice'
+  // Backward compatibility with early `mode: 'voice' | 'chime' | 'visual'`.
+  const legacyMode = r.mode
+  const defaultVoice = legacyMode === 'chime' || legacyMode === 'visual' ? false : DEFAULT_RADAR_CONFIG.voiceEnabled
+  const defaultChime = legacyMode === 'visual' ? false : DEFAULT_RADAR_CONFIG.chimeEnabled
   return {
     enabled: typeof r.enabled === 'boolean' ? r.enabled : DEFAULT_RADAR_CONFIG.enabled,
+    voiceEnabled: typeof r.voiceEnabled === 'boolean' ? r.voiceEnabled : defaultVoice,
+    chimeEnabled: typeof r.chimeEnabled === 'boolean' ? r.chimeEnabled : defaultChime,
+    customVoicePack:
+      typeof r.customVoicePack === 'boolean' ? r.customVoicePack : DEFAULT_RADAR_CONFIG.customVoicePack,
     camera: typeof r.camera === 'boolean' ? r.camera : DEFAULT_RADAR_CONFIG.camera,
     weigh: typeof r.weigh === 'boolean' ? r.weigh : DEFAULT_RADAR_CONFIG.weigh,
     toll: typeof r.toll === 'boolean' ? r.toll : DEFAULT_RADAR_CONFIG.toll,
@@ -154,7 +168,6 @@ export function sanitizeRadarConfig(raw: unknown): RadarConfig {
     overspeed: typeof r.overspeed === 'boolean' ? r.overspeed : DEFAULT_RADAR_CONFIG.overspeed,
     distanceMetres: dist,
     toleranceKmh: tol,
-    mode,
   }
 }
 
@@ -162,6 +175,12 @@ export interface RadarStrings {
   section: string
   enable: string
   enableFooter: string
+  voiceEnabled: string
+  chimeEnabled: string
+  customVoicePack: string
+  customVoiceFooter: string
+  testButton: string
+  testStatus: string
   camera: string
   weigh: string
   toll: string
@@ -169,10 +188,6 @@ export interface RadarStrings {
   overspeed: string
   distance: string
   tolerance: string
-  mode: string
-  modeVoice: string
-  modeChime: string
-  modeVisual: string
   speechLang: string
 }
 
@@ -180,9 +195,16 @@ export function radarStrings(locale: string): RadarStrings {
   const lower = locale.toLowerCase()
   if (lower.startsWith('zh-hant') || lower.startsWith('zh-tw') || lower.startsWith('zh_tw')) {
     return {
-      section: '神盾測速與道路預警',
-      enable: '啟用道路預警系統',
-      enableFooter: '行駛時自動掃描前方固定測速照相、地磅站、收費站、邊境檢查與即時超速。',
+      section: '測速系統',
+      enable: '啟用測速系統',
+      enableFooter: '行駛時自動掃描前方固定測速照相、地磅站、收費站、邊境檢查與即時超速，單位自動跟隨遊戲設定。',
+      voiceEnabled: '語音播報',
+      chimeEnabled: '警示音效',
+      customVoicePack: '優先使用自訂語音包',
+      customVoiceFooter:
+        '將 camera.mp3、weigh.mp3、toll.mp3、border.mp3、overspeed.mp3（或 .wav/.ogg）放入 Documents\\WestPlay\\voices\\ 即可套用，未放入項目自動使用系統語音。',
+      testButton: '試聽測速語音與警示音',
+      testStatus: '已播放測試提示',
       camera: '固定測速照相',
       weigh: '地磅站',
       toll: '收費站',
@@ -190,18 +212,21 @@ export function radarStrings(locale: string): RadarStrings {
       overspeed: '即時超速提醒',
       distance: '預警距離',
       tolerance: '超速容許值',
-      mode: '提醒模式',
-      modeVoice: '語音＋警示音',
-      modeChime: '僅警示音',
-      modeVisual: '僅視覺浮窗',
       speechLang: 'zh-TW',
     }
   }
   if (lower.startsWith('zh')) {
     return {
-      section: '神盾测速与道路预警',
-      enable: '启用道路预警系统',
-      enableFooter: '行驶时自动扫描前方固定测速照相、地磅站、收费站、边境检查与实时超速。',
+      section: '测速系统',
+      enable: '启用测速系统',
+      enableFooter: '行驶时自动扫描前方固定测速照相、地磅站、收费站、边境检查与实时超速，单位自动跟随游戏设置。',
+      voiceEnabled: '语音播报',
+      chimeEnabled: '警示音效',
+      customVoicePack: '优先使用自定义语音包',
+      customVoiceFooter:
+        '将 camera.mp3、weigh.mp3、toll.mp3、border.mp3、overspeed.mp3（或 .wav/.ogg）放入 Documents\\WestPlay\\voices\\ 即可生效，未放入项目自动使用系统语音。',
+      testButton: '试听测速语音与警示音',
+      testStatus: '已播放测试提示',
       camera: '固定测速照相',
       weigh: '地磅站',
       toll: '收费站',
@@ -209,18 +234,21 @@ export function radarStrings(locale: string): RadarStrings {
       overspeed: '实时超速提醒',
       distance: '预警距离',
       tolerance: '超速容许值',
-      mode: '提醒模式',
-      modeVoice: '语音＋警示音',
-      modeChime: '仅警示音',
-      modeVisual: '仅视觉浮窗',
       speechLang: 'zh-CN',
     }
   }
   if (lower.startsWith('ja')) {
     return {
-      section: 'オービス・道路警報システム',
-      enable: '道路警報を有効にする',
-      enableFooter: '前方の速度取締機・計量所・料金所・国境検問および速度超過を自動通知します。',
+      section: 'オービス・速度警報システム',
+      enable: '速度警報システムを有効にする',
+      enableFooter: '前方の固定式オービス・計量所・料金所・国境検問および速度超過を自動通知します（単位はゲーム設定に連動）。',
+      voiceEnabled: '音声案内',
+      chimeEnabled: '警報音',
+      customVoicePack: 'カスタム音声パックを優先',
+      customVoiceFooter:
+        'Documents\\WestPlay\\voices\\ に camera.mp3 等（.wav/.ogg 可）を配置すると優先再生され、未配置項目はシステム音声にフォールバックします。',
+      testButton: '音声・警報音をテスト再生',
+      testStatus: 'テスト再生中',
       camera: '固定式オービス',
       weigh: '計量所',
       toll: '料金所',
@@ -228,17 +256,21 @@ export function radarStrings(locale: string): RadarStrings {
       overspeed: '速度超過警告',
       distance: '警報距離',
       tolerance: '許容超過速度',
-      mode: '通知モード',
-      modeVoice: '音声＋警報音',
-      modeChime: '警報音のみ',
-      modeVisual: '画面表示のみ',
       speechLang: 'ja-JP',
     }
   }
   return {
-    section: 'Road & Speed Camera Alerts',
-    enable: 'Enable Road Alerts',
-    enableFooter: 'Scans ahead for fixed speed cameras, weigh stations, toll gates, border crossings, and overspeed.',
+    section: 'Speed Alert System',
+    enable: 'Enable Speed Alert System',
+    enableFooter:
+      'Scans ahead for fixed speed cameras, weigh stations, toll gates, border crossings, and overspeed (units follow game settings).',
+    voiceEnabled: 'Voice Announcements',
+    chimeEnabled: 'Warning Chimes',
+    customVoicePack: 'Use Custom Voice Pack',
+    customVoiceFooter:
+      'Place camera.mp3, weigh.mp3, toll.mp3, border.mp3, or overspeed.mp3 (.wav/.ogg) in Documents\\WestPlay\\voices\\ to override built-in TTS.',
+    testButton: 'Test Alert Sound & Voice',
+    testStatus: 'Test alert played',
     camera: 'Speed Camera',
     weigh: 'Weigh Station',
     toll: 'Toll Gate',
@@ -246,10 +278,6 @@ export function radarStrings(locale: string): RadarStrings {
     overspeed: 'Overspeed Alert',
     distance: 'Alert Distance',
     tolerance: 'Overspeed Tolerance',
-    mode: 'Alert Mode',
-    modeVoice: 'Voice + Chime',
-    modeChime: 'Chime Only',
-    modeVisual: 'Visual Only',
     speechLang: 'en-US',
   }
 }
