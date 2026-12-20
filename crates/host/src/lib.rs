@@ -50,7 +50,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 use std::time::{Duration, Instant};
 
-use westplay_shared::{BridgeMapping, JobInfo, Keybind, Telemetry, TruckInfo, screen_layouts};
+use westplay_shared::{BridgeMapping, JobInfo, Keybind, Telemetry, TruckInfo};
 use windows::Win32::Foundation::LUID;
 use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx};
 use windows::Win32::UI::WindowsAndMessaging::{DispatchMessageW, MSG, PM_REMOVE, PeekMessageW, TranslateMessage};
@@ -2623,7 +2623,11 @@ fn place_page(
 /// from the bridge's `screen_layout` (`null` until a screen has been drawn).
 fn screen_message(layout: u32, auto: &westplay_shared::AutoLayouts, page_height: u32) -> String {
     let id = (layout as usize).checked_sub(1).and_then(|index| westplay_shared::layout_id(index, auto));
-    serde_json::json!({ "type": "screen", "layout": id, "pageHeight": page_height }).to_string()
+    if id.is_some_and(|id| id.starts_with("auto:")) {
+        serde_json::json!({ "type": "screen", "layout": id, "pageHeight": page_height }).to_string()
+    } else {
+        serde_json::json!({ "type": "screen", "layout": id }).to_string()
+    }
 }
 
 /// `{"type":"settings","truckStrip":"auto","wallpaper":"plain","iconSet":null,"iconStyle":"auto","equalizer":…}`: the
@@ -3434,9 +3438,19 @@ mod tests {
 
     #[test]
     fn screen_message_names_the_layout() {
-        assert_eq!(screen_message(0), r#"{"layout":null,"type":"screen"}"#);
-        assert_eq!(screen_message(1), r#"{"layout":"generic","type":"screen"}"#);
-        assert_eq!(screen_message(999), r#"{"layout":null,"type":"screen"}"#);
+        let empty = westplay_shared::AutoLayouts::default();
+        assert_eq!(screen_message(0, &empty, 720), r#"{"layout":null,"type":"screen"}"#);
+        assert_eq!(screen_message(1, &empty, 720), r#"{"layout":"generic","type":"screen"}"#);
+        assert_eq!(screen_message(999, &empty, 720), r#"{"layout":null,"type":"screen"}"#);
+        let auto = westplay_shared::AutoLayouts {
+            screens: vec![westplay_shared::AutoScreen { id: "auto:test.truck".into(), page_height: 800, is_bus: false }],
+            ..Default::default()
+        };
+        let idx = (westplay_shared::screen_layouts().len() + 1) as u32;
+        assert_eq!(
+            screen_message(idx, &auto, 800),
+            r#"{"layout":"auto:test.truck","pageHeight":800,"type":"screen"}"#
+        );
     }
 
     #[test]
