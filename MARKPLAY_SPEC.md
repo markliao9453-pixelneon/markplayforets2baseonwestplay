@@ -292,3 +292,6 @@
 - **現象**：進入 World of Trucks 聖誕活動（`Snowy Peaks, Winterland`）或萬聖節活動（Halloween／Brackenreach）等獨立活動地圖時，車機地圖僅顯示遙測導航路線與本車箭頭，底圖完全空白（藍色海域）。
 - **規劃方向**：
   - 偵測並一併建置活動 DLC 的獨立地圖檔（如 `map/winterland.mbd`、萬聖節活動 `.mbd`），並在玩家座標超出主地圖或進入活動地圖時動態切換對應地圖圖磚與投影設定。
+
+### 9.6 無原生中控／儀表螢幕小車：平板改裝於中控冷氣出風口位置（📌 待辦註記）
+- **需求**：針對部分沒有原生中控車機／數位儀表的小車（如 Road Trip DLC 經典老車與小車 Mod，例如 Mustang、Crown Victoria、Charger、Viper 等），下次調整 `crates/setup/src/tablet.rs` 的平板掛載位置／支架偏移，將 MarkPlay 平板安裝於**中控台冷氣出風口**附近（夾式出風口支架定位，不遮擋前擋視線，視角更自然）。
