@@ -628,6 +628,7 @@ pub fn export(
         "language": options.language,
         "labels": labels,
         "places": format!("{folder}/places.json"),
+        "hazards": format!("{folder}/hazards.json"),
         "countries": format!("{folder}/countries.json"),
         "interchanges": surfaces.interchanges,
         // The game's picture of its world (world_picture.rs): its file (the sea in it), where it lies and where its
@@ -637,6 +638,15 @@ pub fn export(
         "leftOut": options.left_out,
     });
     std::fs::write(tiles_dir.join("places.json"), serde_json::to_vec(&places).map_err(std::io::Error::other)?)?;
+    let hazards_json: Vec<serde_json::Value> = export
+        .hazards
+        .iter()
+        .map(|h| json!({ "kind": h.kind, "at": [h.at[0], h.at[1]] }))
+        .collect();
+    std::fs::write(
+        tiles_dir.join("hazards.json"),
+        serde_json::to_vec(&hazards_json).map_err(std::io::Error::other)?,
+    )?;
     if let Some(world) = &world {
         std::fs::write(tiles_dir.join(WORLD_FILE), world_json(world).to_string())?;
     }

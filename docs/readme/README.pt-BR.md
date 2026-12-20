@@ -86,6 +86,7 @@
 
 ## Histórico de versões
 
+- **v2.7.0 (2026-12-20)**: sistema de alertas de radares e rodovia (radares fixos, balanças, pedágios, fronteiras e excesso de velocidade com banner regressivo, voz multilíngue e bipes Web Audio); suporte automático e troca dinâmica para mapas de eventos (Winterland/Halloween); correção de falhas nos polígonos mar/terra e recorte de blocos costeiros (Project Japan).
 - **v2.6.0 (2026-12-20)**: amplo suporte a telas originais no ETS2 (MAN TGX 2020, Isuzu GIGA) e ATS/Road Trip DLC (VNL/VNR, T680, Cascadia, Western Star, Mack, Peterbilt 579, Ford F-150/Bronco, Dodge Challenger, Ram 1500 vertical); detecção automática de novos veículos DLC/mod, suportes DIN e ventosa e áudio espacial ATS de 12/8 alto-falantes; zoom máximo do mapa em 21.0, alinhamento de curvas e filtro de mods sem mapa; correções no Apple Music (reprodução/rádio/prévias) e fechamento automático após sair do jogo.
 - **v2.5.7 (2026-12-16)**: orientação do tablet RHD, ícones 256×64 e suporte a mods japoneses (Fuso, conforme a disponibilidade de ponto de fixação compatível no veículo); proteção de foco/brilho, atalhos/`1–5` e digitação/IME; seta do mapa corrigida ao dar ré; linhas separadas por jogo e seção IMAP recolhível.
 - **v2.5.6 (2026-12-13)**: decodificação nativa Big5/GBK/Shift_JIS/Windows-1252 e limpeza de entidades HTML (`&zwnj;`) corrigindo textos corrompidos, além de exibição e zoom de imagens em e-mails.

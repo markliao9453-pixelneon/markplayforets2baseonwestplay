@@ -85,6 +85,7 @@ import {
 import { isIconStyle, setIcons, useLooks } from './looks'
 import type { OemMode } from './oem'
 import { INITIAL_POWER, power, type PowerEvent, type PowerState } from './power'
+import { DEFAULT_RADAR_CONFIG, type RadarConfig, sanitizeRadarConfig } from '../maps/radar'
 import { isAutoLayoutId, isScreenLayoutId, type ScreenLayoutId } from './screen'
 import { DEFAULT_TEXT_SIZE, STEPS_ADDED_BELOW, toTextSize } from './textSize'
 import { type CurrencySetting, isCurrencySetting } from '../apps/vehicle/units'
@@ -127,6 +128,8 @@ interface CabinState {
   mapSmartZoom: boolean
   /** Target render/capture frame rate cap (`30` or `60` FPS). */
   targetFps: 30 | 60
+  /** Aegis road & speed-camera warning system settings. */
+  radar: RadarConfig
   /** The clock in 24-hour time (Settings › Date & Time; owner 2026-10-28): off, 12-hour with AM and PM. */
   hours24: boolean
   /** The apps' text size, a step of `TEXT_SIZES` (Settings › Appearance › Text Size). */
@@ -182,6 +185,7 @@ interface CabinState {
   setMapPlayerNames(on: boolean): void
   setMapSmartZoom(on: boolean): void
   setTargetFps(fps: 30 | 60): void
+  setRadar(patch: Partial<RadarConfig>): void
   setHours24(on: boolean): void
   setTextSize(step: number): void
   setReduceTransparency(on: boolean): void
@@ -221,6 +225,7 @@ type Persisted = Pick<
   | 'mapPlayerNames'
   | 'mapSmartZoom'
   | 'targetFps'
+  | 'radar'
   | 'hours24'
   | 'textSize'
   | 'reduceTransparency'
@@ -253,6 +258,7 @@ export const useCabin = create<CabinState>()(
       mapPlayerNames: true,
       mapSmartZoom: true,
       targetFps: 60,
+      radar: { ...DEFAULT_RADAR_CONFIG },
       hours24: true,
       textSize: DEFAULT_TEXT_SIZE,
       reduceTransparency: false,
@@ -354,6 +360,7 @@ export const useCabin = create<CabinState>()(
         set({ targetFps })
         if (isInHost()) postToHost({ type: 'mapOptions', targetFps })
       },
+      setRadar: (patch) => set((state) => ({ radar: { ...state.radar, ...patch } })),
       setHours24: (hours24) => set({ hours24 }),
       setTextSize: (step) => set({ textSize: toTextSize(step) }),
       setReduceTransparency: (reduceTransparency) => set({ reduceTransparency }),
@@ -426,6 +433,7 @@ export const useCabin = create<CabinState>()(
         mapPlayerNames: state.mapPlayerNames,
         mapSmartZoom: state.mapSmartZoom,
         targetFps: state.targetFps,
+        radar: state.radar,
         hours24: state.hours24,
         textSize: state.textSize,
         reduceTransparency: state.reduceTransparency,
@@ -473,6 +481,7 @@ function sanitize(stored: Partial<Persisted> | undefined): Partial<Persisted> {
   if (typeof stored.mapPlayerNames === 'boolean') result.mapPlayerNames = stored.mapPlayerNames
   if (typeof stored.mapSmartZoom === 'boolean') result.mapSmartZoom = stored.mapSmartZoom
   if (typeof stored.targetFps === 'number') result.targetFps = stored.targetFps <= 30 ? 30 : 60
+  if (stored.radar) result.radar = sanitizeRadarConfig(stored.radar)
   if (typeof stored.hours24 === 'boolean') result.hours24 = stored.hours24
   if (stored.textSize !== undefined) result.textSize = toTextSize(stored.textSize)
   if (typeof stored.reduceTransparency === 'boolean') result.reduceTransparency = stored.reduceTransparency

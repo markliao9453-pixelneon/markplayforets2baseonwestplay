@@ -721,7 +721,131 @@ fn wants(game: &Game, documents: &Path, userdata: Option<&Path>, basis: &Basis, 
         let at = if last.is_some() { 0 } else { 1 }.min(wants.len());
         wants.splice(at..at, truckersmp);
     }
+    // Standalone event maps shipped with the game (e.g. Winterland, Halloween/Brackenreach): built after
+    // the player's own profiles so entering an event portal switches to the event's tiles seamlessly.
+    for event_map in map::event_maps(game) {
+        let profile = map::event_profile(game.kind, &event_map);
+        let folder = map::folder(maps, &profile);
+        if wants.iter().any(|want| want.folder == folder) {
+            continue;
+        }
+        wants.push(Want {
+            dirs: vec![profile.dir.clone()],
+            game: game.clone(),
+            source: map::source(game, &profile, language.as_deref()),
+            allowed: true,
+            folder,
+            profile,
+            language: language.clone(),
+            truckersmp: false,
+            promods: false,
+        });
+    }
     wants
+}
+
+/// Metadata of a built standalone event map (e.g. Winterland, Brackenreach) used for runtime switching.
+#[derive(Clone, Debug, PartialEq)]
+pub struct EventMapMeta {
+    pub folder: String,
+    pub built: Option<u64>,
+    pub map_name: String,
+    /// `[west, south, east, north]` in degrees (`area::to_lng_lat`).
+    pub bounds: [f64; 4],
+    /// Lowercase city names present in the event map's `labels`.
+    pub cities: Vec<String>,
+}
+
+/// Reads `[west, south, east, north]` bounds from a built map folder's `map.json`.
+pub fn read_map_bounds(maps_dir: &Path, folder: &str) -> Option<[f64; 4]> {
+    let manifest: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(maps_dir.join(folder).join("map.json")).ok()?).ok()?;
+    let b = manifest.get("bounds")?.as_array()?;
+    if b.len() != 4 {
+        return None;
+    }
+    Some([b[0].as_f64()?, b[1].as_f64()?, b[2].as_f64()?, b[3].as_f64()?])
+}
+
+/// Scans `maps_dir` for built standalone event maps (whose `map.json` names a map other than `europe`/`usa`
+/// and whose folder differs from `exclude`).
+pub fn event_map_candidates(maps_dir: &Path, exclude: Option<&str>) -> Vec<EventMapMeta> {
+    let mut out = Vec::new();
+    let Ok(entries) = std::fs::read_dir(maps_dir) else { return out };
+    for entry in entries.flatten() {
+        let folder = entry.file_name().to_string_lossy().into_owned();
+        if exclude == Some(folder.as_str()) || folder.ends_with(REMOVING) {
+            continue;
+        }
+        let path = entry.path();
+        let Ok(bytes) = std::fs::read(path.join("map.json")) else { continue };
+        let Ok(manifest) = serde_json::from_slice::<serde_json::Value>(&bytes) else { continue };
+        let Some(map_name) = manifest.get("map").and_then(|v| v.as_str()) else { continue };
+        if matches!(map_name, "europe" | "usa") {
+            continue;
+        }
+        let Some(b) = manifest.get("bounds").and_then(|v| v.as_array()).filter(|a| a.len() == 4) else {
+            continue;
+        };
+        let (Some(w), Some(s), Some(e), Some(n)) = (b[0].as_f64(), b[1].as_f64(), b[2].as_f64(), b[3].as_f64())
+        else {
+            continue;
+        };
+        let mut cities = Vec::new();
+        if let Some(labels) = manifest.get("labels").and_then(|v| v.as_array()) {
+            for label in labels {
+                for key in ["name", "localized"] {
+                    if let Some(text) = label.get(key).and_then(|v| v.as_str()) {
+                        let lower = text.trim().to_lowercase();
+                        if !lower.is_empty() && !cities.contains(&lower) {
+                            cities.push(lower);
+                        }
+                    }
+                }
+            }
+        }
+        out.push(EventMapMeta {
+            folder,
+            built: built_at(&path),
+            map_name: map_name.to_lowercase(),
+            bounds: [w, s, e, n],
+            cities,
+        });
+    }
+    out
+}
+
+/// Picks the active map folder for the player's current world position `[x, z]` and active job cities
+/// `(source_city, destination_city)`: switches to a built event map when the truck enters its bounds while
+/// outside the main map's bounds or running a job to/from one of the event map's cities.
+pub fn select_active_map(
+    base_folder: Option<&str>,
+    base_built: Option<u64>,
+    base_bounds: Option<[f64; 4]>,
+    events: &[EventMapMeta],
+    truck_xz: [f32; 2],
+    job_cities: (&str, &str),
+) -> (Option<String>, Option<u64>) {
+    if events.is_empty() || (!truck_xz[0].is_finite() || !truck_xz[1].is_finite()) {
+        return (base_folder.map(str::to_owned), base_built);
+    }
+    let [lng, lat] = westplay_mapdata::area::to_lng_lat(truck_xz);
+    let in_box = |b: [f64; 4], pad: f64| lng >= b[0] - pad && lng <= b[2] + pad && lat >= b[1] - pad && lat <= b[3] + pad;
+    let outside_base = base_bounds.is_some_and(|b| !in_box(b, 0.1));
+    let src = job_cities.0.trim().to_lowercase();
+    let dst = job_cities.1.trim().to_lowercase();
+    let matches_job = |event: &EventMapMeta| {
+        [&src, &dst].into_iter().filter(|c| !c.is_empty()).any(|city| {
+            city.contains(&event.map_name)
+                || event.cities.iter().any(|c| c == city || city.contains(c.as_str()))
+        })
+    };
+    for event in events {
+        if in_box(event.bounds, 0.05) && (outside_base || matches_job(event)) {
+            return (Some(event.folder.clone()), event.built);
+        }
+    }
+    (base_folder.map(str::to_owned), base_built)
 }
 
 /// Removes the maps in `maps` no profile wants any more (owner 2026-10-22): a profile deleted, its map mods
@@ -1588,5 +1712,41 @@ mod tests {
         assert_eq!(memory_short(None), None);
         let (free, total) = memory().expect("Windows says");
         assert!(free > 0 && total >= free);
+    }
+
+    #[test]
+    fn switches_between_main_map_and_event_map_by_bounds_and_job_cities() {
+        let winterland = EventMapMeta {
+            folder: "winterland-cbf29ce484222325".into(),
+            built: Some(100),
+            map_name: "winterland".into(),
+            bounds: [-0.05, -0.05, 0.05, 0.05],
+            cities: vec!["snowy peaks".into(), "marigold's".into()],
+        };
+        let events = [winterland];
+        let base_bounds = Some([-0.5, -0.5, 0.5, 0.5]);
+        // Inside both Europe and Winterland bounds with a normal European job: stays on Europe.
+        assert_eq!(
+            select_active_map(Some("europe-1"), Some(50), base_bounds, &events, [0.0, 0.0], ("Berlin", "Prague")),
+            (Some("europe-1".into()), Some(50))
+        );
+        // Inside Winterland bounds with a Winterland job: switches to Winterland.
+        assert_eq!(
+            select_active_map(Some("europe-1"), Some(50), base_bounds, &events, [100.0, -100.0], ("Berlin", "Snowy Peaks")),
+            (Some("winterland-cbf29ce484222325".into()), Some(100))
+        );
+        // Outside main map bounds and inside an event map: switches even without an active job.
+        let far_event = EventMapMeta {
+            folder: "halloween-1".into(),
+            built: Some(200),
+            map_name: "brackenreach".into(),
+            bounds: [1.9, 1.9, 2.1, 2.1],
+            cities: vec!["brackenreach".into()],
+        };
+        let far_pt = [2.0 * westplay_mapdata::area::METRES_PER_DEGREE as f32, -2.0 * westplay_mapdata::area::METRES_PER_DEGREE as f32];
+        assert_eq!(
+            select_active_map(Some("europe-1"), Some(50), base_bounds, &[far_event], far_pt, ("", "")),
+            (Some("halloween-1".into()), Some(200))
+        );
     }
 }

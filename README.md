@@ -124,6 +124,11 @@ MarkPlay 介面與車機系統完整支援與 ETS2／ATS 同步的 **43 種語�
 
 > 完整歷史紀錄請見 [CHANGELOG.md](CHANGELOG.md) 或 [GitHub Releases](https://github.com/markliao9453-pixelneon/markplayforets2baseonwestplay/releases)。
 
+### v2.7.0（2026-12-20）
+- **神盾測速與道路預警系統**：自動擷取原版與模組地圖固定測速照相、地磅站、收費站與邊境檢查，行駛時提供頂部倒數浮窗、超速紅框警示、多語語音播報與 Web Audio 經典神盾警示音（設定頁可自訂距離／容許值／模式）。
+- **活動限定獨立地圖支援**：自動偵測並建置聖誕 Winterland、萬聖節 Brackenreach 等獨立活動 `.mbd` 地圖，進出活動傳送門自動切換對應圖磚。
+- **日本地圖海陸圖磚破圖修正**：修正沿海凹多邊形與海灣孔洞圖磚裁切破圖與海陸邊界溢格問題。
+
 ### v2.6.0（2026-12-20）
 - **歐卡／美卡大幅擴充原廠螢幕支援**：新增歐卡 **MAN TGX (2020)**、**Isuzu GIGA**，美卡 **Volvo VNL / VNR**、**Kenworth T680 (2022)**、**Cascadia**、**Western Star 57X / 49X**、**Mack**、**Peterbilt 579** 與 Road Trip DLC（**Ford F-150 / Bronco**、**Dodge Challenger**、**Ram 1500 直立螢幕**，含倒車影像保護）。
 - **新 DLC／Mod 車輛自動偵測與 DIN／吸盤支架**：建置模組時自動掃描新車款螢幕比例與平板掛點，新增 `din_casel`/`din_caser` 中控懸浮與 `set_lglass` 前擋吸盤支架，並補上美卡 12 聲道臥鋪與 8 聲道小車空間音場。

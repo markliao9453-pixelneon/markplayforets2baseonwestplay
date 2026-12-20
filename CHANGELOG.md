@@ -3,6 +3,39 @@
 What changed in each release of MarkPlay. The newest release's notes are what the app shows when it offers the
 update.
 
+## 2.7.0 (2026-12-20)
+### [zh-TW] 繁體中文
+- **神盾測速與道路預警系統（多語語音＋即時合成警示音）**：
+  - 自動從原版與模組地圖擷取固定測速照相點、地磅站、收費站與邊境檢查站，行駛時沿車頭方向掃描前方路段。
+  - 接近目標或超速時於車機頂部彈出神盾倒數浮窗（距離倒數、限速圓標、即時車速與超速紅框脈衝），並內建 Web Audio 經典叮咚／急促逼逼／解除提示音與多語系語音播報。
+  - 於車機「設定 › 儀表板」提供完整開關（測速照相／地磅／收費站／邊境／即時超速）、預警距離（300m／500m／800m）、超速容許值（+0／+5／+10 km/h）與提醒模式（語音＋警示音／僅警示音／僅視覺）。
+- **活動限定獨立地圖（Winterland／萬聖節等）支援**：自動偵測並建置遊戲內附的獨立活動地圖（如聖誕節 Winterland、萬聖節 Brackenreach 等 `.mbd`），進入活動傳送門後動態切換對應地圖圖磚，離開後自動切回主地圖。
+- **日本地圖（Project Japan）海陸多邊形與圖磚破圖修正**：修正凹多邊形海岸線與海灣孔洞在圖磚裁切時產生自交毛刺或整格孔洞殘留導致的方塊狀藍水覆蓋陸地問題，並修正海陸封閉邊界溢格。
+
+### [zh-CN] 简体中文
+- **神盾测速与道路预警系统（多语语音＋实时合成警示音）**：
+  - 自动从原版与模组地图提取固定测速照相点、地磅站、收费站与边境检查站，行驶时沿车头方向扫描前方路段。
+  - 接近目标或超速时在车机顶部弹出神盾倒数浮窗（距离倒数、限速圆标、实时车速与超速红框脉冲），并内置 Web Audio 经典叮咚／急促滴滴／解除提示音与多语系语音播报。
+  - 在车机「设置 › 仪表板」提供完整开关（测速照相／地磅／收费站／边境／实时超速）、预警距离（300m／500m／800m）、超速容许值（+0／+5／+10 km/h）与提醒模式（语音＋警示音／仅警示音／仅视觉）。
+- **活动限定独立地图（Winterland／万圣节等）支持**：自动检测并构建游戏内附的独立活动地图（如圣诞节 Winterland、万圣节 Brackenreach 等 `.mbd`），进入活动传送门后动态切换对应地图瓦片，离开后自动切回主地图。
+- **日本地图（Project Japan）海陆多边形与瓦片破图修复**：修复凹多边形海岸线与海湾孔洞在瓦片裁切时产生自交毛刺或整格孔洞残留导致的方块状蓝水覆盖陆地问题，并修复海陆封闭边界溢格。
+
+### [ja] 日本語
+- **オービス・道路警報システム（多言語音声＋合成警報音）**：
+  - 公式マップおよび Mod マップから固定式オービス・計量所・料金所・国境検問を自動抽出し、進行方向前方をリアルタイムスキャンします。
+  - 接近時や速度超過時に画面上部へカウントダウンバナー（残距離・制限速度標識・現在速度・超過赤枠点滅）を表示し、Web Audio 合成警報音（接近チャイム／超過ビープ／通過解除音）と多言語音声案内を行います。
+  - 車載「設定 › ダッシュボード」で種別ごとのオン／オフ、警報距離（300m／500m／800m）、許容超過（+0／+5／+10 km/h）、通知モード（音声＋警報音／警報音のみ／画面のみ）を設定可能です。
+- **イベント限定独立マップ（Winterland／ハロウィン等）対応**：ゲーム内のイベント用 `.mbd` マップ（Winterland・Brackenreach 等）を自動検出・生成し、ポータル進入時に自動でイベントマップへ切り替えます。
+- **日本マップ（Project Japan）海陸ポリゴン・タイル描画崩れを修正**：凹形状の海岸線や湾の穴がタイル境界でクリップされる際の自己交差・全タイル穴残りによる四角い青水被りを解消し、海陸シールの 1 セル超過も修正しました。
+
+### [en] English
+- **Aegis Speed-Camera & Road Warning System (Multi-Language Voice + Synthesized Chimes)**:
+  - Automatically extracts fixed speed cameras, weigh stations, toll gates, and border crossings from base and mod maps and scans ahead along your driving corridor.
+  - Displays a top floating countdown banner (remaining distance, speed limit sign, live speed, and pulsing red overspeed alert) with synthesized Web Audio chimes (approach ding-dong, escalating overspeed beep, pass-clear chime) and Web Speech multi-language voice announcements.
+  - Configurable in cabin Settings › Dashboard: individual hazard toggles, alert distance (300m / 500m / 800m), overspeed tolerance (+0 / +5 / +10 km/h), and mode (Voice + Chime / Chime Only / Visual Only).
+- **Standalone Event Map Support (Winterland / Halloween)**: Automatically detects and builds bundled standalone event `.mbd` maps (such as Christmas Winterland and Halloween Brackenreach) and switches map tiles dynamically when entering or leaving an event area.
+- **Project Japan Sea/Land Polygon & Tile Clipping Fix**: Fixed square blue sea glitches covering land on complex coastal mod maps by eliminating tile-filling hole rings, border foldback spikes, pinched concave lobes, and the off-by-one seal-growth breach.
+
 ## 2.6.0 (2026-12-20)
 ### [zh-TW] 繁體中文
 - **歐卡／美卡大量新增原廠中控螢幕支援（含倒車顯影保護）**：

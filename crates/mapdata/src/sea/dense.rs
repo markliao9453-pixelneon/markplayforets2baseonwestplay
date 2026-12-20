@@ -228,7 +228,7 @@ impl DenseGrid {
         drop(region_of);
         while let Some(index) = queue.pop_front() {
             let index = index as usize;
-            if steps[index] > seal {
+            if steps[index] >= seal {
                 continue;
             }
             for next in self.neighbours(index).into_iter().flatten() {

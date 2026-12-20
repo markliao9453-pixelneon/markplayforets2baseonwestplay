@@ -109,10 +109,19 @@ pub struct Destination {
     pub also: Option<u64>,
 }
 
+/// A road-warning hazard point exported for the Aegis speed-camera & facility alert system:
+/// fixed speed camera (`camera`), weigh station (`weigh`), toll gate (`toll`), or border (`border`).
+#[derive(Clone, Debug, PartialEq)]
+pub struct Hazard {
+    pub kind: &'static str,
+    pub at: Point,
+}
+
 pub struct Export {
     pub features: Vec<Feature>,
     pub labels: Vec<Label>,
     pub destinations: Vec<Destination>,
+    pub hazards: Vec<Hazard>,
     pub counts: Counts,
     /// The painted water's area as the game paints it, and as it shows (where no land lies over it), m².
     pub water_area: [f32; 2],
@@ -210,6 +219,8 @@ pub fn export(
     let mut prefab_places_at: Vec<(Place, Point)> = Vec::new();
     // Rest areas made of roads and models, marked only by their rest triggers: each trigger's middle.
     let mut rest_triggers: Vec<Point> = Vec::new();
+    // Fixed speed-camera / radar triggers on the map.
+    let mut camera_triggers: Vec<Point> = Vec::new();
     // Where the player can be routed: each place as found (its kind, name, where, and the junction it's
     // part of), routed once every junction's joined ends and every road are known.
     let mut to_route: Vec<(Place, Option<String>, Point, Option<u64>)> = Vec::new();
@@ -447,6 +458,20 @@ pub fn export(
                             );
                         }
                     }
+                    ItemData::CameraTrigger { nodes } => {
+                        let corners: Vec<Point> = nodes
+                            .iter()
+                            .filter_map(|node| map.nodes.get(node).map(|node| [node.position[0], node.position[2]]))
+                            .collect();
+                        if !corners.is_empty() {
+                            let count = corners.len() as f32;
+                            camera_triggers.push(
+                                corners
+                                    .iter()
+                                    .fold([0.0, 0.0], |sum, at| [sum[0] + at[0] / count, sum[1] + at[1] / count]),
+                            );
+                        }
+                    }
                     ItemData::Ferry { train, port, node } => {
                         if let Some(node) = map.nodes.get(node) {
                             let entry = ferries.entry(*port).or_insert((*train, Vec::new()));
@@ -540,11 +565,28 @@ pub fn export(
 
     // The overlays' places, but for one a prefab marks already (a weigh station both mark).
     crate::phases::mark("area: places, labels");
+    let mut hazards: Vec<Hazard> = Vec::new();
+    let mut add_hazard = |kind: &'static str, at: Point, min_sep: f32| {
+        if !hazards.iter().any(|h| h.kind == kind && distance(h.at, at) < min_sep) {
+            hazards.push(Hazard { kind, at });
+        }
+    };
+    for &at in &camera_triggers {
+        add_hazard("camera", at, 40.0);
+    }
+    for &(place, at) in &prefab_places_at {
+        if matches!(place, Place::WeighStation | Place::Toll | Place::Border) {
+            add_hazard(place.name(), at, SAME_PLACE);
+        }
+    }
     for (place, at) in overlay_places {
         let known = prefab_places_at.iter().any(|&(other, there)| other == place && distance(at, there) < SAME_PLACE);
         if !known {
             features.push(place_feature(at, place, place.generic_name(strings)));
             counts.places += 1;
+            if matches!(place, Place::WeighStation | Place::Toll | Place::Border) {
+                add_hazard(place.name(), at, SAME_PLACE);
+            }
         }
     }
 
@@ -643,7 +685,7 @@ pub fn export(
     let destinations = one_each(destinations);
     progress(1.0);
     counts.destinations = destinations.len();
-    Some(Export { features, labels, destinations, counts, water_area, sea: grid })
+    Some(Export { features, labels, destinations, hazards, counts, water_area, sea: grid })
 }
 
 /// A point with its height: x, height (the game's y), z.

@@ -514,8 +514,27 @@ fn clip(geometry: &Geometry, bounds: [f64; 4]) -> Option<Geometry> {
             if outline.len() < 3 {
                 return None;
             }
+            let outline_area = ring_area_f64(&outline).abs();
+            if outline_area < 1e-18 {
+                return None;
+            }
             let mut clipped = vec![outline];
-            clipped.extend(rings[1..].iter().map(|hole| clip_ring(hole, bounds)).filter(|hole| hole.len() >= 3));
+            for hole in &rings[1..] {
+                let hole = clip_ring(hole, bounds);
+                if hole.len() < 3 {
+                    continue;
+                }
+                let hole_area = ring_area_f64(&hole).abs();
+                if hole_area < 1e-18 {
+                    continue;
+                }
+                // Tile lies completely inside this hole (e.g. bay/harbor inside a land polygon):
+                // emitting an outline + identical tile-square hole breaks MapLibre Earcut triangulation.
+                if hole_area >= outline_area * (1.0 - 1e-9) {
+                    return None;
+                }
+                clipped.push(hole);
+            }
             Some(Geometry::Polygon(clipped))
         }
     }
@@ -632,6 +651,80 @@ fn segment_distance(p: [f64; 2], a: [f64; 2], b: [f64; 2]) -> f64 {
     let length2 = dx * dx + dy * dy;
     let t = if length2 > 0.0 { (((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / length2).clamp(0.0, 1.0) } else { 0.0 };
     ((p[0] - a[0] - t * dx).powi(2) + (p[1] - a[1] - t * dy).powi(2)).sqrt()
+}
+
+/// Twice a ring's signed area in Mercator units.
+fn ring_area_f64(ring: &[Mercator]) -> f64 {
+    (0..ring.len())
+        .map(|i| {
+            let (a, b) = (ring[i], ring[(i + 1) % ring.len()]);
+            a[0] * b[1] - b[0] * a[1]
+        })
+        .sum()
+}
+
+/// Removes consecutive duplicates, zero-width foldback spikes (`A -> B -> A`), and collinear vertices
+/// along tile clip borders from a quantized integer ring so Earcut never sees degenerate border spikes.
+fn clean_ring(points: &mut Vec<[i64; 2]>) {
+    loop {
+        let before = points.len();
+        if points.len() < 3 {
+            break;
+        }
+        let mut out: Vec<[i64; 2]> = Vec::with_capacity(points.len());
+        let n = points.len();
+        for i in 0..n {
+            let prev = points[(i + n - 1) % n];
+            let curr = points[i];
+            let next = points[(i + 1) % n];
+            if curr == prev || curr == next {
+                continue;
+            }
+            // Drop zero-width foldbacks (`prev == next`) and collinear intermediate vertices.
+            let cross = (curr[0] - prev[0]) * (next[1] - curr[1]) - (curr[1] - prev[1]) * (next[0] - curr[0]);
+            if cross == 0 {
+                continue;
+            }
+            out.push(curr);
+        }
+        *points = out;
+        if points.len() == before {
+            break;
+        }
+    }
+}
+
+/// Splits a self-touching quantized ring (e.g. a concave peninsula clipped by Sutherland-Hodgman along a
+/// tile edge, creating a zero-width bridge touching the same vertex twice) into simple sub-rings.
+fn split_pinched_ring(points: Vec<[i64; 2]>) -> Vec<Vec<[i64; 2]>> {
+    let mut stack = vec![points];
+    let mut simple = Vec::new();
+    while let Some(mut ring) = stack.pop() {
+        clean_ring(&mut ring);
+        if ring.len() < 3 {
+            continue;
+        }
+        let mut seen: HashMap<[i64; 2], usize> = HashMap::with_capacity(ring.len());
+        let mut split_at = None;
+        for (i, &p) in ring.iter().enumerate() {
+            if let Some(&first) = seen.get(&p) {
+                split_at = Some((first, i));
+                break;
+            }
+            seen.insert(p, i);
+        }
+        if let Some((first, second)) = split_at {
+            let lobe_a: Vec<[i64; 2]> = ring[first..second].to_vec();
+            let mut lobe_b: Vec<[i64; 2]> = Vec::with_capacity(ring.len() - (second - first));
+            lobe_b.extend_from_slice(&ring[..first]);
+            lobe_b.extend_from_slice(&ring[second..]);
+            stack.push(lobe_a);
+            stack.push(lobe_b);
+        } else {
+            simple.push(ring);
+        }
+    }
+    simple
 }
 
 /// Twice a ring's signed area, in tile coordinates (y down: positive turns clockwise on screen).
@@ -817,6 +910,7 @@ fn encode_geometry(geometry: &Geometry, to_tile: &impl Fn(&Mercator) -> [f64; 2]
             }
         }
         Geometry::Polygon(rings) => {
+            let mut outline_area: i64 = 0;
             for (index, ring) in rings.iter().enumerate() {
                 // A ring with no points (the review of 2026-11-11, minor 1: it panicked, closing it on its first).
                 let Some(first) = ring.first() else {
@@ -831,24 +925,48 @@ fn encode_geometry(geometry: &Geometry, to_tile: &impl Fn(&Mercator) -> [f64; 2]
                 if points.len() > 1 && points.first() == points.last() {
                     points.pop();
                 }
+                clean_ring(&mut points);
                 if points.len() < 3 {
                     if index == 0 {
                         return None;
                     }
                     continue;
                 }
-                // Outlines turn clockwise on screen (positive area), holes the other way.
-                let area = signed_area(&points);
-                if area == 0 {
-                    if index == 0 {
+                if index == 0 {
+                    let lobes = split_pinched_ring(points);
+                    let mut drawn_any = false;
+                    for mut lobe in lobes {
+                        let area = signed_area(&lobe);
+                        if area == 0 {
+                            continue;
+                        }
+                        if area < 0 {
+                            lobe.reverse();
+                        }
+                        outline_area = outline_area.saturating_add(area.abs());
+                        draw(&mut commands, &lobe, true);
+                        drawn_any = true;
+                    }
+                    if !drawn_any {
                         return None;
                     }
-                    continue;
+                } else {
+                    let lobes = split_pinched_ring(points);
+                    for mut lobe in lobes {
+                        let area = signed_area(&lobe);
+                        if area == 0 {
+                            continue;
+                        }
+                        // A quantized hole covering the whole exterior ring cancels the polygon completely.
+                        if area.abs() >= outline_area {
+                            return None;
+                        }
+                        if area > 0 {
+                            lobe.reverse();
+                        }
+                        draw(&mut commands, &lobe, true);
+                    }
                 }
-                if (area > 0) != (index == 0) {
-                    points.reverse();
-                }
-                draw(&mut commands, &points, true);
             }
         }
     }
@@ -1156,5 +1274,32 @@ mod tests {
         let counts = count_tiles(&dir);
         let _ = std::fs::remove_dir_all(&dir);
         assert!(!counts.contains_key(&2) && counts[&3] >= 1);
+    }
+
+    #[test]
+    fn drops_polygon_when_tile_lies_wholly_inside_a_hole() {
+        let land_with_bay = Geometry::Polygon(vec![
+            vec![[0.0, 0.0], [10.0, 0.0], [10.0, 10.0], [0.0, 10.0]],
+            vec![[2.0, 2.0], [8.0, 2.0], [8.0, 8.0], [2.0, 8.0]],
+        ]);
+        // Tile [3..7, 3..7] is wholly inside the bay hole: must not emit outline+identical-hole pair.
+        assert_eq!(clip(&land_with_bay, [3.0, 3.0, 7.0, 7.0]), None);
+        // Tile [0..3, 0..3] overlaps land and the corner of the bay hole: kept with both rings.
+        let edge = clip(&land_with_bay, [0.0, 0.0, 3.0, 3.0]).expect("edge tile should keep land");
+        let Geometry::Polygon(rings) = edge else { panic!("expected polygon") };
+        assert_eq!(rings.len(), 2);
+    }
+
+    #[test]
+    fn cleans_border_foldbacks_and_splits_pinched_concave_rings() {
+        let mut spiked = vec![[0, 0], [5, 0], [10, 0], [5, 0], [10, 0], [10, 10], [0, 10]];
+        clean_ring(&mut spiked);
+        assert_eq!(spiked, vec![[0, 0], [10, 0], [10, 10], [0, 10]]);
+
+        // Two lobes pinched at [5, 5] along a shared border vertex.
+        let pinched = vec![[0, 0], [5, 0], [5, 5], [10, 5], [10, 10], [5, 10], [5, 5], [0, 5]];
+        let lobes = split_pinched_ring(pinched);
+        assert_eq!(lobes.len(), 2);
+        assert!(lobes.iter().all(|l| signed_area(l).abs() == 50));
     }
 }

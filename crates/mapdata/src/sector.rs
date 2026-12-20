@@ -303,6 +303,8 @@ pub enum ItemData {
     /// A trigger where the game offers the player rest (`hud_parking`), placed on the map by itself rather
     /// than in a prefab: a rest area made of roads and models. Its corners (one node: a circle round it).
     RestTrigger { nodes: Vec<u64> },
+    /// A fixed speed-camera / radar trigger placed on the map (`speed_camera` / `tr_camera` / `radar`).
+    CameraTrigger { nodes: Vec<u64> },
     /// A model placed at a node (a building, a tree, a bench…): its model (`model.*` in
     /// `def/world/model*.sii`), a token; the node it stands at (where, and turned how); its scale, a negative
     /// one mirroring it.
@@ -793,7 +795,18 @@ fn rest_action() -> u64 {
     *ACTION
 }
 
-/// A trigger item: a rest area's ([`ItemData::RestTrigger`]) if one of its actions is `hud_parking`, else
+/// Whether a trigger action token names a speed camera or radar trigger (excluding photo/cutscene cameras).
+pub(crate) fn is_camera_action(action: u64) -> bool {
+    let Some(name) = crate::token::token_to_string(action) else { return false };
+    let lower = name.to_ascii_lowercase();
+    (lower.contains("camera") || lower.contains("radar"))
+        && !lower.contains("cutscene")
+        && !lower.contains("photo")
+        && !lower.contains("viewpoint")
+}
+
+/// A trigger item: a rest area's ([`ItemData::RestTrigger`]) if one of its actions is `hud_parking`,
+/// a speed camera's ([`ItemData::CameraTrigger`]) if one of its actions is a camera/radar action, else
 /// stepped over. `r` is just past its flags.
 fn read_trigger(r: &mut Reader) -> Result<ItemData, ItemError> {
     let tags = r.count()?;
@@ -802,8 +815,11 @@ fn read_trigger(r: &mut Reader) -> Result<ItemData, ItemError> {
     let nodes = r.u64s(count)?;
     let actions = r.count()?;
     let mut rest = false;
+    let mut camera = false;
     for _ in 0..actions {
-        rest |= r.u64()? == rest_action();
+        let action = r.u64()?;
+        rest |= action == rest_action();
+        camera |= is_camera_action(action);
         let overrides = r.i32()?;
         if overrides < 0 {
             continue;
@@ -820,7 +836,13 @@ fn read_trigger(r: &mut Reader) -> Result<ItemData, ItemError> {
     if count == 1 {
         r.skip(4)?; // radius
     }
-    Ok(if rest { ItemData::RestTrigger { nodes } } else { ItemData::Other })
+    Ok(if rest {
+        ItemData::RestTrigger { nodes }
+    } else if camera {
+        ItemData::CameraTrigger { nodes }
+    } else {
+        ItemData::Other
+    })
 }
 
 /// Steps over the fields of an item the map doesn't draw. `r` is just past its flags.

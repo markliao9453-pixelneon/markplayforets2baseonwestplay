@@ -1,6 +1,7 @@
 import { type CSSProperties, type ReactNode, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { isInHost, postToHost } from '../../shared/host'
 import { cursorArea } from './cursorArea'
+import { RadarBanner } from '../maps/RadarBanner'
 import { useLook, useLookChanges, useOemStrip, useScreenProfile } from '../state/hooks'
 import { usePreparedIcons } from '../state/looks'
 import { frameInsets, NO_INSETS, OEM_STRIPS } from '../state/oem'
@@ -205,6 +206,7 @@ export function Shell({ children, overlay, entering = false }: ShellProps) {
         <img src="/markplay.png" alt="" />
       </button>
       {overlay}
+      <RadarBanner />
       {/* Over everything, the cursor included: the image's outermost pixels, which the game repeats into
           the screen's rim (screen.ts `rim`). Nothing moves for it: it covers only those. */}
       {profile.rim && <div className="screen-rim" style={{ color: profile.rim }} aria-hidden />}

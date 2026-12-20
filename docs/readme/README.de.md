@@ -86,6 +86,7 @@
 
 ## Änderungsprotokoll
 
+- **v2.7.0 (2026-12-20)**: Blitzer- &amp; Straßenwarnsystem (feste Blitzer, Wiegestationen, Mautstellen, Grenzen &amp; Tempolimit mit Countdown-Banner, mehrsprachiger Sprachausgabe &amp; Web-Audio-Warntönen); automatischer Bau &amp; dynamischer Wechsel für Event-Karten (Winterland/Halloween); Küsten-Land/Meer-Polygon- &amp; Kachel-Clipping-Fehler (Project Japan) behoben.
 - **v2.6.0 (2026-12-20)**: Erweiterte Werksdisplay-Unterstützung für ETS2 (MAN TGX 2020, Isuzu GIGA) &amp; ATS/Road Trip DLC (VNL/VNR, T680, Cascadia, Western Star, Mack, Peterbilt 579, Ford F-150/Bronco, Dodge Challenger, Ram 1500 Hochformat); automatische Erkennung neuer DLC-/Mod-Fahrzeuge, DIN- &amp; Saugnapfhalterungen sowie ATS 12-/8-Kanal-Raumklang; maximaler Kartenzoom 21.0, präzisere Kurvenrouten &amp; kein unnötiger Karten-Rebuild bei Nicht-Karten-Mods; Apple-Music-Wiedergabe/Radio/Vorschau behoben &amp; Auto-Beenden nach Spielende.
 - **v2.5.7 (2026-12-16)**: RHD-Tablet-Ausrichtung, 256×64-Shop-Vorschau &amp; Fuso-/Japan-Truck-Mod-Erkennung (sofern ein passender Befestigungspunkt vorhanden ist); Fokus-Helligkeitsschutz, Hotkey-/`1–5`-Konflikte &amp; Tipp-/IME-Lecks behoben; Kartenpfeil beim Rückwärtsfahren korrigiert; zweizeilige Spielanzeige &amp; einklappbares IMAP-Konto.
 - **v2.5.6 (2026-12-13)**: Native Big5/GBK/Shift_JIS/Windows-1252-E-Mail-Dekodierung &amp; HTML-Entity-Bereinigung (behebt Zeichensalat in Bank-Mails) sowie E-Mail-Bildanzeige mit Tipp-Zoom.

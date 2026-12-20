@@ -86,6 +86,7 @@
 
 ## Lista zmian
 
+- **v2.7.0 (2026-12-20)**: system ostrzeżeń drogowych i fotoradarów (fotoradary stacjonarne, wagi, bramki, granice i przekroczenie prędkości z banerem odliczania, głosem wielojęzycznym i sygnałami Web Audio); automatyczna obsługa i dynamiczne przełączanie map wydarzeń (Winterland/Halloween); naprawa artefaktów poligonów morza/lądu i przycinania kafelków przybrzeżnych (Project Japan).
 - **v2.6.0 (2026-12-20)**: rozszerzone wsparcie fabrycznych ekranów ETS2 (MAN TGX 2020, Isuzu GIGA) i ATS/Road Trip DLC (VNL/VNR, T680, Cascadia, Western Star, Mack, Peterbilt 579, Ford F-150/Bronco, Dodge Challenger, pionowy Ram 1500); automatyczne wykrywanie nowych pojazdów DLC/mod, uchwyty DIN i przyssawka oraz dźwięk przestrzenny ATS 12/8 głośników; maksymalny zoom mapy 21.0, wyrównanie łuków trasy i pomijanie przebudowy mapy dla modów bez mapy; poprawki Apple Music (odtwarzanie/radio/podglądy) i autozamykanie po wyjściu z gry.
 - **v2.5.7 (2026-12-16)**: orientacja tabletu RHD, ikony 256×64 i obsługa japońskich modów (Fuso, zależnie od obecności kompatybilnego punktu montażowego w pojeździe); ochrona fokusu/jasności, skróty/`1–5` oraz izolacja pisania/IME; poprawka strzałki na mapie podczas cofania; osobne wiersze gier i zwijana sekcja IMAP.
 - **v2.5.6 (2026-12-13)**: natywne dekodowanie kodowań Big5/GBK/Shift_JIS/Windows-1252 i czyszczenie encji HTML (`&zwnj;`) usuwające krzaki w mailach oraz wyświetlanie i powiększanie obrazów w wiadomościach.

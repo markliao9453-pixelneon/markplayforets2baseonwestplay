@@ -550,9 +550,10 @@ fn used_nodes(items: &[Item]) -> HashSet<u64> {
                 used.insert(*start_node);
                 used.insert(*end_node);
             }
-            ItemData::Prefab { nodes, .. } | ItemData::MapArea { nodes, .. } | ItemData::RestTrigger { nodes } => {
-                used.extend(nodes.iter().copied())
-            }
+            ItemData::Prefab { nodes, .. }
+            | ItemData::MapArea { nodes, .. }
+            | ItemData::RestTrigger { nodes }
+            | ItemData::CameraTrigger { nodes } => used.extend(nodes.iter().copied()),
             ItemData::City { node, .. }
             | ItemData::Company { node, .. }
             | ItemData::Ferry { node, .. }
@@ -788,9 +789,10 @@ fn rename_nodes(data: &mut ItemData, renamed: &HashMap<u64, u64>) {
             rename(start_node);
             rename(end_node);
         }
-        ItemData::Prefab { nodes, .. } | ItemData::MapArea { nodes, .. } | ItemData::RestTrigger { nodes } => {
-            nodes.iter_mut().for_each(rename)
-        }
+        ItemData::Prefab { nodes, .. }
+        | ItemData::MapArea { nodes, .. }
+        | ItemData::RestTrigger { nodes }
+        | ItemData::CameraTrigger { nodes } => nodes.iter_mut().for_each(rename),
         ItemData::City { node, .. }
         | ItemData::Company { node, .. }
         | ItemData::Ferry { node, .. }

@@ -530,7 +530,7 @@ impl SeaGrid {
         }
         while let Some(at) = queue.pop_front() {
             let at = at as usize;
-            if steps[at] > seal {
+            if steps[at] >= seal {
                 continue;
             }
             let (x, y) = self.made_xy(at);

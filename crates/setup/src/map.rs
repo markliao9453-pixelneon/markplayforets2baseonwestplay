@@ -64,14 +64,50 @@ use crate::profiles::{Mod, Profile};
 /// again with the surfaces' lower memory (the maps alike, byte for byte): owner 2026-11-04, "everyone should get SF",
 /// and the maps prepared again with the update. 45: models in the game's older formats (0x14, 0x13, 0x12) read as they
 /// are (crates/mapdata pmg.rs: a map mod's older junctions and buildings drawn, the Oyuncuyusbis map's 702), and the same
-/// map from one build to the next.
-pub const BUILDER_VERSION: u32 = 45;
+/// map from one build to the next. 46: clean clipped coastal/hole polygons (Project Japan sea/land tile fixes)
+/// and export road-warning hazards (`hazards.json`: speed cameras, weigh stations, toll gates, border crossings).
+pub const BUILDER_VERSION: u32 = 46;
 /// The builders whose change reached only maps that left a mod out (15: mods read that were left out before): a map that
 /// left none out, built by a builder since which there were only these, is as today's, and is kept (a mod's old prefabs
 /// it skipped are drawn once it's built again for another reason). Every other builder builds every map again. (Until
 /// 2026-11-11 it was the oldest builder whose maps were today's but for those, to be moved up with every builder that
 /// changed every map; left at 40, it kept maps built by 41 to 43 that left nothing out through 42, 43 and 44.)
 const LEFT_OUT_ONLY: &[u32] = &[15];
+
+/// Standalone seasonal / event maps shipped inside the game's archives (e.g. Winterland `map/winterland.mbd`,
+/// Halloween `map/brackenreach.mbd`), distinct from `base_map` (`europe` / `usa`) and carrying sector files.
+pub fn event_maps_in(files: &GameFiles, base_map: &str) -> Vec<String> {
+    let Ok(entries) = files.list("map") else { return Vec::new() };
+    let mut found: Vec<String> = entries
+        .into_iter()
+        .filter_map(|name| name.strip_suffix(".mbd").map(str::to_owned))
+        .filter(|name| name != base_map)
+        .filter(|name| {
+            files
+                .list(&format!("map/{name}"))
+                .is_ok_and(|sectors| sectors.iter().any(|f| f.ends_with(".base")))
+        })
+        .collect();
+    found.sort();
+    found.dedup();
+    found
+}
+
+/// Standalone event maps installed in `game` (e.g. Winterland, Halloween).
+pub fn event_maps(game: &Game) -> Vec<String> {
+    GameFiles::install(&game.dir)
+        .map(|files| event_maps_in(&files, game.kind.base_map()))
+        .unwrap_or_default()
+}
+
+/// Synthetic profile for building a standalone event map (`winterland`, etc.) from base game archives.
+pub fn event_profile(kind: game::Kind, map_name: &str) -> Profile {
+    let mut profile = Profile::new_player(kind);
+    profile.name = format!("Event: {map_name}");
+    profile.dir = PathBuf::from(format!("event:{map_name}"));
+    profile.map = map_name.to_owned();
+    profile
+}
 
 /// The folder of the map `profile` plays, in `maps` (WestPlay's maps folder): one per map and its map mods.
 pub fn folder(maps: &Path, profile: &Profile) -> PathBuf {
@@ -613,5 +649,24 @@ mod tests {
         assert!(needs_building(&map_dir, &north_source));
 
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn detects_standalone_event_maps_with_sectors() {
+        let root = std::env::temp_dir().join(format!("westplay-event-maps-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(root.join("map/europe")).unwrap();
+        std::fs::create_dir_all(root.join("map/winterland")).unwrap();
+        std::fs::create_dir_all(root.join("map/empty_event")).unwrap();
+        std::fs::write(root.join("map/europe.mbd"), b"mbd").unwrap();
+        std::fs::write(root.join("map/europe/sec+0000+0000.base"), b"base").unwrap();
+        std::fs::write(root.join("map/winterland.mbd"), b"mbd").unwrap();
+        std::fs::write(root.join("map/winterland/sec+0000+0000.base"), b"base").unwrap();
+        std::fs::write(root.join("map/empty_event.mbd"), b"mbd").unwrap();
+
+        let files = GameFiles::new(vec![Mount::Folder(root.clone())]);
+        let found = event_maps_in(&files, "europe");
+        let _ = std::fs::remove_dir_all(&root);
+        assert_eq!(found, vec!["winterland"]);
     }
 }

@@ -165,7 +165,7 @@
 
 ---
 
-## 5. Phase 4：MarkPlay 神盾測速與道路預警系統（多語系語音＋警示音）
+## 5. Phase 4：MarkPlay 神盾測速與道路預警系統（多語系語音＋警示音）（✅ 已於 v2.7.0 實作）
 
 > 定位：結合 MarkPlay 自建地圖資料（相容 ETS2／ATS 原版、ProMods、日本地圖等第三方 Mod）與官方 Telemetry SDK，打造內建於車機、不依賴外部工具且不怕遊戲改版失效的「神盾級」道路預警系統。
 
@@ -278,7 +278,7 @@
 - **目標**：讓導航／地圖畫面在手動或自動放大時，最大縮放比例尺可以再放得更大，方便在市區路口、交流道或調車時看清細節。
 - **規劃方向**：檢視並調高地圖相機縮放上限（`ui/src/cabin/maps/camera.ts` 與 MapLibre 圖層 `maxZoom` 設定），確保道路細節與車輛／隊友圖示在高倍率下仍保持清晰。
 
-### 9.3 日本地圖（Project Japan）海陸多邊形／圖磚破圖修正
+### 9.3 日本地圖（Project Japan）海陸多邊形／圖磚破圖修正（✅ 已於 v2.7.0 實作）
 - **現象**：行駛日本地圖（如沿海或高架／交流道周邊）時，地圖畫面偶爾出現方塊狀藍色水域蓋過陸地或道路切邊錯位的破圖現象。
 - **規劃方向**：排查 `crates/mapdata/src/sea.rs`、`terrain.rs` 與向量圖磚（`tiles.rs`）在大型獨立地圖 Mod（如 Project Japan 非標準投影／邊界、海岸線或海面遮罩格網）下的判定與多邊形裁切，修正海陸邊界與圖層疊序。
 
@@ -288,7 +288,7 @@
   - 修正 `crates/host/src/cab_sound.js` 對跨網域且未帶 CORS 的 `<audio>` 呼叫 `createMediaElementSource()` 導致 WebView2 強制靜音的問題（偵測跨網域試聽流時改為維持原音輸出，✅ 已於 v2.6.0-beta.7 修正）。
   - 依實機日誌排查 `crates/host/src/apple_music.js` 的 `playStationViaWeb`（包含 Shadow DOM 播放鈕選取與 Apple 網頁端權限／串流狀態）。
 
-### 9.5 活動限定獨立地圖（Winterland／萬聖節等）支援
+### 9.5 活動限定獨立地圖（Winterland／萬聖節等）支援（✅ 已於 v2.7.0 實作）
 - **現象**：進入 World of Trucks 聖誕活動（`Snowy Peaks, Winterland`）或萬聖節活動（Halloween／Brackenreach）等獨立活動地圖時，車機地圖僅顯示遙測導航路線與本車箭頭，底圖完全空白（藍色海域）。
 - **規劃方向**：
   - 偵測並一併建置活動 DLC 的獨立地圖檔（如 `map/winterland.mbd`、萬聖節活動 `.mbd`），並在玩家座標超出主地圖或進入活動地圖時動態切換對應地圖圖磚與投影設定。

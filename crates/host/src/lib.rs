@@ -319,6 +319,9 @@ pub fn run(mut config: Config, stop: Arc<AtomicBool>) -> Result<(), Error> {
         config.map_builder.clone(),
     );
     let mut map_shown: (Option<String>, Option<u64>) = (None, None);
+    let mut base_map_shown: (Option<String>, Option<u64>) = (None, None);
+    let mut base_map_bounds: Option<[f64; 4]> = None;
+    let mut event_maps: Vec<maps::EventMapMeta> = Vec::new();
     let mut status = Status {
         webview_version: webview.version.clone(),
         cab_adapter: cab_gpu.and_then(|luid| graphics::name_of(luid, &adapters)),
@@ -867,11 +870,33 @@ pub fn run(mut config: Config, stop: Arc<AtomicBool>) -> Result<(), Error> {
         }
 
         while let Ok(update) = map_watch.updates.try_recv() {
-            if map_shown != (update.folder.clone(), update.built) {
-                map_shown = (update.folder.clone(), update.built);
-                let _ = webview.post_json(&maps::map_message(map_shown.0.as_deref(), map_shown.1));
-                (status.map_folder, status.map_built) = map_shown.clone();
-                (config.on_status)(&status);
+            let next_base = (update.folder.clone(), update.built);
+            if base_map_shown != next_base {
+                base_map_shown = next_base;
+                base_map_bounds = base_map_shown.0.as_deref().and_then(|f| maps::read_map_bounds(&maps_dir, f));
+                event_maps = maps::event_map_candidates(&maps_dir, base_map_shown.0.as_deref());
+                let active = if let Some(t) = last_telemetry.as_ref() {
+                    let cities = last_job
+                        .as_ref()
+                        .filter(|j| j.active)
+                        .map_or(("", ""), |j| (j.source_city.as_str(), j.destination_city.as_str()));
+                    maps::select_active_map(
+                        base_map_shown.0.as_deref(),
+                        base_map_shown.1,
+                        base_map_bounds,
+                        &event_maps,
+                        [t.x as f32, t.z as f32],
+                        cities,
+                    )
+                } else {
+                    base_map_shown.clone()
+                };
+                if map_shown != active {
+                    map_shown = active;
+                    let _ = webview.post_json(&maps::map_message(map_shown.0.as_deref(), map_shown.1));
+                    (status.map_folder, status.map_built) = map_shown.clone();
+                    (config.on_status)(&status);
+                }
             }
             if status.map != update.status || status.profile_maps != update.profiles {
                 status.map = update.status;
@@ -1912,6 +1937,27 @@ pub fn run(mut config: Config, stop: Arc<AtomicBool>) -> Result<(), Error> {
             let screen_frame = plugin.screen_frame.load(Ordering::Acquire);
             let cab_frame = plugin.cab_frame.load(Ordering::Acquire);
             let cab_drawn = camera::drawn_frame(screen_frame, cab_frame);
+            if !event_maps.is_empty() {
+                let cities = last_job
+                    .as_ref()
+                    .filter(|j| j.active)
+                    .map_or(("", ""), |j| (j.source_city.as_str(), j.destination_city.as_str()));
+                let active = maps::select_active_map(
+                    base_map_shown.0.as_deref(),
+                    base_map_shown.1,
+                    base_map_bounds,
+                    &event_maps,
+                    [telemetry.x as f32, telemetry.z as f32],
+                    cities,
+                );
+                if map_shown != active {
+                    log!("maps: switching active map {:?} -> {:?}", map_shown.0, active.0);
+                    map_shown = active;
+                    let _ = webview.post_json(&maps::map_message(map_shown.0.as_deref(), map_shown.1));
+                    (status.map_folder, status.map_built) = map_shown.clone();
+                    (config.on_status)(&status);
+                }
+            }
             let game_frame = plugin.heartbeat.load(Ordering::Acquire);
             let paused = telemetry.paused;
             let outside = camera.update(truck.id.as_str(), screen_frame, cab_frame, game_frame, telemetry);

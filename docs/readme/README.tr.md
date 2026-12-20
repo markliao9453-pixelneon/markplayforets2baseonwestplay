@@ -86,6 +86,7 @@
 
 ## Değişiklik Günlüğü
 
+- **v2.7.0 (2026-12-20)**: hız kamerası ve yol uyarı sistemi (sabit kameralar, kantar, gişe, sınır kapısı ve hız aşımı için sayaç bandı, çok dilli sesli anons ve Web Audio uyarı sesleri); etkinlik haritaları (Winterland/Halloween) için otomatik derleme ve dinamik geçiş; kıyı deniz/kara poligon ve karo kırpma hataları (Project Japan) giderildi.
 - **v2.6.0 (2026-12-20)**: ETS2 (MAN TGX 2020, Isuzu GIGA) ve ATS/Road Trip DLC (VNL/VNR, T680, Cascadia, Western Star, Mack, Peterbilt 579, Ford F-150/Bronco, Dodge Challenger, dikey Ram 1500) fabrika ekran desteği genişletildi; yeni DLC/mod araçlar için otomatik algılama, DIN/vantuzlu tutucular ve ATS 12/8 hoparlörlü uzamsal ses eklendi; harita maksimum yakınlaştırması 21.0'a çıkarıldı, viraj rota hizalaması iyileştirildi ve harita dışı modlarda gereksiz harita yenileme engellendi; Apple Music oynatma/radyo/önizleme sorunları giderildi ve oyun kapanınca otomatik çıkış eklendi.
 - **v2.5.7 (2026-12-16)**: RHD tablet yönü, 256×64 önizleme simgeleri ve Fuso gibi Japon çekici mod desteği (araçta uyumlu montaj noktası bulunmasına bağlıdır); odak/parlaklık koruması, kısayol/`1–5` çakışmaları ve yazma/IME sızıntıları giderildi; geri viteste harita oku yönü düzeltildi; çift oyun ayrı satırlara alındı ve IMAP bölümü katlanabilir yapıldı.
 - **v2.5.6 (2026-12-13)**: Yerel Big5/GBK/Shift_JIS/Windows-1252 e-posta kod çözme ve `&zwnj;` HTML varlık temizliği (bozuk karakterleri giderir) ile e-posta görsellerini görüntüleme ve dokunarak büyütme.
