@@ -902,6 +902,7 @@ mod tests {
             rotation: rot_y(0.0),
             backward_item: 0,
             forward_item: 0,
+            flags: 0,
         };
         let b = crate::sector::Node {
             uid: 2,
@@ -909,6 +910,7 @@ mod tests {
             rotation: rot_y(-90.0),
             backward_item: 0,
             forward_item: 0,
+            flags: 0,
         };
         // Quarter-circle arc length ~157.08 m vs chord ~141.42 m.
         let arc_length = std::f64::consts::FRAC_PI_2 * 100.0;
