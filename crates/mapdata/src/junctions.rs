@@ -140,11 +140,18 @@ impl Junctions {
             .collect();
         let map = world::load_sectors(&self.files, &self.map, &sectors)?;
         let mut prefabs_at: HashMap<u64, Vec<usize>> = HashMap::new();
+        let mut roads_by_nodes: HashMap<(u64, u64), usize> = HashMap::new();
         for (index, item) in map.items.iter().enumerate() {
-            if let ItemData::Prefab { nodes, .. } = &item.data {
-                for &uid in nodes {
-                    prefabs_at.entry(uid).or_default().push(index);
+            match &item.data {
+                ItemData::Prefab { nodes, .. } => {
+                    for &uid in nodes {
+                        prefabs_at.entry(uid).or_default().push(index);
+                    }
                 }
+                ItemData::Road { start_node, end_node, .. } => {
+                    roads_by_nodes.insert((*start_node, *end_node), index);
+                }
+                _ => {}
             }
         }
         let mut prefabs = Prefabs::new(&self.files, &self.definitions);
@@ -217,6 +224,30 @@ impl Junctions {
                 _ => onto_ends(&junction.path, at(junction.span), at(junction.span + 1)),
             };
         }
+        // Curved road spans: match surface::frame (which uses Road.length and 3D node rotations) instead of the
+        // frontend's chord-length Hermite approximation, so the route line stays aligned with the drawn road surface.
+        let covered: std::collections::HashSet<usize> = junctions.iter().map(|j| j.span).collect();
+        for span in 0..nodes.len().saturating_sub(1) {
+            if covered.contains(&span) {
+                continue;
+            }
+            let (from_uid, to_uid) = (nodes[span].uid, nodes[span + 1].uid);
+            let Some((&index, along)) = roads_by_nodes
+                .get(&(from_uid, to_uid))
+                .map(|i| (i, true))
+                .or_else(|| roads_by_nodes.get(&(to_uid, from_uid)).map(|i| (i, false)))
+            else {
+                continue;
+            };
+            let ItemData::Road { start_node, end_node, length, .. } = &map.items[index].data else { continue };
+            let (Some(a), Some(b)) = (map.nodes.get(start_node), map.nodes.get(end_node)) else { continue };
+            let s0 = shifted[span].map_or(0.0, |(_, s, _)| f64::from(s));
+            let s1 = shifted[span + 1].map_or(0.0, |(_, s, _)| f64::from(s));
+            if let Some(path) = curved_road_path(a, b, f64::from(*length), along, s0, s1, at(span), at(span + 1)) {
+                junctions.push(Junction { span, path, maneuver: None });
+            }
+        }
+        junctions.sort_by_key(|junction| junction.span);
         let shifts = shifted
             .iter()
             .enumerate()
@@ -442,6 +473,38 @@ fn hermite(from: Point, leaving: Point, to: Point, arriving: Point) -> Vec<Point
     let length = distance(from, to);
     let segments = (length / 8.0).ceil().clamp(1.0, 64.0) as usize;
     (0..=segments).map(|i| geometry::hermite(from, leaving, to, arriving, length, i as f32 / segments as f32)).collect()
+}
+
+/// A curved or sloped road's route path using the same `surface::frame` (arc length and 3D rotation) that draws the
+/// road surface, aligned at both ends to `start` and `end`. Returns `None` for flat straight roads where `length`
+/// matches the straight chord distance.
+#[allow(clippy::too_many_arguments)]
+fn curved_road_path(
+    a: &crate::sector::Node,
+    b: &crate::sector::Node,
+    length: f64,
+    along: bool,
+    s0: f64,
+    s1: f64,
+    start: Point,
+    end: Point,
+) -> Option<Vec<Point>> {
+    let chord = f64::from((b.position[0] - a.position[0]).hypot(b.position[2] - a.position[2]));
+    if length <= 0.0 || (length - chord).abs() <= 0.05 {
+        return None;
+    }
+    let segments = ((length / 8.0).ceil() as usize).clamp(2, 64);
+    let points: Vec<Point> = (0..=segments)
+        .map(|i| {
+            let t = i as f64 / segments as f64;
+            let s = if along { t } else { 1.0 - t };
+            let (p, n) = crate::surface::frame(a, b, length, s, true);
+            let shift = s0 + (s1 - s0) * t;
+            let across = if along { shift } else { -shift };
+            [(p[0] + n[0] * across) as f32, (p[2] + n[1] * across) as f32]
+        })
+        .collect();
+    Some(onto_ends(&points, start, end))
 }
 
 /// Below this (degrees, either way), a way out of a junction goes on straight.
@@ -825,5 +888,38 @@ mod tests {
         let path = onto_ends_from_lanes(&lanes, [0.0, 0.0], [40.0, 0.0], [0.25, 0.75]);
         assert_eq!((path[1], path[2], path[3]), ([10.0, 12.0], [20.0, 12.0], [30.0, 12.0]));
         assert_eq!((path[0], path[4]), ([0.0, 0.0], [40.0, 0.0]));
+    }
+
+    #[test]
+    fn curved_road_path_follows_surface_frame_and_meets_ends() {
+        let rot_y = |deg: f32| -> [f32; 4] {
+            let half = deg.to_radians() * 0.5;
+            [half.cos(), 0.0, half.sin(), 0.0]
+        };
+        let a = crate::sector::Node {
+            uid: 1,
+            position: [0.0, 0.0, 0.0],
+            rotation: rot_y(0.0),
+            backward_item: 0,
+            forward_item: 0,
+        };
+        let b = crate::sector::Node {
+            uid: 2,
+            position: [100.0, 0.0, -100.0],
+            rotation: rot_y(-90.0),
+            backward_item: 0,
+            forward_item: 0,
+        };
+        // Quarter-circle arc length ~157.08 m vs chord ~141.42 m.
+        let arc_length = std::f64::consts::FRAC_PI_2 * 100.0;
+        let path = curved_road_path(&a, &b, arc_length, true, 4.0, 4.0, [4.0, 0.0], [100.0, -96.0])
+            .expect("curved road should produce a path");
+        assert_eq!(path.first(), Some(&[4.0, 0.0]));
+        assert_eq!(path.last(), Some(&[100.0, -96.0]));
+        // Midpoint should match surface::frame shifted right by 4 m rather than chord-length Hermite.
+        let (mid_p, mid_n) = crate::surface::frame(&a, &b, arc_length, 0.5, true);
+        let expected_mid = [(mid_p[0] + mid_n[0] * 4.0) as f32, (mid_p[2] + mid_n[1] * 4.0) as f32];
+        let got_mid = path[path.len() / 2];
+        assert!((got_mid[0] - expected_mid[0]).abs() < 0.05 && (got_mid[1] - expected_mid[1]).abs() < 0.05);
     }
 }
