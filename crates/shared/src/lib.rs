@@ -101,6 +101,7 @@ pub fn page_height(index: usize) -> u32 {
         Some("ford-bronco-2024") => 794,
         Some("dodge-challenger-2023") => 763,
         Some("ram-1500-2025") => 1886,
+        Some("man-tgx-2020") => 486,
         _ => SCREEN_HEIGHT,
     }
 }
@@ -1413,6 +1414,7 @@ mod tests {
         assert_eq!(page_height(index("ford-bronco-2024")), 794);
         assert_eq!(page_height(index("dodge-challenger-2023")), 763);
         assert_eq!(page_height(index("ram-1500-2025")), 1886);
+        assert_eq!(page_height(index("man-tgx-2020")), 486);
     }
 
     #[test]

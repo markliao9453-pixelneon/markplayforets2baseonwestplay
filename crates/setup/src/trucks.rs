@@ -96,6 +96,12 @@ pub const TRUCKS: &[Truck] = &[
         source: Source::Game("volvo.fh_2024"),
         layout: Some("volvo-fh"),
     },
+    Truck {
+        id: "man-tgx-2020",
+        name: "MAN TGX (2020)",
+        source: Source::Game("man.tgx_2020"),
+        layout: Some("man-tgx-2020"),
+    },
     // Oyuncuyusbis' coaches (mods), WestPlay on their Gps part (owner 2026-11-16: "all four busses get them in their
     // GPS tablet part just like Setra"), the MAN Lion's Coach's the game's portable navigator in its dashboard set.
     Truck {
@@ -386,6 +392,8 @@ mod tests {
         assert_eq!(of("Iveco"), Fit::NotYet);
         let with_sway = fit(Kind::Ets2, &files, &["iveco-sway"], &profiles, &[]);
         assert_eq!(with_sway.iter().find(|(truck, _)| truck.name.starts_with("Iveco")).unwrap().1, Fit::Ready);
+        // MAN TGX (2020): NotInGame without its definition, Ready once both its definition and layout are present.
+        assert_eq!(of("MAN TGX (2020)"), Fit::NotInGame);
         // Not in the game.
         assert_eq!(of("Renault"), Fit::NotInGame);
         // Any truck with the tablet: in every game, once the mod has it.

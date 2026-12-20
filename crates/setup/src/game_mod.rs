@@ -111,6 +111,8 @@ const SHOWN_PARTS: &[(&str, ShownPart)] = &[
     // Freightliner Cascadia (2019 ICC5, 2024 digital dash) and Western Star 57X: the map fills x=124..1314 of the
     // 1440 x 540 window (leaving the left/right side bezels intact, 20.18 x 9.18 cm = 2.198:1).
     ("cascadia-digital", ShownPart { left: 124.0 / 1440.0, right: 1314.0 / 1440.0, top: 0.0, bottom: 1.0 }),
+    // MAN TGX (2020, DLC): 29.48 x 11.20 cm (2.632:1), UV u=0.0003..0.9997, v=0.0029..0.9971.
+    ("man-tgx-2020", ShownPart { left: 0.0003, right: 0.9997, top: 0.0029, bottom: 0.9971 }),
 ];
 
 /// A screen of the game's own whose script is a bare window (no "screen on" group): WestPlay's image goes on the part
