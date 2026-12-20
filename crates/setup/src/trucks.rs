@@ -324,6 +324,48 @@ pub fn fit(
         .collect()
 }
 
+/// An auto-discovered DLC or mod vehicle not in [`trucks`].
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DiscoveredTruck {
+    pub id: String,
+    pub name: String,
+    pub from_mod: bool,
+    pub fit: Fit,
+}
+
+/// Auto-discovered vehicles in `files` and `mods` not already in the static [`trucks`] list: ready when
+/// their own GPS screen was patched or the WestPlay tablet is available.
+pub fn discovered_fit(
+    kind: Kind,
+    files: &GameFiles,
+    mods: &[std::path::PathBuf],
+    built: &crate::game_mod::Built,
+) -> Vec<DiscoveredTruck> {
+    let discovery = crate::discover::scan(kind, files, mods);
+    let tablet_ready = built.patched.contains(&westplay_shared::TABLET);
+    let auto_screens: std::collections::BTreeSet<&str> =
+        built.auto.screens.iter().map(|s| s.id.as_str()).collect();
+    let generic_ok = built.patched.contains(&"generic")
+        && !built.auto.generic_glasses.is_empty();
+    discovery
+        .vehicles
+        .into_iter()
+        .map(|v| {
+            let auto_id = format!("auto:{}", v.id);
+            let ready = auto_screens.contains(auto_id.as_str())
+                || (generic_ok && built.auto.generic_glasses.iter().any(|(id, _)| id == &v.id))
+                || tablet_ready;
+            let name = format!("{} ({})", v.id, v.kind);
+            DiscoveredTruck {
+                id: auto_id,
+                name,
+                from_mod: v.from_mod,
+                fit: if ready { Fit::Ready } else { Fit::NotYet },
+            }
+        })
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

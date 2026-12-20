@@ -379,6 +379,158 @@ pub fn screen_supported(index: usize, truck_id: &str) -> bool {
     SHARED_LAYOUT_TRUCKS.iter().find(|(id, _)| *id == layout.id).is_none_or(|(_, trucks)| trucks.contains(&model))
 }
 
+/// An auto-discovered dedicated GPS screen layout, indexed right after [`screen_layouts`].
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct AutoScreen {
+    /// Stable identifier (e.g. `auto:chevy.camaro_69`).
+    pub id: String,
+    /// Height WestPlay's page is laid out at on this screen (at [`SCREEN_WIDTH`] wide).
+    pub page_height: u32,
+    /// Whether this vehicle was discovered under `def/vehicle/bus/`.
+    pub is_bus: bool,
+}
+
+/// Auto-discovered vehicles' screen layouts, `generic` glass crops, and car IDs written by setup beside the
+/// mod ([`auto_layouts_file`]) and read by the plugin and host.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct AutoLayouts {
+    pub screens: Vec<AutoScreen>,
+    pub generic_glasses: Vec<(String, Glass)>,
+    pub cars: Vec<String>,
+}
+
+/// The file in WestPlay's own folder, beside the game `game_id`'s mod ([`mod_file`]), holding auto-discovered
+/// layouts and vehicle metadata.
+pub fn auto_layouts_file(game_id: &str) -> &'static str {
+    match game_id {
+        "ats" => "auto_layouts_ats.txt",
+        _ => "auto_layouts.txt",
+    }
+}
+
+/// Serializes `auto` into [`auto_layouts_file`]'s line-based text format.
+pub fn write_auto_layouts(auto: &AutoLayouts) -> String {
+    let mut out = String::new();
+    for screen in &auto.screens {
+        out.push_str(&format!("screen {} {} {}\n", screen.id, screen.page_height, u8::from(screen.is_bus)));
+    }
+    for (truck, glass) in &auto.generic_glasses {
+        out.push_str(&format!(
+            "generic {truck} {:.6} {:.6} {:.6} {:.6} {:.4} {:.4}\n",
+            glass.left, glass.right, glass.top, glass.bottom, glass.width_cm, glass.height_cm
+        ));
+    }
+    for car in &auto.cars {
+        out.push_str(&format!("car {car}\n"));
+    }
+    out
+}
+
+/// Parses [`auto_layouts_file`]'s text; malformed lines are ignored.
+pub fn read_auto_layouts(text: &str) -> AutoLayouts {
+    let mut auto = AutoLayouts::default();
+    for line in text.lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with('#')) {
+        let mut parts = line.split_whitespace();
+        match parts.next() {
+            Some("screen") => {
+                let (Some(id), Some(height), Some(bus)) = (parts.next(), parts.next(), parts.next()) else {
+                    continue;
+                };
+                let Ok(page_height) = height.parse::<u32>() else { continue };
+                let is_bus = bus == "1" || bus == "true";
+                auto.screens.push(AutoScreen { id: id.to_owned(), page_height, is_bus });
+            }
+            Some("generic") => {
+                let (Some(truck), Some(l), Some(r), Some(t), Some(b), Some(w), Some(h)) = (
+                    parts.next(),
+                    parts.next().and_then(|v| v.parse::<f64>().ok()),
+                    parts.next().and_then(|v| v.parse::<f64>().ok()),
+                    parts.next().and_then(|v| v.parse::<f64>().ok()),
+                    parts.next().and_then(|v| v.parse::<f64>().ok()),
+                    parts.next().and_then(|v| v.parse::<f64>().ok()),
+                    parts.next().and_then(|v| v.parse::<f64>().ok()),
+                ) else {
+                    continue;
+                };
+                if w > 0.0 && h > 0.0 {
+                    auto.generic_glasses.push((
+                        truck.to_owned(),
+                        Glass { left: l, right: r, top: t, bottom: b, width_cm: w, height_cm: h },
+                    ));
+                }
+            }
+            Some("car") => {
+                if let Some(id) = parts.next() {
+                    auto.cars.push(id.to_owned());
+                }
+            }
+            _ => {}
+        }
+    }
+    auto
+}
+
+/// Index (in [`screen_layouts`] followed by `auto_count` auto-discovered layouts) of the layout whose screen
+/// texture has this size.
+pub fn screen_layout_for_texture_with_auto(width: u32, height: u32, auto_count: usize) -> Option<usize> {
+    let index = height.checked_sub(SCREEN_HEIGHT)? as usize;
+    (width == SCREEN_WIDTH && index < screen_layouts().len() + auto_count).then_some(index)
+}
+
+/// Identifier of the layout at `index` across static [`screen_layouts`] and `auto.screens`.
+pub fn layout_id<'a>(index: usize, auto: &'a AutoLayouts) -> Option<&'a str> {
+    if let Some(static_layout) = screen_layouts().get(index) {
+        return Some(static_layout.id);
+    }
+    auto.screens.get(index - screen_layouts().len()).map(|s| s.id.as_str())
+}
+
+/// Whether the layout at `index` is a bus's own screen (static [`BUS_LAYOUTS`] or auto-discovered bus).
+pub fn bus_layout_with_auto(index: usize, auto: &AutoLayouts) -> bool {
+    if index < screen_layouts().len() {
+        return bus_layout(index);
+    }
+    auto.screens.get(index - screen_layouts().len()).is_some_and(|s| s.is_bus)
+}
+
+/// Whether WestPlay shows on the layout at `index` in `truck_id`, including auto-discovered screens and
+/// auto-discovered `generic` trucks.
+pub fn screen_supported_with_auto(index: usize, truck_id: &str, auto: &AutoLayouts) -> bool {
+    if let Some(layout) = screen_layouts().get(index) {
+        if screen_supported(index, truck_id) {
+            return true;
+        }
+        if layout.id == "generic" {
+            let model = truck_id.strip_prefix("vehicle.").unwrap_or(truck_id);
+            return auto.generic_glasses.iter().any(|(id, _)| id == model);
+        }
+        return false;
+    }
+    index - screen_layouts().len() < auto.screens.len()
+}
+
+/// Page placement for the layout at `index` in `truck_id`, including auto-discovered screens and `generic`
+/// glass crops.
+pub fn page_place_with_auto(index: usize, truck_id: &str, auto: &AutoLayouts) -> PagePlace {
+    if let Some(layout) = screen_layouts().get(index) {
+        if let Some(g) = glass(index, truck_id) {
+            return g.place();
+        }
+        if layout.id == "generic" {
+            let model = truck_id.strip_prefix("vehicle.").unwrap_or(truck_id);
+            if let Some((_, g)) = auto.generic_glasses.iter().find(|(id, _)| id == model) {
+                return g.place();
+            }
+        }
+        return PagePlace { left: 0, top: 0, width: SCREEN_WIDTH, rows: SCREEN_HEIGHT, height: page_height(index) };
+    }
+    let height = auto
+        .screens
+        .get(index - screen_layouts().len())
+        .map_or(SCREEN_HEIGHT, |s| s.page_height);
+    PagePlace { left: 0, top: 0, width: SCREEN_WIDTH, rows: SCREEN_HEIGHT, height }
+}
+
 fn parse_screen_layouts(text: &'static str) -> Vec<ScreenLayout> {
     text.lines()
         .map(str::trim)
@@ -1457,5 +1609,30 @@ mod tests {
         a.bridge().host.frame_seq.store(42, Ordering::Release);
         assert_eq!(b.bridge().host.frame_seq.load(Ordering::Acquire), 42);
         assert_eq!(b.bridge().magic.load(Ordering::Acquire), BRIDGE_MAGIC);
+    }
+
+    #[test]
+    fn auto_layouts_round_trips_and_resolves_screens() {
+        let auto = AutoLayouts {
+            screens: vec![AutoScreen { id: "auto:new.truck".into(), page_height: 800, is_bus: true }],
+            generic_glasses: vec![(
+                "mod.truck".into(),
+                Glass { left: 0.01, right: 0.99, top: 0.1, bottom: 0.9, width_cm: 20.0, height_cm: 10.0 },
+            )],
+            cars: vec!["chevy.camaro_69".into()],
+        };
+        let text = write_auto_layouts(&auto);
+        let parsed = read_auto_layouts(&text);
+        assert_eq!(parsed.screens, auto.screens);
+        assert_eq!(parsed.cars, auto.cars);
+        assert_eq!(parsed.generic_glasses.len(), 1);
+        let auto_idx = screen_layouts().len();
+        assert_eq!(screen_layout_for_texture_with_auto(SCREEN_WIDTH, SCREEN_HEIGHT + auto_idx as u32, 1), Some(auto_idx));
+        assert_eq!(layout_id(auto_idx, &parsed), Some("auto:new.truck"));
+        assert!(bus_layout_with_auto(auto_idx, &parsed));
+        assert!(screen_supported_with_auto(auto_idx, "vehicle.new.truck", &parsed));
+        assert!(screen_supported_with_auto(0, "vehicle.mod.truck", &parsed));
+        assert!(!screen_supported_with_auto(0, "vehicle.unknown.truck", &parsed));
+        assert_eq!(page_place_with_auto(auto_idx, "vehicle.new.truck", &parsed).height, 800);
     }
 }

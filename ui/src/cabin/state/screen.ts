@@ -35,6 +35,10 @@ export function isScreenLayoutId(value: unknown): value is ScreenLayoutId {
   return SCREEN_LAYOUT_IDS.includes(value as ScreenLayoutId)
 }
 
+export function isAutoLayoutId(value: unknown): value is string {
+  return typeof value === 'string' && value.startsWith('auto:')
+}
+
 /** The app's frame size: the canvas every screen layout is designed on. */
 export const SCREEN_WIDTH = 1280
 export const SCREEN_HEIGHT = 720
@@ -45,8 +49,10 @@ export const SCREEN_HEIGHT = 720
  * which the host lays the page out by; a test keeps the two the same). The page is squeezed into the frame's
  * SCREEN_HEIGHT rows, and the game stretches it back.
  */
-export function pageHeight(layout: ScreenLayoutId | null): number {
-  return (layout && PAGE_HEIGHTS[layout]) ?? SCREEN_HEIGHT
+export function pageHeight(layout: ScreenLayoutId | string | null, autoPageHeight?: number | null): number {
+  if (layout && isScreenLayoutId(layout)) return PAGE_HEIGHTS[layout] ?? SCREEN_HEIGHT
+  if (isAutoLayoutId(layout) && typeof autoPageHeight === 'number' && autoPageHeight > 0) return autoPageHeight
+  return SCREEN_HEIGHT
 }
 
 const PAGE_HEIGHTS: Partial<Record<ScreenLayoutId, number>> = {

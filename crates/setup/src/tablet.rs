@@ -114,18 +114,21 @@ impl Slot {
 pub enum Vehicle {
     /// A truck (or a mod's bus defined as one): `def/vehicle/truck/<id>/`.
     Truck,
+    /// A bus (Coaches DLC or bus mod): `def/vehicle/bus/<id>/`.
+    Bus,
     /// A car (ATS's Road Trip DLCs): `def/vehicle/car/<id>/`.
     Car,
 }
 
 impl Vehicle {
     /// Every kind, trucks first.
-    pub const ALL: [Self; 2] = [Self::Truck, Self::Car];
+    pub const ALL: [Self; 3] = [Self::Truck, Self::Bus, Self::Car];
 
     /// Where its kind's definitions are (no leading slash).
     pub fn dir(self) -> &'static str {
         match self {
             Self::Truck => "def/vehicle/truck",
+            Self::Bus => "def/vehicle/bus",
             Self::Car => "def/vehicle/car",
         }
     }
@@ -462,8 +465,8 @@ pub fn trucks(files: &GameFiles) -> Result<Vec<Spot>, String> {
     for vehicle in Vehicle::ALL {
         let ids = match vehicle {
             Vehicle::Truck => files.dirs(vehicle.dir()).map_err(|error| error.to_string())?,
-            // A game (ETS2) or mod with no cars.
-            Vehicle::Car => files.dirs(vehicle.dir()).unwrap_or_default(),
+            // A game (ETS2 without Coaches, ATS) or mod with no buses or cars.
+            Vehicle::Bus | Vehicle::Car => files.dirs(vehicle.dir()).unwrap_or_default(),
         };
         for id in ids {
             vehicle_spots(files, vehicle, &id, &mut spots);

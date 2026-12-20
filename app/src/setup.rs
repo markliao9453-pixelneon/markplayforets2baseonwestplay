@@ -258,8 +258,8 @@ pub struct ConvoyCheck {
 #[serde(rename_all = "camelCase")]
 pub struct TruckCheck {
     /// Its id (`scania-smart-dash`), for the names with words in them, in the player's language.
-    id: &'static str,
-    name: &'static str,
+    id: String,
+    name: String,
     fit: &'static str,
     /// A mod's truck (missing: no profile plays with it), not the game's.
     from_mod: bool,
@@ -313,15 +313,17 @@ pub async fn check_game(dir: PathBuf, store: State<'_, SetupStore>) -> Result<Ga
             })
             .collect();
         let files = GameFiles::install(&game.dir).map_err(|e| e.to_string())?;
-        let (patched, mod_problem) = match game_mod::build(&files, &[], &cab_mark::Marks::default()) {
-            Ok((_, built)) => (built.patched, None),
-            Err(problem) => (Vec::new(), Some(problem.to_string())),
+        let mods = installed_mod_files(&game);
+        let (built, mod_problem) = match game_mod::build_with_mods(game.kind, &files, &mods, &[], &cab_mark::Marks::default()) {
+            Ok((_, built)) => (Some(built), None),
+            Err(problem) => (None, Some(problem.to_string())),
         };
-        let trucks = trucks::fit(game.kind, &files, &patched, &all_profiles, &installed)
+        let patched: Vec<&str> = built.as_ref().map(|b| b.patched.clone()).unwrap_or_default();
+        let mut trucks: Vec<TruckCheck> = trucks::fit(game.kind, &files, &patched, &all_profiles, &installed)
             .into_iter()
             .map(|(truck, fit)| TruckCheck {
-                id: truck.id,
-                name: truck.name,
+                id: truck.id.to_owned(),
+                name: truck.name.to_owned(),
                 from_mod: matches!(truck.source, trucks::Source::Mod(_)),
                 fit: match fit {
                     Fit::Ready => "ready",
@@ -330,6 +332,20 @@ pub async fn check_game(dir: PathBuf, store: State<'_, SetupStore>) -> Result<Ga
                 },
             })
             .collect();
+        if let Some(built) = built.as_ref() {
+            for extra in trucks::discovered_fit(game.kind, &files, &mods, built) {
+                trucks.push(TruckCheck {
+                    id: extra.id,
+                    name: extra.name,
+                    from_mod: extra.from_mod,
+                    fit: match extra.fit {
+                        Fit::Ready => "ready",
+                        Fit::NotInGame => "notInGame",
+                        Fit::NotYet => "notYet",
+                    },
+                });
+            }
+        }
         let dlcs = dlc::read(&game);
         let plugin = match ours.as_deref().map(|ours| plugin::state(&game, ours)) {
             Some(Ok(plugin::State::Current)) => "current",
@@ -418,7 +434,7 @@ fn build_mod(game: &Game) -> Result<(Vec<u8>, game_mod::Built, Vec<u64>), String
     log!("setup: the mod: the trucks' dashboard scripts ({} of the mods' trucks' slots)", mod_trucks.len());
     let marks = cab_mark::for_tablet(&files, &mods, &mod_trucks, &profiles_mods(game));
     log!("setup: the mod: made");
-    let (bytes, built) = game_mod::build(&files, &mod_trucks, &marks).map_err(|e| e.to_string())?;
+    let (bytes, built) = game_mod::build_with_mods(game.kind, &files, &mods, &mod_trucks, &marks).map_err(|e| e.to_string())?;
     log!("setup: the mod: made, {} bytes", bytes.len());
     Ok((bytes, built, apart))
 }
@@ -541,10 +557,11 @@ fn look_at_game_mods(game: &Game, looked: &mut HashMap<PathBuf, ModsStamp>) {
         if !game_screens_current {
             log!("setup: the game's screens in WestPlay's mod aren't as the game has them (a DLC since, an update)");
         }
-        let made = game_mod::build(&files, &mod_trucks, &marks).map_err(|error| error.to_string());
+        let made = game_mod::build_with_mods(game.kind, &files, &mods, &mod_trucks, &marks).map_err(|error| error.to_string());
         let made = made.and_then(|(bytes, built)| {
             let dir = ours.parent().ok_or("no folder")?;
             game_mod::install(&bytes, dir, game.kind).map_err(|error| error.to_string())?;
+            let _ = game_mod::write_auto_layouts(&built.auto, dir, game.kind);
             Ok(built)
         });
         let built = match made {
@@ -638,6 +655,7 @@ fn install_mod(game: &Game) -> Result<(), String> {
     log!("setup: the mod: written into {}", ours.display());
     game_mod::install(&bytes, &ours, game.kind).map_err(|e| format!("Couldn't write the mod: {e}"))?;
     tablet::write_apart(&apart, &ours, game.kind).map_err(|e| format!("Couldn't write the mod: {e}"))?;
+    game_mod::write_auto_layouts(&built.auto, &ours, game.kind).map_err(|e| format!("Couldn't write the mod: {e}"))?;
     if let Some(documents) = places::game_documents(game.kind) {
         log!("setup: the mod: WestPlay 1.2's old copy taken out of the game's mods and profiles");
         westplay_setup::uninstall::remove_mod(&documents)

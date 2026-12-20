@@ -26,9 +26,9 @@ use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{LazyLock, Mutex};
 
 use westplay_shared::{
-    CAB_MARK_HEIGHT, CAB_MARK_WIDTH, PARKING_MARK_HEIGHT, PARKING_MARK_WIDTH, SCREEN_HEIGHT, SCREEN_WIDTH,
-    ScreenLayout, TABLET, TRUCK_SUPPORTED, TRUCK_UNSUPPORTED, screen_layout_for_texture, screen_layouts,
-    screen_supported,
+    AutoLayouts, CAB_MARK_HEIGHT, CAB_MARK_WIDTH, PARKING_MARK_HEIGHT, PARKING_MARK_WIDTH, SCREEN_HEIGHT,
+    SCREEN_WIDTH, ScreenLayout, TABLET, TRUCK_SUPPORTED, TRUCK_UNSUPPORTED, bus_layout_with_auto, layout_id,
+    screen_layout_for_texture_with_auto, screen_layouts, screen_supported_with_auto,
 };
 use windows::Win32::Graphics::Direct3D11::{
     D3D11_BIND_RENDER_TARGET, D3D11_BIND_SHADER_RESOURCE, D3D11_BOX, D3D11_SUBRESOURCE_DATA, D3D11_TEXTURE2D_DESC,
@@ -91,6 +91,15 @@ struct Shared(State);
 unsafe impl Send for Shared {}
 
 static STATE: LazyLock<Mutex<Shared>> = LazyLock::new(|| Mutex::new(Shared(State::default())));
+static AUTO_LAYOUTS: LazyLock<Mutex<AutoLayouts>> = LazyLock::new(|| Mutex::new(AutoLayouts::default()));
+
+fn auto_layouts() -> AutoLayouts {
+    AUTO_LAYOUTS.lock().unwrap_or_else(|e| e.into_inner()).clone()
+}
+
+fn layout_name(index: usize, auto: &AutoLayouts) -> String {
+    layout_id(index, auto).unwrap_or("unknown").to_owned()
+}
 /// Whether the bound render target looks like a screen UI target (worth inspecting the bound textures).
 static CURRENT_IS_CANDIDATE: AtomicBool = AtomicBool::new(false);
 /// Current game frame, advanced by `on_frame`.
@@ -193,6 +202,13 @@ pub fn truck_changed(id: &str) {
             log!("tablet: kept blank in this truck");
         }
         TABLET_BLANK.store(blank, Ordering::Release);
+        let auto_file = westplay_shared::auto_layouts_file(crate::game_id());
+        let auto = crate::log::log_dir()
+            .parent()
+            .and_then(|dir| std::fs::read_to_string(dir.join(auto_file)).ok())
+            .map(|text| westplay_shared::read_auto_layouts(&text))
+            .unwrap_or_default();
+        *AUTO_LAYOUTS.lock().unwrap_or_else(|e| e.into_inner()) = auto;
         // Another truck: its own screen not seen showing WestPlay yet, not known to be a bus's, the tablet not taken
         // over.
         OWN_SCREEN_SEEN.store(false, Ordering::Release);
@@ -309,7 +325,8 @@ pub unsafe fn on_view_created(resource: *mut c_void, view: *mut c_void) {
         texture.GetDesc(&mut desc);
         let Some(layout) = screen_layout(&desc) else { return };
         let Some(view) = ID3D11ShaderResourceView::from_raw_borrowed(&view) else { return };
-        let id = screen_layouts()[layout].id;
+        let auto = auto_layouts();
+        let id = layout_name(layout, &auto);
         let mut kept = kept_views();
         let Some(slot) = VIEW_ADDRESSES.iter().find(|address| address.load(Ordering::Acquire) == 0) else {
             log!("screen: more than {KEPT_VIEWS} views of screen textures at once, {id}'s not kept");
@@ -351,9 +368,10 @@ unsafe fn refresh_kept(context: *mut c_void, views: &[*mut c_void]) {
                 && !OTHER_TARGET_SAID.swap(true, Ordering::AcqRel)
             {
                 let target = CURRENT_TARGET.load(Ordering::Relaxed);
+                let auto = auto_layouts();
                 log!(
                     "screen: {} drawn into a {}x{} target (format {}), not a screen target's: refreshed by its view",
-                    screen_layouts()[layout].id,
+                    layout_name(layout, &auto),
                     target >> 32,
                     (target >> 16) & 0xffff,
                     target & 0xffff
@@ -382,7 +400,8 @@ fn release_views() {
             for slot in &VIEW_ADDRESSES {
                 let _ = slot.compare_exchange(address, 0, Ordering::AcqRel, Ordering::Acquire);
             }
-            let id = screen_layouts()[kept.layout].id;
+            let auto = auto_layouts();
+            let id = layout_name(kept.layout, &auto);
             if id == TABLET {
                 log!("tablet: a view of its screen let go");
             } else {
@@ -400,12 +419,13 @@ unsafe fn refresh(context: &ID3D11DeviceContext, texture: ID3D11Texture2D, heigh
     // textures (whole frames, or the box of the screen's height).
     unsafe {
         let frame = FRAME.load(Ordering::Relaxed);
+        let auto = auto_layouts();
         let mut state = state();
         let state = &mut state.0;
         let index = match state.screens.iter().position(|s| s.texture.as_raw() == texture.as_raw()) {
             Some(index) => index,
             None => {
-                let id = screen_layouts()[layout].id;
+                let id = layout_name(layout, &auto);
                 log!("screen texture loaded: {id} ({} in use)", state.screens.len() + 1);
                 state.screens.push(ScreenTexture { texture, height, version: 0, last_used: frame });
                 state.screens.len() - 1
@@ -422,20 +442,21 @@ unsafe fn refresh(context: &ID3D11DeviceContext, texture: ID3D11Texture2D, heigh
         // A truck's id can't be read while the telemetry thread writes it: the last answer stands meanwhile.
         let truck = bridge::get().and_then(|b| b.plugin.truck.read());
         let tablet = layout == westplay_shared::tablet_layout();
-        let supported =
-            truck.as_ref().map_or_else(on_supported_truck, |truck| screen_supported(layout, truck.id.as_str()));
+        let supported = truck
+            .as_ref()
+            .map_or_else(on_supported_truck, |truck| screen_supported_with_auto(layout, truck.id.as_str(), &auto));
         // A bus: its own screen's layout says so, the tablet beside it is told by that.
         let bus = if tablet {
             OWN_SCREEN_BUS.load(Ordering::Acquire)
         } else {
-            let bus = westplay_shared::bus_layout(layout);
+            let bus = bus_layout_with_auto(layout, &auto);
             if bus {
                 OWN_SCREEN_BUS.store(true, Ordering::Release);
             }
             bus
         };
         if supported && !tablet && !OWN_SCREEN_SEEN.swap(true, Ordering::AcqRel) {
-            let id = screen_layouts()[layout].id;
+            let id = layout_name(layout, &auto);
             if bus {
                 log!("screen: {id} shows WestPlay in this bus, until a WestPlay tablet in it is drawn");
             } else {
@@ -481,7 +502,7 @@ unsafe fn refresh(context: &ID3D11DeviceContext, texture: ID3D11Texture2D, heigh
         // (a player's Actros MP4, 2026-10-24: the log never said why WestPlay didn't show).
         if !supported && (was || !UNSUPPORTED_SAID.swap(true, Ordering::AcqRel)) {
             let truck = truck.map(|truck| truck.id.as_str().to_owned()).unwrap_or_default();
-            log!("screen: {} isn't WestPlay's in {truck}, the game's own shows", screen_layouts()[layout].id);
+            log!("screen: {} isn't WestPlay's in {truck}, the game's own shows", layout_name(layout, &auto));
         }
         // This screen WestPlay's itself: the truck's own, beside the tablet, keeps the game's.
         let enabled = here && bridge::get().is_some_and(|b| b.host.screen_enabled.load(Ordering::Acquire) == 1);
@@ -495,8 +516,15 @@ unsafe fn refresh(context: &ID3D11DeviceContext, texture: ID3D11Texture2D, heigh
             }
             None => {
                 if screen.version != TRANSPARENT {
-                    if state.transparent.is_none() {
-                        state.transparent = create_transparent(&device);
+                    let needed = ScreenLayout::texture_height(screen_layouts().len() + auto.screens.len() - 1)
+                        .max(screen.height);
+                    let need_new = state.transparent.as_ref().is_none_or(|t| {
+                        let mut d = D3D11_TEXTURE2D_DESC::default();
+                        t.GetDesc(&mut d);
+                        d.Height < screen.height
+                    });
+                    if need_new {
+                        state.transparent = create_transparent(&device, needed);
                     }
                     if let Some(transparent) = &state.transparent {
                         let all = D3D11_BOX {
@@ -522,7 +550,7 @@ unsafe fn refresh(context: &ID3D11DeviceContext, texture: ID3D11Texture2D, heigh
             if on_it {
                 let published = layout as u32 + 1;
                 if plugin.screen_layout.swap(published, Ordering::AcqRel) != published {
-                    log!("screen layout: {}", screen_layouts()[layout].id);
+                    log!("screen layout: {}", layout_name(layout, &auto));
                 }
             }
             // The cab drawn, for the camera system: not by the tablet in a truck whose cab has its mark (the tablet
@@ -561,12 +589,10 @@ unsafe fn copy_frame(context: &ID3D11DeviceContext, screen: &ID3D11Texture2D, he
 
 /// # Safety
 /// The game's live device, on its render thread.
-unsafe fn create_transparent(device: &ID3D11Device) -> Option<ID3D11Texture2D> {
+unsafe fn create_transparent(device: &ID3D11Device, height: u32) -> Option<ID3D11Texture2D> {
     // SAFETY: the game's live device (the caller's contract); `zeros` covers the whole texture and lives
     // through the call.
     unsafe {
-        // As tall as the tallest screen texture (the last layout's), so it covers any of them.
-        let height = ScreenLayout::texture_height(screen_layouts().len() - 1);
         let desc = D3D11_TEXTURE2D_DESC {
             Width: SCREEN_WIDTH,
             Height: height,
@@ -601,7 +627,8 @@ fn screen_layout(desc: &D3D11_TEXTURE2D_DESC) -> Option<usize> {
     if desc.MipLevels != 1 || desc.ArraySize != 1 || desc.Format != DXGI_FORMAT_B8G8R8A8_UNORM_SRGB {
         return None;
     }
-    screen_layout_for_texture(desc.Width, desc.Height)
+    let auto_count = AUTO_LAYOUTS.lock().unwrap_or_else(|e| e.into_inner()).screens.len();
+    screen_layout_for_texture_with_auto(desc.Width, desc.Height, auto_count)
 }
 
 /// Whether a texture is the cab's mark (`westplay_shared::CAB_MARK_WIDTH`): in the mod's file format, at its size.

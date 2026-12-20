@@ -290,6 +290,7 @@ pub struct Built {
     pub missing: Vec<&'static str>,
     pub not_sharp: Option<String>,
     pub cab_marks: usize,
+    pub auto: westplay_shared::AutoLayouts,
 }
 
 /// Why the mod couldn't be built.
@@ -318,6 +319,17 @@ impl std::error::Error for BuildError {}
 /// the vehicles it supports alone, the tablet in any).
 pub fn build(
     game: &GameFiles,
+    mod_trucks: &[crate::tablet::Spot],
+    cab_marks: &cab_mark::Marks,
+) -> Result<(Vec<u8>, Built), BuildError> {
+    build_with_mods(Kind::Ets2, game, &[], mod_trucks, cab_marks)
+}
+
+/// Like [`build`], also scanning `game` and `mods` for auto-discovered DLC/mod vehicles (`crate::discover`).
+pub fn build_with_mods(
+    kind: Kind,
+    game: &GameFiles,
+    mods: &[PathBuf],
     mod_trucks: &[crate::tablet::Spot],
     cab_marks: &cab_mark::Marks,
 ) -> Result<(Vec<u8>, Built), BuildError> {
@@ -411,8 +423,48 @@ pub fn build(
     if let Some(why) = why {
         built.not_sharp.get_or_insert(why);
     }
+    // Auto-discovered DLC/mod vehicles with dedicated GPS scripts or low-res `gps_drawable_size`.
+    let discovery = crate::discover::scan(kind, game, mods);
+    let base_index = screen_layouts().len();
+    let mut auto_screens = Vec::new();
+    for (auto_idx, screen) in discovery.screens.iter().enumerate() {
+        let index = base_index + auto_screens.len();
+        let texture = format!("auto_{auto_idx}");
+        let rows = ScreenLayout::texture_height(index);
+        let Ok(patched) = patch_gps_script(&screen.script_text, &texture, screen.shown.as_ref(), rows) else {
+            continue;
+        };
+        files.push((format!("{SCREEN_DIR}/{texture}.mat"), material(&texture).into_bytes()));
+        files.push((format!("{SCREEN_DIR}/{texture}.tobj"), tobj(&format!("/{SCREEN_DIR}/{texture}.dds"))));
+        files.push((format!("{SCREEN_DIR}/{texture}.dds"), transparent_dds(SCREEN_WIDTH, rows)));
+        files.push((screen.script.clone(), patched.into_bytes()));
+        auto_screens.push(westplay_shared::AutoScreen {
+            id: screen.id.clone(),
+            page_height: screen.page_height,
+            is_bus: screen.is_bus,
+        });
+    }
+    for upgrade in discovery.size_upgrades {
+        if !files.iter().any(|(p, _)| p == &upgrade.path) {
+            files.push((upgrade.path, upgrade.contents));
+        }
+    }
+    built.auto = westplay_shared::AutoLayouts {
+        screens: auto_screens,
+        generic_glasses: discovery.auto_layouts.generic_glasses,
+        cars: discovery.auto_layouts.cars,
+    };
     files.sort_by(|a, b| a.0.cmp(&b.0));
     Ok((zip(&files), built))
+}
+
+/// Writes `auto` beside `kind`'s mod in `dir` atomically, for the plugin and host to read.
+pub fn write_auto_layouts(auto: &westplay_shared::AutoLayouts, dir: &Path, kind: Kind) -> std::io::Result<()> {
+    let file = westplay_shared::auto_layouts_file(kind.sdk_id());
+    let path = dir.join(file);
+    let partial = dir.join(format!("{file}.partial"));
+    std::fs::write(&partial, westplay_shared::write_auto_layouts(auto))?;
+    std::fs::rename(&partial, &path)
 }
 
 /// The layout at `index`'s GPS scripts as the mod has them, of a screen the game draws itself (not the tablet, a mod

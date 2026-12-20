@@ -1999,9 +1999,11 @@ pub fn run(mut config: Config, stop: Arc<AtomicBool>) -> Result<(), Error> {
                     startup::mark("host: truck sent to the page");
                 }
                 last_truck = Some(truck);
+                let is_ats = plugin.game.load(Ordering::Relaxed) == westplay_shared::GAME_ATS;
+                let auto_layouts = load_auto_layouts(is_ats);
                 // A bus's Gps part: its glass is the truck's (the layout the same).
                 if let Some(layout) = last_layout {
-                    place_page(layout, last_truck.as_ref(), &mut page_place, &stage, &webview, &mut pointer);
+                    place_page(layout, last_truck.as_ref(), &auto_layouts, &mut page_place, &stage, &webview, &mut pointer);
                 }
                 coach_sets = speakers::coach(truck.id.as_str(), truck.axles).map(|coach| {
                     let sets = (coach.driver_speakers(truck.head), coach.passenger_speakers(truck.head));
@@ -2026,7 +2028,7 @@ pub fn run(mut config: Config, stop: Arc<AtomicBool>) -> Result<(), Error> {
                     && speakers::in_truck(truck.id.as_str()).is_none()
                     && !truck.id.as_str().is_empty()
                 {
-                    let (label, set) = speakers::for_head(truck.id.as_str(), truck.head, is_ats);
+                    let (label, set) = speakers::for_head_with_cars(truck.id.as_str(), truck.head, is_ats, &auto_layouts.cars);
                     if let Some(speakers) = &set
                         && !speakers::by_parts(truck.id.as_str())
                     {
@@ -2057,10 +2059,12 @@ pub fn run(mut config: Config, stop: Arc<AtomicBool>) -> Result<(), Error> {
             let layout = plugin.screen_layout.load(Ordering::Acquire);
             if last_layout != Some(layout) {
                 last_layout = Some(layout);
+                let is_ats = plugin.game.load(Ordering::Relaxed) == westplay_shared::GAME_ATS;
+                let auto_layouts = load_auto_layouts(is_ats);
                 // The page in the shape the game shows it in on this screen (none drawn yet: as it was), before
                 // the page hears of the screen and lays itself out for it.
-                place_page(layout, last_truck.as_ref(), &mut page_place, &stage, &webview, &mut pointer);
-                let _ = webview.post_json(&screen_message(layout));
+                place_page(layout, last_truck.as_ref(), &auto_layouts, &mut page_place, &stage, &webview, &mut pointer);
+                let _ = webview.post_json(&screen_message(layout, &auto_layouts, page_place.height));
             }
         }
 
@@ -2582,19 +2586,28 @@ fn game_adapter(bridge: &BridgeMapping) -> Option<LUID> {
     (luid.LowPart != 0 || luid.HighPart != 0).then_some(luid)
 }
 
+fn load_auto_layouts(is_ats: bool) -> westplay_shared::AutoLayouts {
+    let file = westplay_shared::auto_layouts_file(if is_ats { "ats" } else { "eut2" });
+    westplay_setup::places::westplay_documents()
+        .and_then(|dir| std::fs::read_to_string(dir.join(file)).ok())
+        .map(|text| westplay_shared::read_auto_layouts(&text))
+        .unwrap_or_default()
+}
+
 /// The page where the screen the game draws WestPlay on has it (`layout`, the bridge's `screen_layout`, 0 until one has
 /// been drawn: as it was), in `truck` (a bus's Gps part its glass: `westplay_shared::page_place`), if that's not where
 /// it is (`placed`): the stage's page, the cab's page laid out at its size, the pointer within it.
 fn place_page(
     layout: u32,
     truck: Option<&TruckInfo>,
+    auto: &westplay_shared::AutoLayouts,
     placed: &mut westplay_shared::PagePlace,
     stage: &Stage,
     webview: &OffscreenWebView,
     pointer: &mut Pointer,
 ) {
     let Some(index) = (layout as usize).checked_sub(1) else { return };
-    let place = westplay_shared::page_place(index, truck.map_or("", |truck| truck.id.as_str()));
+    let place = westplay_shared::page_place_with_auto(index, truck.map_or("", |truck| truck.id.as_str()), auto);
     if place == *placed {
         return;
     }
@@ -2606,11 +2619,11 @@ fn place_page(
     pointer.set_size(width, height);
 }
 
-/// `{"type":"screen","layout":"scania-2025"}`: which kind of screen the game draws WestPlay on, from the
-/// bridge's `screen_layout` (`null` until a screen has been drawn).
-fn screen_message(layout: u32) -> String {
-    let id = (layout as usize).checked_sub(1).and_then(|index| screen_layouts().get(index)).map(|l| l.id);
-    serde_json::json!({ "type": "screen", "layout": id }).to_string()
+/// `{"type":"screen","layout":"scania-2025","pageHeight":784}`: which kind of screen the game draws WestPlay on,
+/// from the bridge's `screen_layout` (`null` until a screen has been drawn).
+fn screen_message(layout: u32, auto: &westplay_shared::AutoLayouts, page_height: u32) -> String {
+    let id = (layout as usize).checked_sub(1).and_then(|index| westplay_shared::layout_id(index, auto));
+    serde_json::json!({ "type": "screen", "layout": id, "pageHeight": page_height }).to_string()
 }
 
 /// `{"type":"settings","truckStrip":"auto","wallpaper":"plain","iconSet":null,"iconStyle":"auto","equalizer":…}`: the

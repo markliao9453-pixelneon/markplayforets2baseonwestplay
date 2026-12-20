@@ -85,7 +85,7 @@ import {
 import { isIconStyle, setIcons, useLooks } from './looks'
 import type { OemMode } from './oem'
 import { INITIAL_POWER, power, type PowerEvent, type PowerState } from './power'
-import { isScreenLayoutId, type ScreenLayoutId } from './screen'
+import { isAutoLayoutId, isScreenLayoutId, type ScreenLayoutId } from './screen'
 import { DEFAULT_TEXT_SIZE, STEPS_ADDED_BELOW, toTextSize } from './textSize'
 import { type CurrencySetting, isCurrencySetting } from '../apps/vehicle/units'
 
@@ -505,6 +505,7 @@ export interface LiveState {
   job: JobInfo | null
   /** The kind of screen the game draws WestPlay on; `null` until it has drawn one. */
   screenLayout: ScreenLayoutId | null
+  autoPageHeight: number | null
   /** The cities whose garages the player owns, and their headquarters' (none until the host has read their
    * save). */
   ownedGarages: string[]
@@ -583,6 +584,7 @@ export const useLive = create<LiveState>()(() => ({
   truck: previewTruck(),
   job: null,
   screenLayout: previewLayout(),
+  autoPageHeight: null,
   ownedGarages: [],
   headquarters: null,
   hvtMap: null,
@@ -761,8 +763,13 @@ function receiveHostMessage(now: () => number): (message: HostMessage) => void {
         useLive.setState({ weather: message.weather })
         break
       case 'screen':
-        // A layout this UI doesn't know yet (newer plugin) is treated like a screen without a profile.
-        useLive.setState({ screenLayout: isScreenLayoutId(message.layout) ? message.layout : null })
+        // A layout this UI doesn't know yet (newer plugin or auto-discovered) is treated like a screen without a profile,
+        // while keeping any host-supplied auto page height.
+        useLive.setState({
+          screenLayout: isScreenLayoutId(message.layout) ? message.layout : null,
+          autoPageHeight:
+            isAutoLayoutId(message.layout) && typeof message.pageHeight === 'number' ? message.pageHeight : null,
+        })
         break
       case 'settings': {
         const cabin = useCabin.getState()

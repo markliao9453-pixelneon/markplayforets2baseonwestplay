@@ -3,6 +3,7 @@
 //! Finding is read-only; building WestPlay's game mod writes only its own file (`game_mod`).
 
 pub mod cab_mark;
+pub mod discover;
 pub mod dlc;
 pub mod game;
 pub mod game_mod;

@@ -429,7 +429,18 @@ pub fn is_ats_truck(id: &str) -> bool {
 /// ATS Road Trip cars/pickups get the 8-speaker compact layout; ATS trucks (or American truck brands)
 /// get the 12-speaker sleeper-cab layout; other trucks (e.g. ETS2 mod trucks) get the 4-speaker 2-way stage.
 pub fn for_head(id: &str, head: [f32; 3], is_ats: bool) -> (&'static str, Option<Vec<Speaker>>) {
-    if is_ats_car(id) {
+    for_head_with_cars(id, head, is_ats, &[])
+}
+
+/// Like [`for_head`], also recognizing auto-discovered `def/vehicle/car/*` vehicle IDs in `auto_cars`.
+pub fn for_head_with_cars(
+    id: &str,
+    head: [f32; 3],
+    is_ats: bool,
+    auto_cars: &[String],
+) -> (&'static str, Option<Vec<Speaker>>) {
+    let model = id.strip_prefix("vehicle.").unwrap_or(id);
+    if is_ats_car(id) || auto_cars.iter().any(|car| car == model) {
         ("ATS car/pickup 8-speaker layout", ats_car_for_head(head))
     } else if is_ats || is_ats_truck(id) {
         ("ATS sleeper 12-speaker layout", ats_sleeper_for_head(head))
