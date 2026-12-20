@@ -100,3 +100,6 @@ description: MarkPlay CI build/test safety rules, historical failure archive, an
 - **2026-12-17｜`2.6.0-beta.2`（`crates/setup/src/trucks.rs`）**：
   - **原因**：在 `atss_cars_are_found_among_the_games_cars` 測試中新增 `let with_f150 = fit(Kind::Ats, &files, ...)` 時，不慎放在 `std::fs::remove_dir_all(&root)` 刪除臨時目錄之後，導致讀取不到檔案而回傳 `Fit::NotInGame`。
   - **新規則**：在既有單元測試追加使用臨時目錄（`GameFiles` / `root`）的呼叫前，必先確認所有 `remove_dir_all`／`remove_file` 清理語句的位置，確保新呼叫一律置於清理之前。
+- **2026-12-20｜`2.6.0` 開發期（`crates/mapdata/src/junctions.rs` / `crates/host/src/lib.rs`）**：
+  - **原因**：`junctions.rs` 單元測試手動建立 `sector::Node` 時漏填 `flags` 欄位（`E0063`）；修改 `host/src/lib.rs` 的 `screen_message` 簽章後漏更新同檔尾端單元測試 `screen_message_names_the_layout` 與未使用匯入 `screen_layouts`（`E0061`）。
+  - **新規則**：本機已安裝 Rust 工具鏈（`cargo`）與 Node 環境，日後任何推送至 GitHub 前必須先於本機執行 `cargo check --workspace --tests`、`cargo test --release` 與前端 `tsc -b` / `vitest run` 確認全部通過後再推送。

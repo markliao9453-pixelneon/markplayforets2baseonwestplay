@@ -88,6 +88,7 @@
 
 ## Changelog
 
+- **v2.6.0 (2026-12-20)**: Expanded ETS2 (MAN TGX 2020, Isuzu GIGA) and ATS / Road Trip DLC (VNL/VNR, T680, Cascadia, Western Star, Mack, Peterbilt 579, Ford F-150/Bronco, Dodge Challenger, Ram 1500 portrait) factory screen support; added Auto-Discovery for new DLC/mod vehicles, DIN & windshield suction mounts, and ATS 12/8-speaker spatial audio; raised map max zoom to 21.0, aligned curved route lines & skipped non-map mod rebuilds; fixed Apple Music playback/radio/previews & added auto-exit after game closes.
 - **v2.5.7 (2026-12-16)**: Fixed RHD tablet orientation, 256×64 shop icons & Fuso/Japanese truck mod support (subject to compatible vehicle mount locators); fixed out-of-focus brightness triggers, missed hotkeys/`1–5` conflicts & typing/IME key leaks; fixed reversing map arrow heading; split dual-game rows on Screen & made Accounts IMAP collapsible.
 - **v2.5.6 (2026-12-13)**: Native Big5/GBK/Shift_JIS/EUC-KR/Windows-1252 email decoding &amp; HTML entity/`&zwnj;` cleanup (fixes banking email mojibake), plus inline/HTML email image display with tap-to-zoom preview.
 - **v2.5.5 (2026-12-13)**: 2.5.4 fix — Enlarged high-contrast peer teardrop icons (~1.5×) for light/dark maps and real Convoy teammate display names.

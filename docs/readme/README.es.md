@@ -86,6 +86,7 @@
 
 ## Registro de cambios
 
+- **v2.6.0 (2026-12-20)**: amplia compatibilidad con pantallas de fábrica en ETS2 (MAN TGX 2020, Isuzu GIGA) y ATS/Road Trip DLC (VNL/VNR, T680, Cascadia, Western Star, Mack, Peterbilt 579, Ford F-150/Bronco, Dodge Challenger, Ram 1500 vertical); autodetección de nuevos vehículos DLC/mod, soportes DIN y ventosa, y audio espacial ATS de 12/8 altavoces; zoom máximo de mapa 21.0, alineación de rutas en curvas y filtro de mods sin mapa; correcciones de Apple Music (reproducción/radio/avances) y cierre automático al salir del juego.
 - **v2.5.7 (2026-12-16)**: corrección de tableta RHD, iconos 256×64 y soporte para mods como Fuso (según disponibilidad de punto de montaje compatible en el vehículo); protección de foco/brillo, atajos/`1–5` y escritura/IME; corrección de flecha del mapa al dar marcha atrás; filas separadas por juego y sección IMAP plegable.
 - **v2.5.6 (2026-12-13)**: decodificación nativa Big5/GBK/Shift_JIS/Windows-1252 y limpieza de entidades HTML (`&zwnj;`) para corregir texto corrupto, además de visualización y zoom de imágenes en correos.
 - **v2.5.5 (2026-12-13)**: 2.5.4 fix — marcadores gota más grandes (~1,5×) y de alto contraste, más nombres reales de jugadores en Convoy.

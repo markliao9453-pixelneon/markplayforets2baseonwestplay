@@ -3,6 +3,51 @@
 What changed in each release of MarkPlay. The newest release's notes are what the app shows when it offers the
 update.
 
+## 2.6.0 (2026-12-20)
+### [zh-TW] 繁體中文
+- **歐卡／美卡大量新增原廠中控螢幕支援（含倒車顯影保護）**：
+  - **歐卡（ETS2）**：新增 **MAN TGX (2020)** 與 **Isuzu GIGA** 原廠螢幕支援。
+  - **美卡（ATS）卡車**：新增 **Volvo VNL (2025 / 2018)**、**Volvo VNR Electric**、**Kenworth T680 (2022)**、**Freightliner Cascadia (2019 ICC5 / 2024 數位儀表)**、**Western Star 57X / 49X**、**Mack Anthem / Pinnacle** 與 **Peterbilt 579** 原廠螢幕直出支援。
+  - **美卡 Road Trip DLC 小車**：支援 **2023 Ford F-150**、**2024 Ford Bronco**、**2023 Dodge Challenger SRT** 與 **2025 Ram 1500（直立式大螢幕）**原廠中控螢幕並保留倒車影像；**Crown Victoria**、**Mustang**、**Charger**、**Viper GTS** 支援車內平板掛載。
+- **新遊戲／DLC／Mod 車輛自動偵測（Auto-Discovery）**：建置模組時自動掃描所有 `def/vehicle/{truck,bus,car}/*` 並量測 `.pmd`／`.pmg` 原廠螢幕尺寸與比例，自動接管新車款中控螢幕或於無螢幕車款自動掛載平板與預設空間音場。
+- **中控 DIN 與通用前擋吸盤平板支架**：新增 `din_casel`／`din_caser` 懸浮中控支架與 `set_lglass` 前擋吸盤支架，修正支架破圖與擺放角度，讓無中控紅點的小車與模組車也能穩固安裝平板。
+- **美卡多聲道空間音響系統**：新增美卡長頭大臥鋪 12 聲道環繞音場與美卡小車／皮卡 8 聲道音場，並修正無 `cab_mark` 模組車轉頭看窗外時聲音變悶的問題。
+- **地圖最大縮放提升與彎道導航線對齊**：將地圖最大縮放等級提高至 `21.0`，並修正彎道導航藍線貼合真實路面弧長與端點銜接；安裝非地圖 DLC／MOD 不再觸發整張地圖重製。
+- **Apple Music 全面強化與遊戲關閉後自動退出**：修正 Apple Music 佇列起播、直播電台暫停、Apple Music Select 精選電台與無訂閱 90 秒試聽無聲問題；伴生視窗「設定」新增「遊戲關閉後自動退出」節省記憶體。
+
+### [zh-CN] 简体中文
+- **欧卡／美卡大量新增原厂中控屏幕支持（含倒车影像保护）**：
+  - **欧卡（ETS2）**：新增 **MAN TGX (2020)** 与 **Isuzu GIGA** 原厂屏幕支持。
+  - **美卡（ATS）卡车**：新增 **Volvo VNL (2025 / 2018)**、**Volvo VNR Electric**、**Kenworth T680 (2022)**、**Freightliner Cascadia (2019 ICC5 / 2024 数字仪表)**、**Western Star 57X / 49X**、**Mack Anthem / Pinnacle** 与 **Peterbilt 579** 原厂屏幕直出支持。
+  - **美卡 Road Trip DLC 小车**：支持 **2023 Ford F-150**、**2024 Ford Bronco**、**2023 Dodge Challenger SRT** 与 **2025 Ram 1500（竖屏大屏）**原厂中控屏幕并保留倒车影像；**Crown Victoria**、**Mustang**、**Charger**、**Viper GTS** 支持车内平板挂载。
+- **新游戏／DLC／Mod 车辆自动检测（Auto-Discovery）**：构建模组时自动扫描所有 `def/vehicle/{truck,bus,car}/*` 并测量 `.pmd`／`.pmg` 原厂屏幕尺寸与比例，自动接管新车型中控屏幕或在无屏幕车型自动挂载平板与默认空间音场。
+- **中控 DIN 与通用前挡吸盘平板支架**：新增 `din_casel`／`din_caser` 悬浮中控支架与 `set_lglass` 前挡吸盘支架，修复支架破图与摆放角度，让无中控红点的小车与模组车也能稳固安装平板。
+- **美卡多声道空间音响系统**：新增美卡长头大卧铺 12 声道环绕音场与美卡小车／皮卡 8 声道音场，并修复无 `cab_mark` 模组车转头看窗外时声音变闷的问题。
+- **地图最大缩放提升与弯道导航线对齐**：将地图最大缩放等级提高至 `21.0`，并修正弯道导航蓝线贴合真实路面弧长与端点衔接；安装非地图 DLC／MOD 不再触发整张地图重制。
+- **Apple Music 全面强化与游戏关闭后自动退出**：修复 Apple Music 队列起播、直播电台暂停、Apple Music Select 精选电台与无订阅 90 秒试听无声问题；伴生窗口「设置」新增「游戏关闭后自动退出」节省内存。
+
+### [ja] 日本語
+- **ETS2／ATS 純正センターディスプレイを大幅拡充（バックカメラ保護対応）**：
+  - **ETS2**：**MAN TGX (2020)**・**Isuzu GIGA** の純正ナビ画面に対応しました。
+  - **ATS トラック**：**Volvo VNL (2025 / 2018)**、**Volvo VNR Electric**、**Kenworth T680 (2022)**、**Freightliner Cascadia (2019 ICC5 / 2024 デジタル)**、**Western Star 57X / 49X**、**Mack Anthem / Pinnacle**、**Peterbilt 579** の純正画面にネイティブ対応しました。
+  - **ATS Road Trip DLC 小型車**：**2023 Ford F-150**・**2024 Ford Bronco**・**2023 Dodge Challenger SRT**・**2025 Ram 1500（縦型画面）**の純正画面に対応（バックカメラ表示維持）。**Crown Victoria**・**Mustang**・**Charger**・**Viper GTS** は車内タブレットマウントで利用できます。
+- **新規 DLC／Mod 車両の自動検出（Auto-Discovery）**：Mod 生成時に `def/vehicle/{truck,bus,car}/*` と `.pmd`／`.pmg` 画面比率を自動解析し、未登録車両の純正画面やタブレット・標準空間音響を自動適用します。
+- **DIN ＆フロントガラス吸盤マウント**：`din_casel`／`din_caser` 用コンパクト浮遊マウントと `set_lglass` 吸盤マウントを追加し、位置調整と貫通クリップを解消しました。
+- **ATS 多チャンネル空間音響システム**：北米スリーパーキャブ向け 12 スピーカーおよび小型車／ピックアップ向け 8 スピーカー空間音響を追加し、`cab_mark` のない Mod 車で首振り時に音がこもる不具合を修正しました。
+- **地図の最大ズーム引き上げ＆カーブ経路線の整列**：最大ズーム上限を `21.0` に拡大し、カーブ区間のナビ経路線を路面形状に正確に沿うよう改善。非マップ DLC／Mod 追加時の不要な地図再生成も抑止しました。
+- **Apple Music 再生・ラジオ・試聴の修正＆ゲーム終了後の自動終了**：Apple Music のキュー再生、ライブ放送の一時停止、Apple Music Select ラジオおよび 90 秒プレビュー無音を修正。コンパニオン設定に「ゲーム終了後に自動終了」を追加しました。
+
+### [en] English
+- **Expanded ETS2 & ATS Factory Infotainment Screens (with Parking Camera Preservation)**:
+  - **ETS2**: Added native screen support for **MAN TGX (2020)** and **Isuzu GIGA**.
+  - **ATS Trucks**: Added native screen takeover for **Volvo VNL (2025 / 2018)**, **Volvo VNR Electric**, **Kenworth T680 (2022)**, **Freightliner Cascadia (2019 ICC5 / 2024 digital dash)**, **Western Star 57X / 49X**, **Mack Anthem / Pinnacle**, and **Peterbilt 579**.
+  - **ATS Road Trip DLC Cars**: Added native infotainment screen support (preserving parking cameras) for **2023 Ford F-150**, **2024 Ford Bronco**, **2023 Dodge Challenger SRT**, and **2025 Ram 1500 (portrait)**, plus tablet mounts for **Crown Victoria**, **Mustang**, **Charger**, and **Viper GTS**.
+- **Auto-Discovery for New Game / DLC / Mod Vehicles**: Automatically scans `def/vehicle/{truck,bus,car}/*` and measures `.pmd`/`.pmg` screen dimensions and UV crops during mod build to support new factory screens, or automatically mounts the WestPlay tablet and default cabin speakers when no factory screen is present.
+- **Center-Console DIN & Windshield Suction Tablet Mounts**: Added `din_casel`/`din_caser` floating mounts and `set_lglass` suction mounts with refined positioning and zero glass clipping.
+- **ATS Multi-Channel Cabin Audio**: Added a 12-speaker American sleeper-cab spatial audio layout and an 8-speaker compact car/pickup layout, and fixed unmarked mod trucks muffling audio when turning the head away from the tablet.
+- **Higher Map Max Zoom & Curved Route Line Alignment**: Raised map `maxZoom` to `21.0`, aligned curved road navigation lines with the actual road surface arc length, and stopped non-map DLCs/mods from triggering unnecessary full map rebuilds.
+- **Apple Music Fixes & Auto-Exit After Game Closes**: Fixed Apple Music queue playback, live radio pausing, Apple Music Select curated stations, and silent 90-second previews; added optional "Auto-exit after game closes" in Companion Settings.
+
 ## 2.6.0-beta.7 (2026-12-19)
 ### [zh-TW] 繁體中文
 - **Beta 測試版（地圖最大縮放提升與 Apple Music 試聽有聲修正）**：本版為 Beta 測試版，僅推送給已開啟「接收 Beta 測試版更新」的使用者。

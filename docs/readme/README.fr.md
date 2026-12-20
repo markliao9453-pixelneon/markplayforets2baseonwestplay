@@ -86,6 +86,7 @@
 
 ## Journal des modifications
 
+- **v2.6.0 (2026-12-20)** : large prise en charge des écrans d'origine ETS2 (MAN TGX 2020, Isuzu GIGA) et ATS / Road Trip DLC (VNL/VNR, T680, Cascadia, Western Star, Mack, Peterbilt 579, Ford F-150/Bronco, Dodge Challenger, Ram 1500 portrait) ; détection automatique des nouveaux véhicules DLC/mod, supports DIN/ventouse et audio spatial ATS 12/8 haut-parleurs ; zoom carte max à 21.0, alignement des courbes et filtrage des mods hors carte ; correctifs Apple Music (lecture/radio/aperçus) et fermeture auto après le jeu.
 - **v2.5.7 (2026-12-16)** : orientation tablette RHD, icônes 256×64 et compatibilité mods japonais (Fuso, selon la présence d'un point de montage compatible sur le véhicule) ; protection focus/luminosité, raccourcis/`1–5` et saisie/IME ; flèche carte en marche arrière corrigée ; lignes séparées par jeu et section IMAP repliable.
 - **v2.5.6 (2026-12-13)** : décodage natif Big5/GBK/Shift_JIS/Windows-1252 et nettoyage des entités HTML (`&zwnj;`) corrigeant les caractères illisibles, plus affichage et zoom des images d'e-mails.
 - **v2.5.5 (2026-12-13)** : 2.5.4 fix — marqueurs goutte agrandis (~1,5×) à fort contraste et affichage des vrais noms de joueurs Convoy.

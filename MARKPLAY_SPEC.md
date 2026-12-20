@@ -268,7 +268,7 @@
 
 ## 9. 日後更新排程
 
-### 9.1 自動偵測並加入新遊戲／DLC／Mod 車輛（Auto-Discovery）
+### 9.1 自動偵測並加入新遊戲／DLC／Mod 車輛（Auto-Discovery）（✅ 已於 v2.6.0 實作）
 - **目標**：日後遊戲推出新 DLC（例如新 Road Trip 小車包、新卡車／巴士）或玩家安裝新車款 Mod 時，不需每次手動補寫固定車型清單，即可自動納入 MarkPlay 車機與平板掛點支援。
 - **規劃方向**：
   - **自動掃描 `def/vehicle/{truck,bus,car}/*`**：透過 `westplay-mapdata` 於設定／建置 Mod 階段掃描玩家已安裝的 `.scs` 與 Mod 檔，自動辨識新車款 ID、讀取 `interior/*.sii`／`computers.sui` 的 `gps_path` 與 `gps_drawable_size`。

@@ -124,6 +124,11 @@ MarkPlay 介面與車機系統完整支援與 ETS2／ATS 同步的 **43 種語�
 
 > 完整歷史紀錄請見 [CHANGELOG.md](CHANGELOG.md) 或 [GitHub Releases](https://github.com/markliao9453-pixelneon/markplayforets2baseonwestplay/releases)。
 
+### v2.6.0（2026-12-20）
+- **歐卡／美卡大幅擴充原廠螢幕支援**：新增歐卡 **MAN TGX (2020)**、**Isuzu GIGA**，美卡 **Volvo VNL / VNR**、**Kenworth T680 (2022)**、**Cascadia**、**Western Star 57X / 49X**、**Mack**、**Peterbilt 579** 與 Road Trip DLC（**Ford F-150 / Bronco**、**Dodge Challenger**、**Ram 1500 直立螢幕**，含倒車影像保護）。
+- **新 DLC／Mod 車輛自動偵測與 DIN／吸盤支架**：建置模組時自動掃描新車款螢幕比例與平板掛點，新增 `din_casel`/`din_caser` 中控懸浮與 `set_lglass` 前擋吸盤支架，並補上美卡 12 聲道臥鋪與 8 聲道小車空間音場。
+- **地圖縮放與導航線優化、Apple Music 修正與自動退出**：地圖最大縮放升至 `21.0` 並修正彎道導航線貼合度，非地圖 DLC／MOD 不再觸發地圖重製；全面修正 Apple Music 播放／電台／試聽無聲問題，並新增「遊戲關閉後自動退出」。
+
 ### v2.5.7（2026-12-16）
 - **右駕平板與日卡 Mod 相容性**：修正右駕（RHD）卡車平板朝向與 256×64 商店縮圖，並自動辨識 Fuso 等日卡 Mod 掛點帶出平板紅點（實際是否支援平板視該模組車輛是否具備相容掛載點而定）。
 - **輸入鎖定、快捷鍵與焦點保護**：修正切出遊戲誤觸 `4`／`5` 改亮度、快捷鍵漏接與 `1~5` 視角衝突，並強化車機打字防漏鍵、IME 與防溜坡誤解鎖。
