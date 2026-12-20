@@ -79,11 +79,12 @@ fn locate(image: &Image) -> Option<Found> {
         .then_some(Found { mount, index: Some((pool, index)) })
 }
 
-/// A device kind the game opens as an archive (HashFS, else zip), the mod pool, and the highest priority a mod
-/// can have there (the game keeps mods' within -100000..=99999).
+/// A device kind the game opens as an archive (HashFS, else zip), the mod pool, and a priority well above
+/// every Mod Manager / Workshop mod (the pool comparator sorts signed `i32` descending without clamping, so
+/// `1_000_000` guarantees WestPlay's patched GPS scripts beat dashboard overhaul mods such as Improved Dashboard).
 const KIND_ARCHIVE: u32 = 3;
 const POOL_MOD: u32 = 2;
-const PRIORITY: i32 = 99_999;
+const PRIORITY: i32 = 1_000_000;
 
 /// The game's mount request, as its mount reads it.
 #[repr(C)]

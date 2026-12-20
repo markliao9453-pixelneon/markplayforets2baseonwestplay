@@ -3,6 +3,23 @@
 What changed in each release of MarkPlay. The newest release's notes are what the app shows when it offers the
 update.
 
+## 2.7.2 (2026-12-21)
+### [zh-TW] 繁體中文
+- **2.7.1 fix — 安裝／掃描大量 MOD 大幅加速**：改為僅掃描玩家設定檔中實際啟用的 MOD 並加入材質快取與分類索引、消除重複掃描，將數百個 MOD 環境下的建置時間從數分鐘縮短至數秒內完成（同時確保 FM4／FM5 等車型即時完成寫入）。
+- **2.7.1 fix — 提高 MarkPlay 模組掛載權重（相容 Improved Dashboard 等儀表板 MOD）**：將 `westplay.scs` 掛載優先權提升至 `1,000,000`，確保安裝 Improved Dashboard（如 MAN TGX 2020）時中控導航螢幕仍由 MarkPlay 穩定接管，同時保留玩家原有的儀表板改裝。
+
+### [zh-CN] 简体中文
+- **2.7.1 fix — 安装／扫描大量 MOD 大幅加速**：改为仅扫描玩家存档中实际启用的 MOD 并加入材质缓存与分类索引、消除重复扫描，将数百个 MOD 环境下的构建时间从数分钟缩短至数秒内完成（同时确保 FM4／FM5 等车型即时完成写入）。
+- **2.7.1 fix — 提高 MarkPlay 模组挂载权重（兼容 Improved Dashboard 等仪表盘 MOD）**：将 `westplay.scs` 挂载优先级提升至 `1,000,000`，确保安装 Improved Dashboard（如 MAN TGX 2020）时中控导航屏幕仍由 MarkPlay 稳定接管，同时保留玩家原有的仪表盘改装。
+
+### [ja] 日本語
+- **2.7.1 fix — 大量 Mod 環境でのスキャン・構築を大幅高速化**：プロフィールで実際に有効化された Mod のみを対象にし、マテリアルキャッシュ・事前インデックス・重複スキャン排除により、数百個の Mod 環境でも数分から数秒へ短縮しました。
+- **2.7.1 fix — Mod マウント優先度を引き上げ（Improved Dashboard 系 Mod との併用改善）**：`westplay.scs` のマウント優先度を `1,000,000` に引き上げ、MAN TGX 2020 の Improved Dashboard 等を導入していても純正メーター改変を維持したままセンター画面で MarkPlay が安定表示されるようにしました。
+
+### [en] English
+- **2.7.1 fix — Much Faster Mod Scanning on Large Mod Lists**: Scoped auto-discovery to mods actually active in your profiles with pre-indexed lookups, material caching, and single-pass reuse—cutting mod build time on 200+ mod setups from several minutes down to a few seconds.
+- **2.7.1 fix — Higher MarkPlay Mod Mount Priority (Improved Dashboard Compatibility)**: Raised `westplay.scs` mount priority to `1,000,000` so MarkPlay's patched GPS screens reliably take priority over dashboard overhaul mods (such as Improved Dashboard on MAN TGX 2020) while preserving custom gauge clusters.
+
 ## 2.7.1 (2026-12-20)
 ### [zh-TW] 繁體中文
 - **模組車與新車自動偵測全面修復與升級（支援 Volvo FM4／FM5 等拆包與配件螢幕）**：

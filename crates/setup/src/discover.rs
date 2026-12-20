@@ -2,7 +2,7 @@
 //! `interior/*.sii` / `computers*.sui` (`gps_path`, `gps_drawable_size`) and measures `gps.tobj` screen
 //! geometry (UV crop and physical aspect ratio) from their `.pmd` / `.pmg` interior and accessory models.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashMap};
 use std::path::PathBuf;
 
 use westplay_mapdata::archive::Archive;
@@ -71,61 +71,220 @@ pub struct Discovery {
     pub vehicles: Vec<DiscoveredVehicle>,
 }
 
-/// Read-only asset lookup across the primary source archive, companion mods (for split-archive mods like
-/// `DEF_Volvo_FM5.scs` + `VolvoFM5.scs`), and the base game + DLCs.
+/// Pre-indexed view of all readable mods so cross-archive lookups (split mods like `DEF_Volvo_FM5.scs` +
+/// `VolvoFM5.scs`) touch only the small handful of mods that actually carry relevant directories instead of
+/// scanning hundreds of unrelated trailer/skin/map/sound mods.
+struct ModIndex {
+    mounts: Vec<GameFiles>,
+    /// Mods that contain `def/vehicle/{kind}/{id}`, keyed by `(kind, id)`.
+    vehicle_owners: HashMap<(&'static str, String), Vec<usize>>,
+    /// Mods that contain `def/vehicle/`.
+    def_vehicle_mods: Vec<usize>,
+    /// Mods that contain `vehicle/`.
+    vehicle_model_mods: Vec<usize>,
+    /// Mods that contain `ui/`.
+    ui_mods: Vec<usize>,
+    /// Mods that contain `automat/` or `material/`.
+    material_mods: Vec<usize>,
+}
+
+impl ModIndex {
+    fn build(mods: &[PathBuf]) -> Self {
+        let mut mounts = Vec::new();
+        let mut vehicle_owners: HashMap<(&'static str, String), Vec<usize>> = HashMap::new();
+        let mut def_vehicle_mods = Vec::new();
+        let mut vehicle_model_mods = Vec::new();
+        let mut ui_mods = Vec::new();
+        let mut material_mods = Vec::new();
+
+        for mod_path in mods {
+            let mount = if mod_path.is_dir() {
+                Mount::Folder(mod_path.clone())
+            } else {
+                let Ok(archive) = Archive::open(mod_path) else { continue };
+                Mount::Archive(archive)
+            };
+            let gf = GameFiles::new(vec![mount]);
+            let Ok(top_dirs) = gf.dirs("") else { continue };
+            let has_def = top_dirs.iter().any(|d| d == "def");
+            let has_vehicle = top_dirs.iter().any(|d| d == "vehicle");
+            let has_ui = top_dirs.iter().any(|d| d == "ui");
+            let has_mat = top_dirs.iter().any(|d| d == "automat" || d == "material");
+            if !has_def && !has_vehicle && !has_ui && !has_mat {
+                continue;
+            }
+            let idx = mounts.len();
+            if has_def {
+                let mut found_vehicle = false;
+                for kind_dir in ["truck", "bus", "car"] {
+                    if let Ok(ids) = gf.dirs(&format!("def/vehicle/{kind_dir}"))
+                        && !ids.is_empty()
+                    {
+                        found_vehicle = true;
+                        for id in ids {
+                            vehicle_owners.entry((kind_dir, id)).or_default().push(idx);
+                        }
+                    }
+                }
+                if found_vehicle {
+                    def_vehicle_mods.push(idx);
+                }
+            }
+            if has_vehicle {
+                vehicle_model_mods.push(idx);
+            }
+            if has_ui {
+                ui_mods.push(idx);
+            }
+            if has_mat {
+                material_mods.push(idx);
+            }
+            mounts.push(gf);
+        }
+
+        Self { mounts, vehicle_owners, def_vehicle_mods, vehicle_model_mods, ui_mods, material_mods }
+    }
+
+    fn candidates_for_path(&self, path: &str) -> &[usize] {
+        let clean = path.trim_start_matches('/');
+        if let Some(rest) = clean.strip_prefix("def/vehicle/") {
+            let mut parts = rest.split('/');
+            if let (Some(kind), Some(id)) = (parts.next(), parts.next()) {
+                let kind_static: &'static str = match kind {
+                    "truck" => "truck",
+                    "bus" => "bus",
+                    "car" => "car",
+                    _ => "",
+                };
+                if !kind_static.is_empty()
+                    && let Some(owners) = self.vehicle_owners.get(&(kind_static, id.to_owned()))
+                {
+                    return owners;
+                }
+            }
+            &self.def_vehicle_mods
+        } else if clean.starts_with("vehicle/") {
+            &self.vehicle_model_mods
+        } else if clean.starts_with("ui/") {
+            &self.ui_mods
+        } else if clean.starts_with("automat/") || clean.starts_with("material/") {
+            &self.material_mods
+        } else {
+            &[]
+        }
+    }
+}
+
+/// Read-only asset lookup across the primary source archive, indexed companion mods, and the base game + DLCs.
 struct AssetPool<'a> {
     primary: &'a GameFiles,
-    companion_mods: &'a [GameFiles],
-    all_mods: &'a [GameFiles],
+    primary_mod_idx: Option<usize>,
+    include_companion_mods: bool,
+    index: &'a ModIndex,
     game: &'a GameFiles,
+    mat_gps_cache: &'a std::cell::RefCell<HashMap<String, bool>>,
 }
 
 impl<'a> AssetPool<'a> {
-    fn read_bytes(&self, path: &str) -> Option<Vec<u8>> {
-        if let Ok(Some(b)) = self.primary.read(path) {
-            return Some(b);
+    fn read_bytes_with_owner(&self, path: &str, hint_mod: Option<usize>) -> Option<(Vec<u8>, Option<usize>)> {
+        if let Some(idx) = hint_mod
+            && let Ok(Some(b)) = self.index.mounts[idx].read(path)
+        {
+            return Some((b, Some(idx)));
         }
-        for other in self.companion_mods {
-            if !std::ptr::eq(other, self.primary)
-                && let Ok(Some(b)) = other.read(path)
-            {
-                return Some(b);
+        if let Ok(Some(b)) = self.primary.read(path) {
+            return Some((b, self.primary_mod_idx));
+        }
+        if self.include_companion_mods {
+            for &idx in self.index.candidates_for_path(path) {
+                if self.primary_mod_idx == Some(idx) || hint_mod == Some(idx) {
+                    continue;
+                }
+                if let Ok(Some(b)) = self.index.mounts[idx].read(path) {
+                    return Some((b, Some(idx)));
+                }
             }
         }
         if !std::ptr::eq(self.game, self.primary)
             && let Ok(Some(b)) = self.game.read(path)
         {
-            return Some(b);
+            return Some((b, None));
         }
         None
+    }
+
+    fn read_bytes(&self, path: &str) -> Option<Vec<u8>> {
+        self.read_bytes_with_owner(path, None).map(|(b, _)| b)
     }
 
     fn read_text(&self, path: &str) -> Option<String> {
         self.read_bytes(path).and_then(|b| String::from_utf8(b).ok())
     }
 
-    /// How many mounts (mods + game) contain a file at `path`.
-    fn file_owner_count(&self, path: &str) -> usize {
+    /// Checks whether a `.mat` file references `gps.tobj`, preferring the `.pmd`'s own mod and the base game
+    /// before searching other mods, and memoizing results across the scan.
+    fn mat_uses_gps(&self, clean_path: &str, owner_mod: Option<usize>) -> bool {
+        if let Some(&cached) = self.mat_gps_cache.borrow().get(clean_path) {
+            return cached;
+        }
+        let bytes = owner_mod
+            .and_then(|idx| self.index.mounts[idx].read(clean_path).ok().flatten())
+            .or_else(|| self.primary.read(clean_path).ok().flatten())
+            .or_else(|| {
+                if !std::ptr::eq(self.game, self.primary) {
+                    self.game.read(clean_path).ok().flatten()
+                } else {
+                    None
+                }
+            })
+            .or_else(|| {
+                if !self.include_companion_mods {
+                    return None;
+                }
+                for &idx in self.index.candidates_for_path(clean_path) {
+                    if self.primary_mod_idx == Some(idx) || owner_mod == Some(idx) {
+                        continue;
+                    }
+                    if let Ok(Some(b)) = self.index.mounts[idx].read(clean_path) {
+                        return Some(b);
+                    }
+                }
+                None
+            });
+        let uses_gps = bytes
+            .and_then(|b| String::from_utf8(b).ok())
+            .is_some_and(|t| t.to_ascii_lowercase().contains("gps.tobj"));
+        self.mat_gps_cache.borrow_mut().insert(clean_path.to_owned(), uses_gps);
+        uses_gps
+    }
+
+    /// How many mounts (mods + game) contain a file at `path` under `def/vehicle/{kind}/{id}/...`.
+    fn file_owner_count(&self, kind_dir: &'static str, vehicle_id: &str, path: &str) -> usize {
         let mut count = usize::from(self.game.source(path).is_some());
-        for m in self.all_mods {
-            if m.source(path).is_some() {
-                count += 1;
+        if let Some(owners) = self.index.vehicle_owners.get(&(kind_dir, vehicle_id.to_owned())) {
+            for &idx in owners {
+                if self.index.mounts[idx].source(path).is_some() {
+                    count += 1;
+                }
             }
         }
         count
     }
 
-    /// Lists subdirectories of `dir` across `primary` and (when scanning mods) companion mods.
-    fn dirs_in_scope(&self, dir: &str, include_companion_mods: bool) -> Vec<String> {
+    /// Lists subdirectories of `dir` for `(kind_dir, vehicle_id)` across `primary` and matching companion mods.
+    fn dirs_in_scope(&self, kind_dir: &'static str, vehicle_id: &str, dir: &str) -> Vec<String> {
         let mut out = BTreeSet::new();
         if let Ok(list) = self.primary.dirs(dir) {
             out.extend(list);
         }
-        if include_companion_mods {
-            for other in self.companion_mods {
-                if !std::ptr::eq(other, self.primary)
-                    && let Ok(list) = other.dirs(dir)
-                {
+        if self.include_companion_mods
+            && let Some(owners) = self.index.vehicle_owners.get(&(kind_dir, vehicle_id.to_owned()))
+        {
+            for &idx in owners {
+                if self.primary_mod_idx == Some(idx) {
+                    continue;
+                }
+                if let Ok(list) = self.index.mounts[idx].dirs(dir) {
                     out.extend(list);
                 }
             }
@@ -133,17 +292,20 @@ impl<'a> AssetPool<'a> {
         out.into_iter().collect()
     }
 
-    /// Lists files directly in `dir` across `primary` and (when scanning mods) companion mods.
-    fn files_in_scope(&self, dir: &str, include_companion_mods: bool) -> Vec<String> {
+    /// Lists files directly in `dir` for `(kind_dir, vehicle_id)` across `primary` and matching companion mods.
+    fn files_in_scope(&self, kind_dir: &'static str, vehicle_id: &str, dir: &str) -> Vec<String> {
         let mut out = BTreeSet::new();
         if let Ok(list) = self.primary.list(dir) {
             out.extend(list);
         }
-        if include_companion_mods {
-            for other in self.companion_mods {
-                if !std::ptr::eq(other, self.primary)
-                    && let Ok(list) = other.list(dir)
-                {
+        if self.include_companion_mods
+            && let Some(owners) = self.index.vehicle_owners.get(&(kind_dir, vehicle_id.to_owned()))
+        {
+            for &idx in owners {
+                if self.primary_mod_idx == Some(idx) {
+                    continue;
+                }
+                if let Ok(list) = self.index.mounts[idx].list(dir) {
                     out.extend(list);
                 }
             }
@@ -165,22 +327,20 @@ pub fn scan(kind: Kind, game: &GameFiles, mods: &[PathBuf]) -> Discovery {
     let mut seen_vehicles: BTreeSet<String> = BTreeSet::new();
     let mut seen_upgrades: BTreeSet<String> = BTreeSet::new();
 
-    // Open all readable mods once so split-archive mods (def in one `.scs`, models in another) resolve each
-    // other's assets while an unreadable or corrupt mod never aborts scanning the rest.
-    let mod_mounts: Vec<GameFiles> = mods
-        .iter()
-        .filter_map(|mod_path| {
-            let mount = if mod_path.is_dir() {
-                Mount::Folder(mod_path.clone())
-            } else {
-                Mount::Archive(Archive::open(mod_path).ok()?)
-            };
-            Some(GameFiles::new(vec![mount]))
-        })
-        .collect();
+    // Pre-index all readable mods once so split-archive mods resolve each other in O(1) buckets while
+    // skipping unrelated trailer/skin/sound/map mods.
+    let index = ModIndex::build(mods);
+    let mat_gps_cache = std::cell::RefCell::new(HashMap::new());
 
-    // Scan game files first, then each readable mod archive/folder with cross-mod asset lookup.
-    let game_pool = AssetPool { primary: game, companion_mods: &[], all_mods: &mod_mounts, game };
+    // Scan game files first, then only mods that actually define vehicles (`def_vehicle_mods`).
+    let game_pool = AssetPool {
+        primary: game,
+        primary_mod_idx: None,
+        include_companion_mods: false,
+        index: &index,
+        game,
+        mat_gps_cache: &mat_gps_cache,
+    };
     scan_source(
         &game_pool,
         false,
@@ -193,8 +353,15 @@ pub fn scan(kind: Kind, game: &GameFiles, mods: &[PathBuf]) -> Discovery {
         &mut seen_vehicles,
         &mut seen_upgrades,
     );
-    for mod_files in &mod_mounts {
-        let pool = AssetPool { primary: mod_files, companion_mods: &mod_mounts, all_mods: &mod_mounts, game };
+    for &idx in &index.def_vehicle_mods {
+        let pool = AssetPool {
+            primary: &index.mounts[idx],
+            primary_mod_idx: Some(idx),
+            include_companion_mods: true,
+            index: &index,
+            game,
+            mat_gps_cache: &mat_gps_cache,
+        };
         scan_source(
             &pool,
             true,
@@ -267,8 +434,11 @@ fn scan_source(
             if known_ids.contains(id.as_str()) {
                 continue;
             }
+            if !seen_vehicles.insert(format!("{kind_dir}:{id}")) {
+                continue;
+            }
             let vehicle_dir = format!("{base_dir}/{id}");
-            let mut info = inspect_vehicle(pool, &vehicle_dir, from_mod);
+            let mut info = inspect_vehicle(pool, kind_dir, &id, &vehicle_dir);
             // Mod trucks that omit `gps_path` still render `ui/gps.sii` when they have a `gps.tobj` screen mesh.
             if from_mod && info.gps_paths.is_empty() && info.geometry.is_some() {
                 info.gps_paths.insert("ui/gps.sii".to_owned());
@@ -332,7 +502,7 @@ fn scan_source(
 
             if has_gps && (!from_mod || !SKIP_MOD_DEF_OVERRIDES.contains(&id.as_str())) {
                 for (file_path, upgraded) in info.size_upgrades {
-                    if pool.file_owner_count(&file_path) > 1 {
+                    if pool.file_owner_count(kind_dir, &id, &file_path) > 1 {
                         continue;
                     }
                     if seen_upgrades.insert(file_path.clone()) {
@@ -341,14 +511,12 @@ fn scan_source(
                 }
             }
 
-            if seen_vehicles.insert(format!("{kind_dir}:{id}")) {
-                discovery.vehicles.push(DiscoveredVehicle {
-                    id,
-                    kind: kind_dir,
-                    from_mod,
-                    has_gps_screen: has_gps,
-                });
-            }
+            discovery.vehicles.push(DiscoveredVehicle {
+                id,
+                kind: kind_dir,
+                from_mod,
+                has_gps_screen: has_gps,
+            });
         }
     }
 }
@@ -359,10 +527,14 @@ struct InteriorInfo {
     size_upgrades: Vec<(String, Vec<u8>)>,
 }
 
-fn inspect_vehicle(pool: &AssetPool<'_>, vehicle_dir: &str, from_mod: bool) -> InteriorInfo {
+fn inspect_vehicle(pool: &AssetPool<'_>, kind_dir: &'static str, vehicle_id: &str, vehicle_dir: &str) -> InteriorInfo {
     let mut info = InteriorInfo { gps_paths: BTreeSet::new(), geometry: None, size_upgrades: Vec::new() };
     let interior_dir = format!("{vehicle_dir}/interior");
-    let entries = pool.files_in_scope(&interior_dir, from_mod);
+    let entries = pool.files_in_scope(kind_dir, vehicle_id, &interior_dir);
+    // Skin/tuning-only mods have no `interior/` definitions for this vehicle: skip immediately.
+    if entries.is_empty() {
+        return info;
+    }
     let mut visited = BTreeSet::new();
     let mut models = BTreeSet::new();
 
@@ -388,12 +560,13 @@ fn inspect_vehicle(pool: &AssetPool<'_>, vehicle_dir: &str, from_mod: bool) -> I
     }
 
     // Some vehicles mount their infotainment screen as an interior accessory (e.g. Volvo FM5's `tablet_gps.pmd`).
+    // Only inspect `interior_model:` entries (never exterior bumpers/lights/spoilers) so scanning stays fast.
     if info.geometry.is_none() {
         let accessory_dir = format!("{vehicle_dir}/accessory");
         let mut acc_models = BTreeSet::new();
-        for slot in pool.dirs_in_scope(&accessory_dir, from_mod) {
+        for slot in pool.dirs_in_scope(kind_dir, vehicle_id, &accessory_dir) {
             let slot_dir = format!("{accessory_dir}/{slot}");
-            for name in pool.files_in_scope(&slot_dir, from_mod).into_iter().filter(|n| n.ends_with(".sii")) {
+            for name in pool.files_in_scope(kind_dir, vehicle_id, &slot_dir).into_iter().filter(|n| n.ends_with(".sii")) {
                 let path = format!("{slot_dir}/{name}");
                 let Some(text) = pool.read_text(&path) else { continue };
                 // Skip `accessory_addon_int_ui_data` items (Cabin Accessories portable GPS / phone) which draw
@@ -403,7 +576,7 @@ fn inspect_vehicle(pool: &AssetPool<'_>, vehicle_dir: &str, from_mod: bool) -> I
                 }
                 for line in text.lines() {
                     let trimmed = line.trim();
-                    if (trimmed.starts_with("interior_model:") || trimmed.starts_with("model:"))
+                    if trimmed.starts_with("interior_model:")
                         && let Some(val) = quoted(trimmed)
                     {
                         let clean = val.trim_start_matches('/');
@@ -550,10 +723,7 @@ struct ScreenGeometry {
 }
 
 fn measure_pmd_gps(pool: &AssetPool<'_>, pmd_path: &str) -> Option<ScreenGeometry> {
-    let pmd_bytes = pool.read_bytes(pmd_path)?;
-    let pmg_path = pmd_path.strip_suffix(".pmd").map(|stem| format!("{stem}.pmg"))?;
-    let pmg_bytes = pool.read_bytes(&pmg_path)?;
-
+    let (pmd_bytes, owner_mod) = pool.read_bytes_with_owner(pmd_path, None)?;
     let pmd = Pmd::read(&pmd_bytes)?;
     let mut gps_mats = BTreeSet::new();
     for look in 0..pmd.looks().max(1) {
@@ -562,9 +732,7 @@ fn measure_pmd_gps(pool: &AssetPool<'_>, pmd_path: &str) -> Option<ScreenGeometr
                 continue;
             }
             let clean = mat_path.trim_start_matches('/');
-            if let Some(mat_text) = pool.read_text(clean)
-                && mat_text.to_ascii_lowercase().contains("gps.tobj")
-            {
+            if pool.mat_uses_gps(clean, owner_mod) {
                 gps_mats.insert(idx);
             }
         }
@@ -573,6 +741,8 @@ fn measure_pmd_gps(pool: &AssetPool<'_>, pmd_path: &str) -> Option<ScreenGeometr
         return None;
     }
 
+    let pmg_path = pmd_path.strip_suffix(".pmd").map(|stem| format!("{stem}.pmg"))?;
+    let pmg_bytes = pool.read_bytes_with_owner(&pmg_path, owner_mod)?.0;
     let pmg = Pmg::read(&pmg_bytes)?;
     let count = pmg.piece_count()?;
     let mut best: Option<ScreenGeometry> = None;

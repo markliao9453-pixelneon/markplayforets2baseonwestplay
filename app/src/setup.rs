@@ -313,8 +313,14 @@ pub async fn check_game(dir: PathBuf, store: State<'_, SetupStore>) -> Result<Ga
             })
             .collect();
         let files = GameFiles::install(&game.dir).map_err(|e| e.to_string())?;
-        let mods = installed_mod_files(&game);
-        let (built, mod_problem) = match game_mod::build_with_mods(game.kind, &files, &mods, &[], &cab_mark::Marks::default()) {
+        let discovery_mods = discovery_mod_files(&game);
+        let discovery = westplay_setup::discover::scan(game.kind, &files, &discovery_mods);
+        let (built, mod_problem) = match game_mod::build_with_discovery(
+            &files,
+            discovery.clone(),
+            &[],
+            &cab_mark::Marks::default(),
+        ) {
             Ok((_, built)) => (Some(built), None),
             Err(problem) => (None, Some(problem.to_string())),
         };
@@ -333,7 +339,7 @@ pub async fn check_game(dir: PathBuf, store: State<'_, SetupStore>) -> Result<Ga
             })
             .collect();
         if let Some(built) = built.as_ref() {
-            for extra in trucks::discovered_fit(game.kind, &files, &mods, built) {
+            for extra in trucks::discovered_fit_for(&discovery, built) {
                 trucks.push(TruckCheck {
                     id: extra.id,
                     name: extra.name,
@@ -432,9 +438,12 @@ fn build_mod(game: &Game) -> Result<(Vec<u8>, game_mod::Built, Vec<u64>), String
     log!("setup: the mod: the installed mods' trucks for the tablet");
     let (mod_trucks, apart) = tablet::mod_trucks_and_marks(&mods);
     log!("setup: the mod: the trucks' dashboard scripts ({} of the mods' trucks' slots)", mod_trucks.len());
-    let marks = cab_mark::for_tablet(&files, &mods, &mod_trucks, &profiles_mods(game));
-    log!("setup: the mod: made");
-    let (bytes, built) = game_mod::build_with_mods(game.kind, &files, &mods, &mod_trucks, &marks).map_err(|e| e.to_string())?;
+    let active_profiles = profiles_mods(game);
+    let marks = cab_mark::for_tablet(&files, &mods, &mod_trucks, &active_profiles);
+    let discovery_mods = active_or_installed_mods(&active_profiles, &mods);
+    log!("setup: the mod: scanning {} active mods for vehicle screens", discovery_mods.len());
+    let (bytes, built) =
+        game_mod::build_with_mods(game.kind, &files, &discovery_mods, &mod_trucks, &marks).map_err(|e| e.to_string())?;
     log!(
         "setup: the mod: made, {} bytes (auto: {} screens, {} generic, {} generic-full, {} cars)",
         bytes.len(),
@@ -459,6 +468,37 @@ fn installed_mod_files(game: &Game) -> Vec<PathBuf> {
     let documents = places::game_documents(game.kind);
     let installed = documents.map(|documents| profiles::installed_files(&documents, Some(game)));
     installed.unwrap_or_default().into_iter().map(|(files, _)| files).collect()
+}
+
+/// Active mods across all profiles (deduplicated) for fast vehicle auto-discovery, falling back to all
+/// installed mods only when no profile has active mods yet.
+fn active_or_installed_mods(profiles: &[Vec<PathBuf>], installed: &[PathBuf]) -> Vec<PathBuf> {
+    let mut set = std::collections::BTreeSet::new();
+    for list in profiles {
+        for path in list {
+            set.insert(path.clone());
+        }
+    }
+    if set.is_empty() {
+        installed.to_vec()
+    } else {
+        set.into_iter().collect()
+    }
+}
+
+fn discovery_mod_files(game: &Game) -> Vec<PathBuf> {
+    let profiles = profiles_mods(game);
+    let mut set = std::collections::BTreeSet::new();
+    for list in &profiles {
+        for path in list {
+            set.insert(path.clone());
+        }
+    }
+    if set.is_empty() {
+        installed_mod_files(game)
+    } else {
+        set.into_iter().collect()
+    }
 }
 
 /// How often the installed mods are looked at for trucks the tablet isn't in yet, and mod vehicles' screens.
@@ -557,9 +597,12 @@ fn look_at_game_mods(game: &Game, looked: &mut HashMap<PathBuf, ModsStamp>) {
     let tablet_current = tablet::current(&ours);
     // The game's own screens as it has them now (a DLC installed since, as the Coaches DLC's coaches, or a script a
     // game update changed).
+    let active_profiles = profiles_mods(game);
+    let discovery_mods = active_or_installed_mods(&active_profiles, &mods);
+    let discovery = westplay_setup::discover::scan(game.kind, &files, &discovery_mods);
     let game_screens_current = game_mod::game_screens_current(&files, &ours);
-    let auto_current = game_mod::auto_layouts_current(game.kind, &files, &mods, &ours);
-    let marks = cab_mark::for_tablet(&files, &mods, &mod_trucks, &profiles_mods(game));
+    let auto_current = game_mod::auto_layouts_current_for(game.kind, &discovery, &ours);
+    let marks = cab_mark::for_tablet(&files, &mods, &mod_trucks, &active_profiles);
     let marks_current = cab_mark::current(&marks, &ours);
     if wanted != present || !tablet_current || !game_screens_current || !auto_current || !marks_current {
         if !game_screens_current {
@@ -568,7 +611,7 @@ fn look_at_game_mods(game: &Game, looked: &mut HashMap<PathBuf, ModsStamp>) {
         if !auto_current {
             log!("setup: auto-discovered vehicle screens changed (new/updated DLC or mod)");
         }
-        let made = game_mod::build_with_mods(game.kind, &files, &mods, &mod_trucks, &marks).map_err(|error| error.to_string());
+        let made = game_mod::build_with_discovery(&files, discovery, &mod_trucks, &marks).map_err(|error| error.to_string());
         let made = made.and_then(|(bytes, built)| {
             let dir = ours.parent().ok_or("no folder")?;
             game_mod::install(&bytes, dir, game.kind).map_err(|error| error.to_string())?;

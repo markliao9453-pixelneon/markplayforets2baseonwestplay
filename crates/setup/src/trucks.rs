@@ -342,6 +342,14 @@ pub fn discovered_fit(
     built: &crate::game_mod::Built,
 ) -> Vec<DiscoveredTruck> {
     let discovery = crate::discover::scan(kind, files, mods);
+    discovered_fit_for(&discovery, built)
+}
+
+/// Like [`discovered_fit`], reusing an already-computed [`crate::discover::Discovery`].
+pub fn discovered_fit_for(
+    discovery: &crate::discover::Discovery,
+    built: &crate::game_mod::Built,
+) -> Vec<DiscoveredTruck> {
     let tablet_ready = built.patched.contains(&westplay_shared::TABLET);
     let auto_screens: std::collections::BTreeSet<&str> =
         built.auto.screens.iter().map(|s| s.id.as_str()).collect();
@@ -351,7 +359,7 @@ pub fn discovered_fit(
         && !built.auto.generic_full_glasses.is_empty();
     discovery
         .vehicles
-        .into_iter()
+        .iter()
         .map(|v| {
             let auto_id = format!("auto:{}", v.id);
             let ready = auto_screens.contains(auto_id.as_str())

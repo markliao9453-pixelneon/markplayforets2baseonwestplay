@@ -333,6 +333,18 @@ pub fn build_with_mods(
     mod_trucks: &[crate::tablet::Spot],
     cab_marks: &cab_mark::Marks,
 ) -> Result<(Vec<u8>, Built), BuildError> {
+    let discovery = crate::discover::scan(kind, game, mods);
+    build_with_discovery(game, discovery, mod_trucks, cab_marks)
+}
+
+/// Like [`build_with_mods`], reusing an already-computed [`crate::discover::Discovery`] so callers don't scan
+/// hundreds of mods twice.
+pub fn build_with_discovery(
+    game: &GameFiles,
+    discovery: crate::discover::Discovery,
+    mod_trucks: &[crate::tablet::Spot],
+    cab_marks: &cab_mark::Marks,
+) -> Result<(Vec<u8>, Built), BuildError> {
     let mut files: Vec<(String, Vec<u8>)> = vec![
         ("manifest.sii".into(), manifest().into_bytes()),
         ("description.txt".into(), b"WestPlay screens. Requires the WestPlay app and plugin.\n".to_vec()),
@@ -434,7 +446,6 @@ pub fn build_with_mods(
         built.not_sharp.get_or_insert(why);
     }
     // Auto-discovered DLC/mod vehicles with dedicated GPS scripts or low-res `gps_drawable_size`.
-    let discovery = crate::discover::scan(kind, game, mods);
     let base_index = screen_layouts().len();
     let mut auto_screens = Vec::new();
     for (auto_idx, screen) in discovery.screens.iter().enumerate() {
@@ -573,12 +584,11 @@ pub fn game_screens_current(game: &GameFiles, built: &Path) -> bool {
 }
 
 /// Whether the auto-layouts file beside `built` and the auto-discovered screens/size upgrades inside `built`
-/// match what `crate::discover::scan` finds in `game` and `mods` right now.
-pub fn auto_layouts_current(kind: Kind, game: &GameFiles, mods: &[PathBuf], built: &Path) -> bool {
+/// match `discovery`.
+pub fn auto_layouts_current_for(kind: Kind, discovery: &crate::discover::Discovery, built: &Path) -> bool {
     let Some(dir) = built.parent() else { return false };
     let auto_path = dir.join(westplay_shared::auto_layouts_file(kind.sdk_id()));
     let Ok(saved) = std::fs::read_to_string(auto_path) else { return false };
-    let discovery = crate::discover::scan(kind, game, mods);
     if saved != westplay_shared::write_auto_layouts(&discovery.auto_layouts) {
         return false;
     }
@@ -592,6 +602,13 @@ pub fn auto_layouts_current(kind: Kind, game: &GameFiles, mods: &[PathBuf], buil
             .size_upgrades
             .iter()
             .all(|u| ours.read(&u.path).ok().flatten().as_deref() == Some(u.contents.as_slice()))
+}
+
+/// Whether the auto-layouts file beside `built` and the auto-discovered screens/size upgrades inside `built`
+/// match what `crate::discover::scan` finds in `game` and `mods` right now.
+pub fn auto_layouts_current(kind: Kind, game: &GameFiles, mods: &[PathBuf], built: &Path) -> bool {
+    let discovery = crate::discover::scan(kind, game, mods);
+    auto_layouts_current_for(kind, &discovery, built)
 }
 
 /// Writes the mod into `mod_dir` (WestPlay's own folder), replacing the one there whole: written beside it

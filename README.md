@@ -124,6 +124,10 @@ MarkPlay 介面與車機系統完整支援與 ETS2／ATS 同步的 **43 種語�
 
 > 完整歷史紀錄請見 [CHANGELOG.md](CHANGELOG.md) 或 [GitHub Releases](https://github.com/markliao9453-pixelneon/markplayforets2baseonwestplay/releases)。
 
+### v2.7.2（2026-12-21，`2.7.1 fix`）
+- **大量 MOD 掃描大幅加速**：改為僅掃描設定檔內實際啟用的 MOD，搭配索引與材質快取將數百個 MOD 的建置耗時壓縮至數秒內。
+- **提升掛載權重（相容 Improved Dashboard）**：將 `westplay.scs` 掛載優先權提高至 `1,000,000`，避免 MAN TGX 2020 等車款安裝 Improved Dashboard 後中控螢幕被蓋掉。
+
 ### v2.7.1（2026-12-20）
 - **模組車／新車自動偵測全面強化（支援 Volvo FM4／FM5 等拆包與配件螢幕）**：支援跨壓縮包解析、內裝配件 GPS 螢幕掃描、整數磁磚偏移 UV 還原、全幅公版螢幕覆蓋層（`generic-full`）與 `1024×1024` 高畫質升級，同步修正專屬 GPS 腳本自動偵測與 MOD 變動自動重編。
 - **測速系統自訂語音包與伴生視窗同步**：車機內新增獨立「測速系統」設定頁，伴生視窗「地圖」頁提供 8 槽位自訂語音包（`.mp3`/`.wav`/`.ogg`）一鍵匯入、個別試聽與即時設定同步。
