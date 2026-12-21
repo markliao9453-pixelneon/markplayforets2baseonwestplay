@@ -373,9 +373,13 @@ mod tests {
     #[test]
     fn names_a_folder_as_windows_does() {
         // Written as Steam writes its own folder: lowercase, forward slashes.
+        // `%SystemRoot%` may differ in casing from NTFS (`C:\WINDOWS` vs `C:\Windows`), so compare case-insensitively
+        // while verifying canonicalization to Windows backslashes.
         let windows = std::env::var("SystemRoot").unwrap();
         let as_steam_writes = windows.to_lowercase().replace('\\', "/");
-        assert_eq!(windows_name(Path::new(&as_steam_writes)), Path::new(&windows));
+        let got = windows_name(Path::new(&as_steam_writes));
+        assert!(got.to_string_lossy().eq_ignore_ascii_case(&windows), "{got:?} vs {windows}");
+        assert!(!got.to_string_lossy().contains('/'), "expected Windows backslashes: {got:?}");
         // A folder that isn't there stays as given.
         assert_eq!(windows_name(Path::new("q:/not/there")), Path::new("q:/not/there"));
     }
