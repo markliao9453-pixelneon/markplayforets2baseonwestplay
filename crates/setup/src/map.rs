@@ -74,45 +74,64 @@ pub const BUILDER_VERSION: u32 = 46;
 /// changed every map; left at 40, it kept maps built by 41 to 43 that left nothing out through 42, 43 and 44.)
 const LEFT_OUT_ONLY: &[u32] = &[15];
 
-/// Standalone seasonal / event maps shipped inside the game's archives (e.g. Winterland `map/winterland.mbd`,
-/// Halloween `map/brackenreach.mbd`), distinct from `base_map` (`europe` / `usa`) and carrying sector files.
+/// Standalone or external seasonal/event maps shipped inside the game's archives:
+/// - External event maps registered in `/map/<base_map>.external.sii` (e.g. Winterland `/map/event2023`)
+/// - Standalone event maps with `/map/<name>.mbd` and sector files under `/map/<name>/` (e.g. `brackenreach`)
 pub fn event_maps_in(files: &GameFiles, base_map: &str) -> Vec<String> {
-    let Ok(entries) = files.list("map") else { return Vec::new() };
-    let mut found: Vec<String> = entries
-        .into_iter()
-        .filter_map(|name| name.strip_suffix(".mbd").map(str::to_owned))
-        .filter(|name| name != base_map)
-        .filter(|name| {
-            files
-                .list(&format!("map/{name}"))
-                .is_ok_and(|sectors| sectors.iter().any(|f| f.ends_with(".base")))
-        })
-        .collect();
+    let mut found = westplay_mapdata::world::external_maps(files, base_map);
+    if let Ok(entries) = files.list("map") {
+        found.extend(
+            entries
+                .into_iter()
+                .filter_map(|name| name.strip_suffix(".mbd").map(str::to_owned))
+                .filter(|name| name != base_map)
+                .filter(|name| {
+                    files
+                        .list(&format!("map/{name}"))
+                        .is_ok_and(|sectors| sectors.iter().any(|f| f.ends_with(".base")))
+                }),
+        );
+    }
     found.sort();
     found.dedup();
     found
 }
 
-/// Standalone event maps installed in `game` (e.g. Winterland, Halloween).
+/// Standalone or external event maps installed in `game` (e.g. Winterland `event2023`, Halloween).
 pub fn event_maps(game: &Game) -> Vec<String> {
     GameFiles::install(&game.dir)
         .map(|files| event_maps_in(&files, game.kind.base_map()))
         .unwrap_or_default()
 }
 
-/// Synthetic profile for building a standalone event map (`winterland`, etc.) from base game archives.
+/// Short lowercase game tag used to isolate event map folders between ETS2 and ATS.
+pub fn event_game_tag(kind: game::Kind) -> &'static str {
+    match kind {
+        game::Kind::Ets2 => "ets2",
+        game::Kind::Ats => "ats",
+    }
+}
+
+/// Synthetic profile for building an event map (`event2023`, `winterland`, etc.) from base game archives.
 pub fn event_profile(kind: game::Kind, map_name: &str) -> Profile {
     let mut profile = Profile::new_player(kind);
     profile.name = format!("Event: {map_name}");
-    profile.dir = PathBuf::from(format!("event:{map_name}"));
+    profile.dir = PathBuf::from(format!("event:{}:{map_name}", event_game_tag(kind)));
     profile.map = map_name.to_owned();
     profile
 }
 
 /// The folder of the map `profile` plays, in `maps` (WestPlay's maps folder): one per map and its map mods.
+/// Event maps are prefixed with `event-<game>-` so ETS2 and ATS event maps (both named `event2023`) stay
+/// isolated and standalone mod maps are never mistaken for event maps.
 pub fn folder(maps: &Path, profile: &Profile) -> PathBuf {
     let mods: Vec<&str> = profile.map_mods().map(|m| m.package.as_str()).collect();
-    maps.join(format!("{}-{:016x}", profile.map, fnv1a(mods.join("\n").as_bytes())))
+    let hash = fnv1a(mods.join("\n").as_bytes());
+    if let Some(rest) = profile.dir.to_str().and_then(|dir| dir.strip_prefix("event:")) {
+        let prefix = rest.replace(':', "-");
+        return maps.join(format!("event-{prefix}-{hash:016x}"));
+    }
+    maps.join(format!("{}-{hash:016x}", profile.map))
 }
 
 /// The DLC archives in `game` that actually affect the map (reusing [`crate::dlc::read`]'s `map`
@@ -296,6 +315,7 @@ pub fn build(
         return Err(BuildError::GameRunning);
     }
     let out = folder(maps, profile);
+    let is_ats_base = game.kind == game::Kind::Ats && profile.map == game::Kind::Ats.base_map();
     let mut options = Options {
         map: profile.map.clone(),
         language: language.map(str::to_owned),
@@ -303,10 +323,11 @@ pub fn build(
         source: Some(source(game, profile, language)),
         stop,
         game_zone: Some(game.kind.sdk_time_zone()),
-        sea_by_nearest: game.kind == game::Kind::Ats,
-        // ATS's map holds every state, each guarded by its DLC: drawn only as the player's game has it (its guards'
-        // list read from its executable; unread, the map drawn whole and the host says so).
-        dlc_guards: (game.kind == game::Kind::Ats)
+        sea_by_nearest: is_ats_base,
+        // ATS's base map (`usa`) holds every state, each guarded by its DLC: drawn only as the player's game has
+        // it (its guards' list read from its executable; unread, the map drawn whole and the host says so).
+        // External event maps (e.g. Winterland `event2023`) use their own event countries and are never filtered.
+        dlc_guards: is_ats_base
             .then(|| std::fs::read(game.dir.join(game.kind.executable())).ok())
             .flatten()
             .and_then(|exe| westplay_mapdata::dlc::read_guards(&exe)),
@@ -652,14 +673,21 @@ mod tests {
     }
 
     #[test]
-    fn detects_standalone_event_maps_with_sectors() {
+    fn detects_standalone_and_external_event_maps_with_sectors() {
         let root = std::env::temp_dir().join(format!("westplay-event-maps-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(root.join("map/europe")).unwrap();
+        std::fs::create_dir_all(root.join("map/event2023")).unwrap();
         std::fs::create_dir_all(root.join("map/winterland")).unwrap();
         std::fs::create_dir_all(root.join("map/empty_event")).unwrap();
         std::fs::write(root.join("map/europe.mbd"), b"mbd").unwrap();
+        std::fs::write(
+            root.join("map/europe.external.sii"),
+            "SiiNunit\n{\nexternal_map_data : .ext_map_dta {\n\tmap_root_path: \"/map/event2023\"\n}\n}\n",
+        )
+        .unwrap();
         std::fs::write(root.join("map/europe/sec+0000+0000.base"), b"base").unwrap();
+        std::fs::write(root.join("map/event2023/sec-0040+0030.base"), b"base").unwrap();
         std::fs::write(root.join("map/winterland.mbd"), b"mbd").unwrap();
         std::fs::write(root.join("map/winterland/sec+0000+0000.base"), b"base").unwrap();
         std::fs::write(root.join("map/empty_event.mbd"), b"mbd").unwrap();
@@ -667,6 +695,14 @@ mod tests {
         let files = GameFiles::new(vec![Mount::Folder(root.clone())]);
         let found = event_maps_in(&files, "europe");
         let _ = std::fs::remove_dir_all(&root);
-        assert_eq!(found, vec!["winterland"]);
+        assert_eq!(found, vec!["event2023", "winterland"]);
+
+        // ETS2 and ATS event maps with the same map name (`event2023`) get distinct folders.
+        let maps = Path::new("maps");
+        let ets2_folder = folder(maps, &event_profile(Kind::Ets2, "event2023"));
+        let ats_folder = folder(maps, &event_profile(Kind::Ats, "event2023"));
+        assert_ne!(ets2_folder, ats_folder);
+        assert!(ets2_folder.file_name().unwrap().to_str().unwrap().starts_with("event-ets2-event2023-"));
+        assert!(ats_folder.file_name().unwrap().to_str().unwrap().starts_with("event-ats-event2023-"));
     }
 }

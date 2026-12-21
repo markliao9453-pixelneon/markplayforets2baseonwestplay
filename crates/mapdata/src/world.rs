@@ -811,9 +811,40 @@ pub fn sector_of(point: [f32; 2]) -> (i32, i32) {
     ((point[0] / SECTOR_SIZE).floor() as i32, (point[1] / SECTOR_SIZE).floor() as i32)
 }
 
+/// External map directories referenced by `/map/<map>.external.sii` (e.g. Winterland `/map/event2023`),
+/// returned as map names (`event2023`) for those that contain at least one `.base` sector file.
+pub fn external_maps(files: &GameFiles, map: &str) -> Vec<String> {
+    let Ok(Some(bytes)) = files.read(&format!("/map/{map}.external.sii")) else {
+        return Vec::new();
+    };
+    let text = String::from_utf8_lossy(&bytes);
+    let mut out = Vec::new();
+    for unit in sii::parse(&text) {
+        for path in unit.all("map_root_path") {
+            let trimmed = path.trim().trim_matches('"').trim_start_matches('/');
+            if let Some(name) = trimmed.strip_prefix("map/") {
+                let name = name.trim_matches('/');
+                if !name.is_empty()
+                    && name != map
+                    && !name.contains('/')
+                    && files
+                        .list(&format!("/map/{name}"))
+                        .is_ok_and(|entries| entries.iter().any(|f| f.ends_with(".base")))
+                    && !out.iter().any(|existing| existing == name)
+                {
+                    out.push(name.to_owned());
+                }
+            }
+        }
+    }
+    out
+}
+
 /// Some sectors of the map `name` (`europe`), their items and nodes only (not their terrain): what a part
-/// of the map needs, read in a moment rather than the whole map's seconds.
+/// of the map needs, read in a moment rather than the whole map's seconds. Any sector absent from `/map/<name>`
+/// is also checked in its external maps (`/map/<name>.external.sii`, e.g. Winterland `/map/event2023`).
 pub fn load_sectors(files: &GameFiles, name: &str, sectors: &BTreeSet<(i32, i32)>) -> Result<Map, MapError> {
+    let externals = external_maps(files, name);
     let (mut items, mut nodes) = (Vec::new(), ReadNodes::default());
     for &(x, z) in sectors {
         let file = format!("sec{x:+05}{z:+05}.base");
@@ -821,6 +852,17 @@ pub fn load_sectors(files: &GameFiles, name: &str, sectors: &BTreeSet<(i32, i32)
         let mut parts = Vec::new();
         for path in [base.clone(), base.replace(".base", ".aux")] {
             parts.extend(read_sector(files, &path)?);
+        }
+        if parts.is_empty() {
+            for ext in &externals {
+                let ext_base = format!("/map/{ext}/{file}");
+                for path in [ext_base.clone(), ext_base.replace(".base", ".aux")] {
+                    parts.extend(read_sector(files, &path)?);
+                }
+                if !parts.is_empty() {
+                    break;
+                }
+            }
         }
         let mut kept = Kept { items: &mut items, models: &mut Vec::new(), walls: &mut Vec::new() };
         add_sector(&mut kept, &mut nodes, &file, parts, |_| Keep::Item);
@@ -1097,5 +1139,21 @@ mod tests {
     fn sizes_older_looks_by_their_width() {
         let look = road_look(&unit(&[("road_size_left", "9.0"), ("road_size_right", "9.0")]));
         assert_eq!((look.class, look.lanes), (RoadClass::Local, 4));
+    }
+
+    #[test]
+    fn finds_external_event_maps_from_external_sii() {
+        let dir = crate::test_dir::TempDir::new();
+        std::fs::create_dir_all(dir.path.join("map/event2023")).unwrap();
+        std::fs::create_dir_all(dir.path.join("map/empty_ext")).unwrap();
+        std::fs::write(
+            dir.path.join("map/europe.external.sii"),
+            "SiiNunit\n{\nexternal_map_data : .ext_map_dta {\n\tmap_root_path: \"/map/event2023\"\n}\nexternal_map_data : .empty {\n\tmap_root_path: \"/map/empty_ext\"\n}\n}\n",
+        )
+        .unwrap();
+        std::fs::write(dir.path.join("map/event2023/sec-0040+0030.base"), b"base").unwrap();
+        let files = GameFiles::new(vec![crate::files::Mount::Folder(dir.path.clone())]);
+        assert_eq!(external_maps(&files, "europe"), vec!["event2023"]);
+        assert!(external_maps(&files, "usa").is_empty());
     }
 }

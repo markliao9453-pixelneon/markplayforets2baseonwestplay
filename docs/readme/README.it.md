@@ -86,6 +86,7 @@
 
 ## Registro modifiche
 
+- **v2.7.3 (2026-12-21, 2.7.0 fix)**: correzione completa della mappa evento natalizia Winterland (`event2023`, ETS2 e ATS): rilevamento tramite `europe.external.sii`/`usa.external.sii`, generazione di strade, edifici 3D e depositi in pochi secondi, cartelle separate ETS2/ATS, protezione dal filtro DLC di ATS, indicazioni svolta per svolta e stato in Companion.
 - **v2.7.2 (2026-12-21, 2.7.1 fix)**: rilevamento automatico limitato ai mod attivi del profilo con indice e cache materiali (pochi secondi anche con 200+ mod); priorità di montaggio di `westplay.scs` aumentata a `1.000.000` per compatibilità con Improved Dashboard (MAN TGX 2020).
 - **v2.7.1 (2026-12-20)**: rilevamento automatico veicoli potenziato (mod divisi e schermi accessori come Volvo FM5, UV con offset intero come Volvo FM4/FMX, overlay a schermo intero `generic-full` a `1024×1024`, script `id: 100` e rigenerazione automatica); nuova sottopagina dedicata agli avvisi velocità sincronizzata con il Companion e gestione pacchetti vocali personalizzati a 8 slot (`.mp3`/`.wav`/`.ogg`) con anteprima.
 - **v2.7.0 (2026-12-20)**: sistema di avviso autovelox e strada (autovelox fissi, pese, caselli, confini ed eccesso di velocità con banner conto alla rovescia, voce multilingua e segnali Web Audio); supporto automatico e cambio dinamico per mappe evento (Winterland/Halloween); corretti i glitch dei poligoni mare/terra e del ritaglio tasselli costieri (Project Japan).

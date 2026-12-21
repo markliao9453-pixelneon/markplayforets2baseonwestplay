@@ -23,6 +23,14 @@ function livePlaying(profile: ProfileCheck, live: ProfileMap): ProfileCheck {
   return { ...profile, map: live.map, mapMods: live.mapMods ?? [], unreadable: live.unreadable ?? 0 }
 }
 
+/** Friendly display title for built-in seasonal/event maps (e.g. Winterland `event2023`). */
+function eventMapTitle(map: string | undefined): string {
+  const key = (map ?? '').toLowerCase()
+  if (key === 'event2023' || key === 'winterland') return 'Winterland'
+  if (key === 'brackenreach') return 'Brackenreach'
+  return map || 'Event Map'
+}
+
 /** MarkPlay's driving map option labels in Traditional Chinese, Simplified Chinese, and English. */
 function mapDriveWords(locale: string) {
   if (locale.startsWith('zh-TW') || locale.startsWith('zh-Hant')) {
@@ -146,7 +154,14 @@ export function MapPage(props: PageProps) {
     if (!each.folder || each.status.state === 'notAllowed') continue
     const game = setup.games.find((game) => game.kind === each.game)
     const profile = game ? checks[game.dir]?.profiles.find((profile) => profile.dir === each.dir) : undefined
-    const name = each.truckersmp ? (each.promods ? 'TruckersMP ProMods' : 'TruckersMP') : profile?.name
+    const isEvent = each.dir.startsWith('event:')
+    const name = each.truckersmp
+      ? each.promods
+        ? 'TruckersMP ProMods'
+        : 'TruckersMP'
+      : isEvent
+        ? eventMapTitle(each.map)
+        : profile?.name
     if (!name) continue
     const known = choices.find((choice) => choice.folder === each.folder)
     if (known) {
@@ -154,7 +169,12 @@ export function MapPage(props: PageProps) {
       known.title = list(words, known.names)
       continue
     }
-    const map = profile && !each.truckersmp ? mapOf(words, livePlaying(profile, each)) : words.check.baseMap
+    const map =
+      profile && !each.truckersmp
+        ? mapOf(words, livePlaying(profile, each))
+        : isEvent
+          ? eventMapTitle(each.map)
+          : words.check.baseMap
     choices.push({
       folder: each.folder,
       names: [name],
@@ -339,6 +359,23 @@ export function MapPage(props: PageProps) {
                           name: each.promods ? 'TruckersMP ProMods' : 'TruckersMP',
                           dir: each.dir,
                           map: each.game === 'ats' ? 'usa' : 'europe',
+                          mapMods: [],
+                          unreadable: 0,
+                          hvtMap: false,
+                        }}
+                        map={each.status}
+                        leftOut={each.leftOut}
+                      />
+                    )),
+                  ...maps
+                    .filter((each) => each.dir.startsWith('event:'))
+                    .map((each) => (
+                      <ProfileRow
+                        key={each.dir}
+                        profile={{
+                          name: eventMapTitle(each.map),
+                          dir: each.dir,
+                          map: each.map ?? 'event2023',
                           mapMods: [],
                           unreadable: 0,
                           hvtMap: false,

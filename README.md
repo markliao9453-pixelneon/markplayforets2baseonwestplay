@@ -124,6 +124,9 @@ MarkPlay 介面與車機系統完整支援與 ETS2／ATS 同步的 **43 種語�
 
 > 完整歷史紀錄請見 [CHANGELOG.md](CHANGELOG.md) 或 [GitHub Releases](https://github.com/markliao9453-pixelneon/markplayforets2baseonwestplay/releases)。
 
+### v2.7.3（2026-12-21，`2.7.0 fix`）
+- **聖誕 Winterland（`event2023`）活動地圖完整修復（ETS2／ATS 雙支援）**：支援解析 `europe.external.sii`／`usa.external.sii` 外部活動地圖並自動建置道路、3D 建築與地點圖磚；同步修復即時底圖切換、雙遊戲資料夾隔離、ATS 過濾保護、活動區路口轉向指引與伴生視窗顯示。
+
 ### v2.7.2（2026-12-21，`2.7.1 fix`）
 - **大量 MOD 掃描大幅加速**：改為僅掃描設定檔內實際啟用的 MOD，搭配索引與材質快取將數百個 MOD 的建置耗時壓縮至數秒內。
 - **提升掛載權重（相容 Improved Dashboard）**：將 `westplay.scs` 掛載優先權提高至 `1,000,000`，避免 MAN TGX 2020 等車款安裝 Improved Dashboard 後中控螢幕被蓋掉。

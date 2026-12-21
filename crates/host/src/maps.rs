@@ -744,16 +744,28 @@ fn wants(game: &Game, documents: &Path, userdata: Option<&Path>, basis: &Basis, 
     wants
 }
 
-/// Metadata of a built standalone event map (e.g. Winterland, Brackenreach) used for runtime switching.
+/// Metadata of a built event map (e.g. Winterland `event2023`, Brackenreach) used for runtime switching.
 #[derive(Clone, Debug, PartialEq)]
 pub struct EventMapMeta {
     pub folder: String,
     pub built: Option<u64>,
+    pub game: Option<Kind>,
     pub map_name: String,
     /// `[west, south, east, north]` in degrees (`area::to_lng_lat`).
     pub bounds: [f64; 4],
     /// Lowercase city names present in the event map's `labels`.
     pub cities: Vec<String>,
+}
+
+/// Which game an event map folder belongs to (`event-ets2-*` / `event-ats-*`).
+fn event_folder_game(folder: &str) -> Option<Kind> {
+    if folder.starts_with("event-ets2-") {
+        Some(Kind::Ets2)
+    } else if folder.starts_with("event-ats-") {
+        Some(Kind::Ats)
+    } else {
+        None
+    }
 }
 
 /// Reads `[west, south, east, north]` bounds from a built map folder's `map.json`.
@@ -767,14 +779,18 @@ pub fn read_map_bounds(maps_dir: &Path, folder: &str) -> Option<[f64; 4]> {
     Some([b[0].as_f64()?, b[1].as_f64()?, b[2].as_f64()?, b[3].as_f64()?])
 }
 
-/// Scans `maps_dir` for built standalone event maps (whose `map.json` names a map other than `europe`/`usa`
-/// and whose folder differs from `exclude`).
-pub fn event_map_candidates(maps_dir: &Path, exclude: Option<&str>) -> Vec<EventMapMeta> {
+/// Scans `maps_dir` for built event maps (`event-<game>-<map>-<hash>`) matching `game` (when known) and
+/// differing from `exclude`. Standalone mod maps (`japan-*`, `grandutopia-*`, etc.) are never included.
+pub fn event_map_candidates(maps_dir: &Path, exclude: Option<&str>, game: Option<Kind>) -> Vec<EventMapMeta> {
     let mut out = Vec::new();
     let Ok(entries) = std::fs::read_dir(maps_dir) else { return out };
     for entry in entries.flatten() {
         let folder = entry.file_name().to_string_lossy().into_owned();
         if exclude == Some(folder.as_str()) || folder.ends_with(REMOVING) {
+            continue;
+        }
+        let Some(folder_game) = event_folder_game(&folder) else { continue };
+        if game.is_some_and(|wanted| wanted != folder_game) {
             continue;
         }
         let path = entry.path();
@@ -807,11 +823,13 @@ pub fn event_map_candidates(maps_dir: &Path, exclude: Option<&str>) -> Vec<Event
         out.push(EventMapMeta {
             folder,
             built: built_at(&path),
+            game: Some(folder_game),
             map_name: map_name.to_lowercase(),
             bounds: [w, s, e, n],
             cities,
         });
     }
+    out.sort_by(|a, b| a.folder.cmp(&b.folder));
     out
 }
 
@@ -831,7 +849,7 @@ pub fn select_active_map(
     }
     let [lng, lat] = westplay_mapdata::area::to_lng_lat(truck_xz);
     let in_box = |b: [f64; 4], pad: f64| lng >= b[0] - pad && lng <= b[2] + pad && lat >= b[1] - pad && lat <= b[3] + pad;
-    let outside_base = base_bounds.is_some_and(|b| !in_box(b, 0.1));
+    let outside_base = base_bounds.is_none_or(|b| !in_box(b, 0.1));
     let src = job_cities.0.trim().to_lowercase();
     let dst = job_cities.1.trim().to_lowercase();
     let matches_job = |event: &EventMapMeta| {
@@ -1717,11 +1735,12 @@ mod tests {
     #[test]
     fn switches_between_main_map_and_event_map_by_bounds_and_job_cities() {
         let winterland = EventMapMeta {
-            folder: "winterland-cbf29ce484222325".into(),
+            folder: "event-ets2-event2023-cbf29ce484222325".into(),
             built: Some(100),
-            map_name: "winterland".into(),
+            game: Some(Kind::Ets2),
+            map_name: "event2023".into(),
             bounds: [-0.05, -0.05, 0.05, 0.05],
-            cities: vec!["snowy peaks".into(), "marigold's".into()],
+            cities: vec!["winterland".into(), "snowy peaks".into(), "marigold's".into()],
         };
         let events = [winterland];
         let base_bounds = Some([-0.5, -0.5, 0.5, 0.5]);
@@ -1733,12 +1752,13 @@ mod tests {
         // Inside Winterland bounds with a Winterland job: switches to Winterland.
         assert_eq!(
             select_active_map(Some("europe-1"), Some(50), base_bounds, &events, [100.0, -100.0], ("Berlin", "Snowy Peaks")),
-            (Some("winterland-cbf29ce484222325".into()), Some(100))
+            (Some("event-ets2-event2023-cbf29ce484222325".into()), Some(100))
         );
         // Outside main map bounds and inside an event map: switches even without an active job.
         let far_event = EventMapMeta {
-            folder: "halloween-1".into(),
+            folder: "event-ets2-brackenreach-cbf29ce484222325".into(),
             built: Some(200),
+            game: Some(Kind::Ets2),
             map_name: "brackenreach".into(),
             bounds: [1.9, 1.9, 2.1, 2.1],
             cities: vec!["brackenreach".into()],
@@ -1746,7 +1766,43 @@ mod tests {
         let far_pt = [2.0 * westplay_mapdata::area::METRES_PER_DEGREE as f32, -2.0 * westplay_mapdata::area::METRES_PER_DEGREE as f32];
         assert_eq!(
             select_active_map(Some("europe-1"), Some(50), base_bounds, &[far_event], far_pt, ("", "")),
-            (Some("halloween-1".into()), Some(200))
+            (Some("event-ets2-brackenreach-cbf29ce484222325".into()), Some(200))
         );
+    }
+
+    #[test]
+    fn event_map_candidates_filters_by_event_prefix_and_game_kind() {
+        let root = std::env::temp_dir().join(format!("westplay-event-candidates-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let write_map = |folder: &str, map_name: &str| {
+            let dir = root.join(folder);
+            std::fs::create_dir_all(&dir).unwrap();
+            std::fs::write(
+                dir.join("map.json"),
+                serde_json::json!({
+                    "map": map_name,
+                    "bounds": [-1.5, -1.2, -1.4, -1.0],
+                    "labels": [{ "name": "Winterland" }]
+                })
+                .to_string(),
+            )
+            .unwrap();
+        };
+        write_map("event-ets2-event2023-cbf29ce484222325", "event2023");
+        write_map("event-ats-event2023-cbf29ce484222325", "event2023");
+        // Standalone mod map must never be treated as an event map.
+        write_map("japan-45f018c9f91bdf44", "japan");
+
+        let ets2 = event_map_candidates(&root, None, Some(Kind::Ets2));
+        let ats = event_map_candidates(&root, None, Some(Kind::Ats));
+        let _ = std::fs::remove_dir_all(&root);
+
+        assert_eq!(ets2.len(), 1);
+        assert_eq!(ets2[0].folder, "event-ets2-event2023-cbf29ce484222325");
+        assert_eq!(ets2[0].game, Some(Kind::Ets2));
+        assert_eq!(ets2[0].cities, vec!["winterland"]);
+        assert_eq!(ats.len(), 1);
+        assert_eq!(ats[0].folder, "event-ats-event2023-cbf29ce484222325");
+        assert_eq!(ats[0].game, Some(Kind::Ats));
     }
 }

@@ -86,6 +86,7 @@
 
 ## Änderungsprotokoll
 
+- **v2.7.3 (2026-12-21, 2.7.0 fix)**: Weihnachts-Event-Karte Winterland (`event2023`, ETS2 &amp; ATS) vollständig repariert: erkennt externe Event-Karten über `europe.external.sii`/`usa.external.sii`, baut Straßen, 3D-Gebäude und Orte in wenigen Sekunden, trennt ETS2-/ATS-Ordner, schützt vor ATS-DLC-Filterung und bietet Abbiegehinweise sowie Statusanzeige im Companion.
 - **v2.7.2 (2026-12-21, 2.7.1 fix)**: Fahrzeug-Autoerkennung auf aktive Profil-Mods mit Vorab-Index und Material-Cache begrenzt (nur wenige Sekunden selbst bei 200+ Mods); Mount-Priorität von `westplay.scs` auf `1.000.000` erhöht für Kompatibilität mit Dashboard-Mods wie Improved Dashboard (MAN TGX 2020).
 - **v2.7.1 (2026-12-20)**: Automatische Fahrzeugerkennung umfassend verbessert (geteilte Mod-Archive &amp; Zubehör-Displays wie Volvo FM5, gekachelte UV-Koordinaten wie Volvo FM4/FMX, `generic-full`-Vollbild-Overlay mit `1024×1024`-Schärfe, dedizierte `id: 100`-Skripte &amp; automatischer Neuaufbau); eigene Blitzer-Einstellungsseite mit Live-Companion-Sync sowie 8-Slot-Verwaltung für eigene Sprachpakete (`.mp3`/`.wav`/`.ogg`) samt Vorschau.
 - **v2.7.0 (2026-12-20)**: Blitzer- &amp; Straßenwarnsystem (feste Blitzer, Wiegestationen, Mautstellen, Grenzen &amp; Tempolimit mit Countdown-Banner, mehrsprachiger Sprachausgabe &amp; Web-Audio-Warntönen); automatischer Bau &amp; dynamischer Wechsel für Event-Karten (Winterland/Halloween); Küsten-Land/Meer-Polygon- &amp; Kachel-Clipping-Fehler (Project Japan) behoben.

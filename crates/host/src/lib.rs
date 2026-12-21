@@ -325,6 +325,8 @@ pub fn run(mut config: Config, stop: Arc<AtomicBool>) -> Result<(), Error> {
     let mut base_map_shown: (Option<String>, Option<u64>) = (None, None);
     let mut base_map_bounds: Option<[f64; 4]> = None;
     let mut event_maps: Vec<maps::EventMapMeta> = Vec::new();
+    let mut event_maps_key: (Option<String>, Option<westplay_setup::game::Kind>, Vec<String>) =
+        (None, None, Vec::new());
     let mut status = Status {
         webview_version: webview.version.clone(),
         cab_adapter: cab_gpu.and_then(|luid| graphics::name_of(luid, &adapters)),
@@ -720,6 +722,11 @@ pub fn run(mut config: Config, stop: Arc<AtomicBool>) -> Result<(), Error> {
                     .flatten();
                 if let Some(kind) = status.game {
                     music_watch.game(kind);
+                    if event_maps_key.1 != Some(kind) {
+                        event_maps_key.1 = Some(kind);
+                        event_maps =
+                            maps::event_map_candidates(&maps_dir, base_map_shown.0.as_deref(), Some(kind));
+                    }
                 }
                 status.screen_drawing = status.game_connected && screen_frame != 0 && screen_age < 120;
                 status.truck_supported = match plugin.truck_supported.load(Ordering::Relaxed) {
@@ -874,10 +881,27 @@ pub fn run(mut config: Config, stop: Arc<AtomicBool>) -> Result<(), Error> {
 
         while let Ok(update) = map_watch.updates.try_recv() {
             let next_base = (update.folder.clone(), update.built);
-            if base_map_shown != next_base {
+            let base_changed = base_map_shown != next_base;
+            if base_changed {
                 base_map_shown = next_base;
                 base_map_bounds = base_map_shown.0.as_deref().and_then(|f| maps::read_map_bounds(&maps_dir, f));
-                event_maps = maps::event_map_candidates(&maps_dir, base_map_shown.0.as_deref());
+            }
+            let active_game = status.game.or_else(|| update.profiles.first().map(|p| p.game));
+            let mut ready_events: Vec<String> = update
+                .profiles
+                .iter()
+                .filter(|p| p.dir.starts_with("event:") && p.status == maps::MapStatus::Ready)
+                .map(|p| p.folder.clone())
+                .collect();
+            ready_events.sort();
+            ready_events.dedup();
+            let next_event_key = (base_map_shown.0.clone(), active_game, ready_events);
+            let events_changed = event_maps_key != next_event_key;
+            if events_changed {
+                event_maps_key = next_event_key;
+                event_maps = maps::event_map_candidates(&maps_dir, base_map_shown.0.as_deref(), active_game);
+            }
+            if base_changed || events_changed {
                 let active = if let Some(t) = last_telemetry.as_ref() {
                     let cities = last_job
                         .as_ref()

@@ -3,6 +3,27 @@
 What changed in each release of MarkPlay. The newest release's notes are what the app shows when it offers the
 update.
 
+## 2.7.3 (2026-12-21)
+### [zh-TW] 繁體中文
+- **2.7.0 fix — 完整修復聖誕 Winterland（`event2023`）活動地圖顯示與導航（ETS2／ATS 雙支援）**：
+  - 支援解析遊戲內外部活動地圖設定（`map/europe.external.sii`、`map/usa.external.sii` 指向之 `/map/event2023`），自動建置 Winterland 道路、建築、地點與圖磚（約數秒完成）。
+  - 修復進入 Winterland 後未自動切換底圖、ATS 州別 DLC 過濾誤刪活動道路，以及雙遊戲共用活動地圖資料夾互相覆蓋的問題，並補齊活動地圖內路口轉向指引（Turn-by-Turn）與伴生視窗「地圖」頁狀態顯示。
+
+### [zh-CN] 简体中文
+- **2.7.0 fix — 完整修复圣诞 Winterland（`event2023`）活动地图显示与导航（ETS2／ATS 双支持）**：
+  - 支持解析游戏内外部活动地图配置（`map/europe.external.sii`、`map/usa.external.sii` 指向的 `/map/event2023`），自动构建 Winterland 道路、建筑、地点与瓦片（仅需数秒）。
+  - 修复进入 Winterland 后未自动切换底图、ATS 州别 DLC 过滤误删活动道路以及双游戏共用活动地图目录互相覆盖的问题，并补齐活动地图内路口转向指引（Turn-by-Turn）与伴生窗口「地图」页状态显示。
+
+### [ja] 日本語
+- **2.7.0 fix — クリスマス Winterland（`event2023`）イベントマップ表示＆ナビ案内を完全修正（ETS2／ATS 両対応）**：
+  - ゲーム内の外部イベントマップ定義（`map/europe.external.sii`／`map/usa.external.sii` の `/map/event2023`）の自動検出とタイル生成に対応し、道路・建物・拠点・交差点ガイド（ターンバイターン案内）まで正常表示されるようになりました。
+  - ATS での州 DLC フィルタ誤除外、ETS2／ATS 間のフォルダ競合、および構築完了直後の自動切替漏れを修正し、コンパニオンの「マップ」画面にも Winterland の状態を表示します。
+
+### [en] English
+- **2.7.0 fix — Fixed Christmas Winterland (`event2023`) Event Map Display & Turn-by-Turn Navigation (ETS2 & ATS)**:
+  - Added detection and tile building for SCS external event maps referenced by `map/europe.external.sii` and `map/usa.external.sii` (`/map/event2023`), rendering all Winterland roads, buildings, depots, and live turn-by-turn junction guidance.
+  - Fixed ATS DLC guard filtering on event maps, isolated ETS2/ATS event map folders, enabled live hot-reload when event maps finish building, and added Winterland status & rebuild rows to the Companion Map page.
+
 ## 2.7.2 (2026-12-21)
 ### [zh-TW] 繁體中文
 - **2.7.1 fix — 安裝／掃描大量 MOD 大幅加速**：改為僅掃描玩家設定檔中實際啟用的 MOD 並加入材質快取與分類索引、消除重複掃描，將數百個 MOD 環境下的建置時間從數分鐘縮短至數秒內完成（同時確保 FM4／FM5 等車型即時完成寫入）。
