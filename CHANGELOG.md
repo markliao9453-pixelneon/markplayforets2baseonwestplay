@@ -3,6 +3,35 @@
 What changed in each release of MarkPlay. The newest release's notes are what the app shows when it offers the
 update.
 
+## 2.7.4 (2026-12-21)
+### [zh-TW] 繁體中文
+- **徹底修復 Project Japan（日本地圖）道路與路口破圖**：支援標準檔尾 ZIP／`AEM!` 封包與地圖資產包（`prefab/`、`prefab2/`、`road_template/`）掛載，完整補回 `model1`／`model2` 內數百個日本橋樑、交流道與路口模型。
+- **固定測速照相桿真實擷取與播報體驗優化**：
+  - 修正原版與模組地圖固定測速照相桿（`ROAD_SIDE` 標誌物件）擷取，補齊 Project Japan（103 支）與歐美原版地圖（900+ 支）真實測速點。
+  - 「即時超速提醒」預設改為關閉，且手動開啟時僅單次提醒、不再每 3.5 秒狂叫；切至車外視角或切換視窗時立即靜音不播報。
+- **新增任務接貨綠旗 🟢 與卸貨紅旗 🔴**：接貨途中路線終點顯示綠色旗幟（並於遠方目標公司預覽卸貨紅旗），裝貨後自動切換為紅色卸貨旗幟，與歐卡原版地圖一致。
+
+### [zh-CN] 简体中文
+- **彻底修复 Project Japan（日本地图）道路与路口破图**：支持标准档尾 ZIP／`AEM!` 封包与地图资产包（`prefab/`、`prefab2/`、`road_template/`）挂载，完整补回 `model1`／`model2` 内数百个日本桥梁、立交与路口模型。
+- **固定测速照相杆真实提取与播报体验优化**：
+  - 修复原版与模组地图固定测速照相杆（`ROAD_SIDE` 标志物件）提取，补齐 Project Japan（103 支）与欧美原版地图（900+ 支）真实测速点。
+  - 「实时超速提醒」默认改为关闭，且手动开启时仅单次提醒、不再每 3.5 秒循环提示；切至车外视角或切换窗口时立即静音不播报。
+- **新增任务接货绿旗 🟢 与卸货红旗 🔴**：接货途中路线终点显示绿色旗帜（并在远方目标公司预览卸货红旗），装货后自动切换为红色卸货旗帜，与欧卡原版地图一致。
+
+### [ja] 日本語
+- **Project Japan マップの道路・交差点欠落を完全修正**：末尾 EOCD／`AEM!` 形式の ZIP アーカイブおよびマップアセットパック（`prefab/`・`prefab2/`・`road_template/`）の読み込みに対応し、`model1`／`model2` に含まれる数百の橋・インターチェンジ・交差点が正しく描画されるようになりました。
+- **固定式オービスの実抽出と音声案内を改善**：
+  - 路側標識（`ROAD_SIDE`）からの固定式オービス抽出を実装し、Project Japan（103 基）および公式マップ（900 基以上）の実オービス地点に対応しました。
+  - 「速度超過警告」の既定値をオフに変更し、オン時でも 3.5 秒ごとの連続ビープを廃止；車外視点やゲーム非表示時は即座に無音化します。
+- **積込（緑旗 🟢）・荷降ろし（赤旗 🔴）マーカーを追加**：積込へ向かう間は目的地を緑旗で表示し（最終荷降ろし先も赤旗でプレビュー）、積込完了後は赤旗へ自動切替します。
+
+### [en] English
+- **Fixed Missing Roads & Intersections on Project Japan**: Added tail-EOCD / `AEM!` ZIP archive support and map asset-pack detection (`prefab/`, `prefab2/`, `road_template/`), restoring hundreds of bridges, interchanges, and junctions from `model1` & `model2`.
+- **Real Fixed Speed-Camera Extraction & Smarter Audio**:
+  - Extracted real fixed speed-camera poles from `ROAD_SIDE` sign items across official and mod maps (103 cameras in Project Japan, 900+ in Europe).
+  - Turned standalone overspeed alerts off by default, removed the 3.5 s nagging loop when enabled, and immediately muted radar voice/chimes in exterior camera views or when the game window is hidden.
+- **ETS2/ATS-Style Job Flags (Green Pickup 🟢 & Red Drop-off 🔴)**: Route endpoints now display a green flag while driving to pick up cargo (with a red preview flag at the destination depot when unambiguous) and automatically switch to a red drop-off flag once loaded.
+
 ## 2.7.3 (2026-12-21)
 ### [zh-TW] 繁體中文
 - **2.7.0 fix — 完整修復聖誕 Winterland（`event2023`）活動地圖顯示與導航（ETS2／ATS 雙支援）**：

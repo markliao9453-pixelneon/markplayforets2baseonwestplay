@@ -214,10 +214,16 @@ impl Archive {
             let (entries, listings) = zip_entries(&file)?;
             return Ok(Self { path: path.to_owned(), file, length, version: 0, salt: 0, entries, listings });
         }
-        let mut r = Reader::new(header);
-        if r.bytes(4)? != MAGIC {
+        if header.len() < 4 || &header[..4] != MAGIC {
+            // Standard ZIP and SCS's [zipfs] locate archives by their tail End-of-Central-Directory record,
+            // allowing prefixed or mod-locked ZIP headers (such as `AEM!` in Project Japan model packs).
+            if let Ok((entries, listings)) = zip_entries(&file) {
+                return Ok(Self { path: path.to_owned(), file, length, version: 0, salt: 0, entries, listings });
+            }
             return Err(ArchiveError::NotHashFs);
         }
+        let mut r = Reader::new(header);
+        let _ = r.bytes(4)?;
         let version = r.u16()?;
         let salt = r.u16()?;
         let method: [u8; 4] = r.bytes(4)?.try_into().unwrap();
@@ -362,7 +368,7 @@ impl Archive {
         let offset = match compression {
             Compression::ZipStored | Compression::ZipDeflate => {
                 let header = read_exact_within(&self.file, self.length, offset, ZIP_LOCAL_SIZE)?;
-                if !header.starts_with(ZIP_LOCAL) {
+                if !header.starts_with(ZIP_LOCAL) && !header.starts_with(ZIP_AEM_LOCAL) {
                     return Err(ArchiveError::Corrupt("zip entry without its local header"));
                 }
                 let mut r = Reader::new(&header[26..]);
@@ -404,6 +410,8 @@ impl Archive {
 }
 
 const ZIP_LOCAL: &[u8] = b"PK\x03\x04";
+/// Local header prefix used by mod-locked ZIPs (e.g. Project Japan `AEM!` archives) that ETS2's `[zipfs]` reads.
+const ZIP_AEM_LOCAL: &[u8] = b"AEM!";
 /// An empty zip starts with its end-of-directory record.
 const ZIP_EMPTY: &[u8] = b"PK\x05\x06";
 const ZIP_CENTRAL: &[u8] = b"PK\x01\x02";
@@ -420,11 +428,13 @@ type ZipIndex = (HashMap<u64, Entry>, HashMap<u64, Listing>);
 fn zip_entries(file: &File) -> Result<ZipIndex, ArchiveError> {
     let length = file.metadata()?.len();
     let tail_length = (length as usize).min(ZIP_END_SIZE + ZIP_MAX_COMMENT);
-    let tail = read_exact(file, length - tail_length as u64, tail_length)?;
+    let tail_start = length - tail_length as u64;
+    let tail = read_exact(file, tail_start, tail_length)?;
     let end = (0..=tail_length.saturating_sub(ZIP_END_SIZE))
         .rev()
         .find(|&at| tail[at..].starts_with(ZIP_END))
         .ok_or(ArchiveError::Corrupt("zip without its end-of-directory record"))?;
+    let eocd_offset = tail_start + end as u64;
     // A file of a few bytes can start with the record and end before its fields (a download cut short).
     let fields = tail.get(end + 10..).ok_or(ArchiveError::Corrupt("zip's end-of-directory record cut short"))?;
     let mut r = Reader::new(fields);
@@ -434,7 +444,12 @@ fn zip_entries(file: &File) -> Result<ZipIndex, ArchiveError> {
     if count == 0xFFFF || size == u32::MAX || offset == u32::MAX {
         return Err(ArchiveError::Unsupported { hash: 0, what: "a ZIP64 archive".into() });
     }
-    let directory = read_exact(file, offset.into(), size as usize)?;
+    // Mod-locked zips (e.g. `AEM!`) may inflate EOCD `size` beyond the EOCD offset; clamp to `eocd_offset - offset`.
+    let available = eocd_offset
+        .checked_sub(u64::from(offset))
+        .ok_or(ArchiveError::Corrupt("zip directory offset past end-of-directory record"))?;
+    let read_size = u64::from(size).min(available) as usize;
+    let directory = read_exact(file, offset.into(), read_size)?;
     let mut r = Reader::new(&directory);
     let mut entries = HashMap::with_capacity(count);
     let mut listings: HashMap<String, (BTreeSet<String>, BTreeSet<String>)> = HashMap::new();
@@ -1089,6 +1104,24 @@ mod tests {
         }
         let (archive, _dir) = open(&zip);
         assert!(archive.read("def/secret.sii").is_err());
+    }
+
+    #[test]
+    fn reads_aem_prefixed_zip_with_inflated_directory_size() {
+        let content = b"SiiNunit { prefab : x {} }".repeat(8);
+        let mut zip = build_zip(&[("prefab/jp/interchange.ppd", &content, true), ("manifest.sii", b"SiiNunit {}", false)]);
+        // Replace PK\x03\x04 local headers with `AEM!` and inflate EOCD central-directory size past EOCD,
+        // matching Project Japan's model1/model2 archives that ETS2's `[zipfs]` loads.
+        for start in zip.windows(4).enumerate().filter(|(_, w)| *w == ZIP_LOCAL).map(|(i, _)| i).collect::<Vec<_>>() {
+            zip[start..start + 4].copy_from_slice(ZIP_AEM_LOCAL);
+        }
+        let eocd = zip.windows(4).rposition(|w| w == ZIP_END).unwrap();
+        let inflated_size = (zip.len() as u32) + 9999;
+        zip[eocd + 12..eocd + 16].copy_from_slice(&inflated_size.to_le_bytes());
+
+        let (archive, _dir) = open(&zip);
+        assert_eq!(archive.read("prefab/jp/interchange.ppd").unwrap().as_deref(), Some(&content[..]));
+        assert_eq!(archive.read("manifest.sii").unwrap().as_deref(), Some(&b"SiiNunit {}"[..]));
     }
 
     #[test]

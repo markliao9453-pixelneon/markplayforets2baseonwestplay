@@ -1536,6 +1536,7 @@ mod tests {
             map: profiles::MapContent {
                 sectors: sectors.iter().map(|map| (*map).to_owned()).collect(),
                 definitions,
+                assets: false,
                 hidden: false,
             },
             problem: problem.map(str::to_owned),

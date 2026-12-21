@@ -60,6 +60,10 @@ pub struct MapContent {
     pub sectors: Vec<String>,
     /// It has definitions the map is drawn from (cities, countries, companies, roads' looks, prefabs).
     pub definitions: bool,
+    /// It carries map prefab/road/model assets (`prefab/`, `prefab2/`, `road_template/`, or `model/` in a map mod)
+    /// without necessarily shipping `def/` or `map/` files (e.g. Project Japan `model2`).
+    #[serde(default)]
+    pub assets: bool,
     /// What it holds can't be listed (an archive with its folders hidden, as ProMods' models and assets
     /// are): it may hold files the map is drawn from (a junction's model, which ProMods keeps there), so it's
     /// taken as mattering to the map.
@@ -68,9 +72,12 @@ pub struct MapContent {
 
 impl Mod {
     /// Whether it matters to the map `map` (a profile's): it has sectors of that map, or definitions any map
-    /// is drawn from, or what it holds is hidden (it may hold the map's junction models).
+    /// is drawn from, or map prefab/model assets, or what it holds is hidden (it may hold the map's junction models).
     pub fn affects_map(&self, map: &str) -> bool {
-        self.map.sectors.iter().any(|sectors| sectors == map) || self.map.definitions || self.map.hidden
+        self.map.sectors.iter().any(|sectors| sectors == map)
+            || self.map.definitions
+            || self.map.assets
+            || self.map.hidden
     }
 
     /// Whether players would call it a map mod: it has a map's sectors, or says it's one.
@@ -486,11 +493,18 @@ impl ModFiles {
             || defines(&self.list("def/world").1, &WORLD_DEFINITIONS);
         let aux_definitions = declared_map && defines(&def_files, &AUX_MAP_DEFINITIONS);
         let definitions = core_definitions || aux_definitions;
+        let root_dirs = self.list("").0;
+        let has_root = |name: &str| root_dirs.iter().any(|dir| dir.eq_ignore_ascii_case(name));
+        let assets = !declared_other
+            && (has_root("prefab")
+                || has_root("prefab2")
+                || has_root("road_template")
+                || (declared_map && (has_root("model") || has_root("model2"))));
         // An archive listing no folder at its root hides them (a folder or a zip always shows its own).
         // Treat it as a hidden map-asset pack (like ProMods' models/assets) only if it has actual map signals
         // (declared `map` category, readable map asset dirs, or a map-pack name without vehicle-pack hints),
         // so locked truck/bus/trailer packs without manifests are not misclassified as map mods.
-        let hidden = if matches!(self, Self::Archive(_)) && self.list("").0.is_empty() && !declared_other {
+        let hidden = if matches!(self, Self::Archive(_)) && root_dirs.is_empty() && !declared_other {
             let has_path = |path: &str| {
                 let (dirs, files) = self.list(path);
                 !dirs.is_empty() || !files.is_empty()
@@ -519,7 +533,7 @@ impl ModFiles {
         } else {
             false
         };
-        MapContent { sectors, definitions, hidden }
+        MapContent { sectors, definitions, assets, hidden }
     }
 }
 
@@ -589,6 +603,7 @@ mod tests {
             map: MapContent {
                 sectors: sectors.iter().map(|s| (*s).to_owned()).collect(),
                 definitions: true,
+                assets: false,
                 hidden: false,
             },
             problem: None,
@@ -666,7 +681,10 @@ mod tests {
             |dir: &Path| find_mod(Kind::Ets2, dir.file_name().unwrap().to_str().unwrap(), None, dir.parent().unwrap());
 
         let standalone_mod = found(&standalone);
-        assert_eq!(standalone_mod.map, MapContent { sectors: vec!["mymap".into()], definitions: true, hidden: false });
+        assert_eq!(
+            standalone_mod.map,
+            MapContent { sectors: vec!["mymap".into()], definitions: true, assets: false, hidden: false }
+        );
         assert!(standalone_mod.is_map_mod() && standalone_mod.affects_map("mymap"));
         let extension_mod = found(&extension);
         assert!(

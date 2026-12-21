@@ -4,6 +4,8 @@ import workerUrl from 'maplibre-gl/dist/maplibre-gl-csp-worker.js?url'
 import { displayClock, mapFrameDue } from './frameCap'
 import { INITIAL_SMART_ZOOM_STATE, type PeerSample, type SmartZoomState, stepSmartZoom } from './autoZoom'
 import { guidanceOf } from './guidance'
+import { destinationFlagRole, findJobDropoffPlace, type DestinationFlagRole } from './jobFlags'
+import { type Destination, loadPlaces } from './places'
 import { PLAYER_ICON_DARK, drawPlayerIcon, isPlayerIconId, playerIconId } from './playerIcons'
 import { create as createStore } from 'zustand'
 import type { Telemetry } from '../../shared/host'
@@ -139,8 +141,15 @@ interface LiveMap {
   /** The buildings in their real shapes, on a map with them. */
   meshes: BuildingMeshes | null
   puckHeight: number
-  /** The end of the route. */
+  /** The end of the route (green pickup flag while heading to load cargo, red drop-off flag when delivering). */
   destination: maplibregl.Marker
+  destinationRole: DestinationFlagRole | null
+  /** Secondary red drop-off flag preview shown at the final destination company while driving to pick up cargo. */
+  dropoffPreview: maplibregl.Marker
+  dropoffPreviewKey: string
+  /** Places loaded lazily from `data.places` for job drop-off preview matching. */
+  places: Destination[] | null
+  placesLoading: boolean
   /** The route drawn (`route`, as the store has it), as spans, with the span the rest of it is drawn after
    * and where its head was last drawn from (`null`: not drawn yet). */
   routeShown: {
@@ -328,12 +337,21 @@ function create(data: MapData, appearance: Appearance): LiveMap {
   puckElement.innerHTML =
     '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4.5 18 19l-6-3.2L6 19Z" fill="currentColor"/></svg>'
   const puck = new maplibregl.Marker({ element: puckElement, pitchAlignment: 'viewport', rotationAlignment: 'map' })
+  const flagSvg =
+    '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 21V4.2c3.6-1.9 6.6 1.6 11 0v8.6c-4.4 1.6-7.4-1.9-11 0" fill="currentColor" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>'
   const destinationElement = document.createElement('div')
   destinationElement.className = 'map-destination'
-  destinationElement.innerHTML =
-    '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 21V4.2c3.6-1.9 6.6 1.6 11 0v8.6c-4.4 1.6-7.4-1.9-11 0" fill="currentColor" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>'
+  destinationElement.innerHTML = flagSvg
   const destination = new maplibregl.Marker({
     element: destinationElement,
+    pitchAlignment: 'viewport',
+    rotationAlignment: 'viewport',
+  })
+  const dropoffPreviewElement = document.createElement('div')
+  dropoffPreviewElement.className = 'map-destination dropoff-preview'
+  dropoffPreviewElement.innerHTML = flagSvg
+  const dropoffPreview = new maplibregl.Marker({
+    element: dropoffPreviewElement,
     pitchAlignment: 'viewport',
     rotationAlignment: 'viewport',
   })
@@ -351,6 +369,11 @@ function create(data: MapData, appearance: Appearance): LiveMap {
     puckHeight: 0,
     puck,
     destination,
+    destinationRole: null,
+    dropoffPreview,
+    dropoffPreviewKey: '',
+    places: null,
+    placesLoading: false,
     routeShown: null,
     progress: null,
     canopies: { hidden: '', at: -Infinity },
@@ -1146,12 +1169,38 @@ function syncCanopies(target: LiveMap, now: number) {
  * there, and the next frame tries again.
  */
 function syncRoute(target: LiveMap, now: number) {
-  const { map, destination } = target
+  const { map, destination, dropoffPreview } = target
   const rest = map.getSource<GeoJSONSource>(ROUTE_SOURCE)
   const head = map.getSource<GeoJSONSource>(ROUTE_HEAD_SOURCE)
   target.progress = null
   if (!rest || !head) return
-  const { route, routeNext } = useLive.getState()
+  const { route, routeNext, job } = useLive.getState()
+  const role = destinationFlagRole(job)
+  if (target.destinationRole !== role) {
+    target.destinationRole = role
+    destination.getElement().className = role === 'waypoint' ? 'map-destination' : `map-destination ${role}`
+  }
+  if (role === 'pickup' && target.data.places && !target.places && !target.placesLoading) {
+    target.placesLoading = true
+    void loadPlaces(target.data.places).then((loaded) => {
+      target.places = loaded
+      target.dropoffPreviewKey = ''
+    })
+  }
+  const dropoffKey =
+    role === 'pickup' && target.places
+      ? `${job?.destinationCity ?? ''}|${job?.destinationCompany ?? ''}`
+      : ''
+  if (target.dropoffPreviewKey !== dropoffKey) {
+    target.dropoffPreviewKey = dropoffKey
+    const dropoffAt = dropoffKey && target.places ? findJobDropoffPlace(target.places, job) : null
+    if (dropoffAt) {
+      dropoffPreview.setLngLat(dropoffAt)
+      if (!dropoffPreview.getElement().isConnected) dropoffPreview.addTo(map)
+    } else {
+      dropoffPreview.remove()
+    }
+  }
   if (target.routeShown?.route !== route) {
     target.routeShown = {
       route,

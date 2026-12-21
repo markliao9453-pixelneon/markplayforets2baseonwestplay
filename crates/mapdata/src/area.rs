@@ -472,6 +472,11 @@ pub fn export(
                             );
                         }
                     }
+                    ItemData::Sign { node, .. } => {
+                        if let Some(node) = map.nodes.get(node) {
+                            camera_triggers.push([node.position[0], node.position[2]]);
+                        }
+                    }
                     ItemData::Ferry { train, port, node } => {
                         if let Some(node) = map.nodes.get(node) {
                             let entry = ferries.entry(*port).or_insert((*train, Vec::new()));

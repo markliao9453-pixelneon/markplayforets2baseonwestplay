@@ -270,6 +270,7 @@ export type HostMessage =
   | { type: 'routeStops'; id: number | null; stops: number[] }
   /** The game's menu gone while it's still paused: its still picture before the truck moves on. */
   | { type: 'menuGone'; gone: boolean }
+  | { type: 'cameraOutside'; outside: boolean }
   /** A keybind of the player's (the companion's Controls), pressed in the game. */
   | { type: 'keybind'; action: KeybindAction }
   /** Whether the game runs. As it closes, the host closes the web players; the page powers off and forgets

@@ -26,6 +26,26 @@ function voicesBaseUrl(): string | null {
   return null
 }
 
+/** Immediately stops any active custom voice clip or system TTS utterance (e.g. when switching to exterior camera). */
+export function stopRadarAudio(): void {
+  if (activeClip) {
+    try {
+      activeClip.pause()
+      activeClip.currentTime = 0
+    } catch {
+      // Ignore media element errors.
+    }
+    activeClip = null
+  }
+  if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+    try {
+      window.speechSynthesis.cancel()
+    } catch {
+      // Ignore TTS cancel errors.
+    }
+  }
+}
+
 /** Clears the cached clip lookup so newly dropped or imported files in `Documents\WestPlay\voices\` take effect immediately. */
 export function clearCustomVoiceCache(): void {
   resolvedClip.clear()

@@ -35,11 +35,18 @@ describe('radar forward scanning', () => {
     expect(alert?.overspeed).toBe(true)
   })
 
-  it('triggers live overspeed alert when exceeding speed limit + tolerance', () => {
-    const alert = scanForwardAlert(
+  it('does not trigger standalone overspeed by default, and triggers only when overspeed option is enabled', () => {
+    const defaultAlert = scanForwardAlert(
       [],
       { x: 0, z: 0, heading: 0, speedKmh: 92, limitKmh: 80 },
       { ...DEFAULT_RADAR_CONFIG, toleranceKmh: 5 },
+    )
+    expect(defaultAlert).toBeNull()
+
+    const alert = scanForwardAlert(
+      [],
+      { x: 0, z: 0, heading: 0, speedKmh: 92, limitKmh: 80 },
+      { ...DEFAULT_RADAR_CONFIG, overspeed: true, toleranceKmh: 5 },
     )
     expect(alert?.kind).toBe('overspeed')
     expect(alert?.overspeed).toBe(true)
@@ -47,7 +54,7 @@ describe('radar forward scanning', () => {
     const within = scanForwardAlert(
       [],
       { x: 0, z: 0, heading: 0, speedKmh: 84, limitKmh: 80 },
-      { ...DEFAULT_RADAR_CONFIG, toleranceKmh: 5 },
+      { ...DEFAULT_RADAR_CONFIG, overspeed: true, toleranceKmh: 5 },
     )
     expect(within).toBeNull()
   })

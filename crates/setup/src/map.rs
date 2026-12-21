@@ -66,7 +66,8 @@ use crate::profiles::{Mod, Profile};
 /// are (crates/mapdata pmg.rs: a map mod's older junctions and buildings drawn, the Oyuncuyusbis map's 702), and the same
 /// map from one build to the next. 46: clean clipped coastal/hole polygons (Project Japan sea/land tile fixes)
 /// and export road-warning hazards (`hazards.json`: speed cameras, weigh stations, toll gates, border crossings).
-pub const BUILDER_VERSION: u32 = 46;
+/// 47: extract fixed speed-camera poles from `ROAD_SIDE` sign items into `hazards.json`.
+pub const BUILDER_VERSION: u32 = 47;
 /// The builders whose change reached only maps that left a mod out (15: mods read that were left out before): a map that
 /// left none out, built by a builder since which there were only these, is as today's, and is kept (a mod's old prefabs
 /// it skipped are drawn once it's built again for another reason). Every other builder builds every map again. (Until
@@ -416,7 +417,12 @@ mod tests {
             files: None,
             categories: vec![],
             author: None,
-            map: MapContent { sectors: sectors.iter().map(|s| (*s).to_owned()).collect(), definitions, hidden: false },
+            map: MapContent {
+                sectors: sectors.iter().map(|s| (*s).to_owned()).collect(),
+                definitions,
+                assets: false,
+                hidden: false,
+            },
             problem: None,
         }
     }

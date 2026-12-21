@@ -86,6 +86,7 @@
 
 ## Değişiklik Günlüğü
 
+- **v2.7.4 (2026-12-21)**: Project Japan'da eksik yollar ve kavşaklar tamamen giderildi (`AEM!` ZIP ve `model1`/`model2` harita varlık paketi desteği); `ROAD_SIDE` tabelalarından gerçek sabit hız kameraları çıkarıldı (Project Japan'da 103, Avrupa'da 900+), varsayılan aşırı hız tekrar bip sesi kapatıldı ve dış kamerada sessize alındı; yeşil yükleme ve kırmızı boşaltma bayrakları eklendi.
 - **v2.7.3 (2026-12-21, 2.7.0 fix)**: Noel Winterland (`event2023`, ETS2 ve ATS) etkinlik haritası görünümü ve dönüş yönlendirmesi tamamen düzeltildi: `europe.external.sii`/`usa.external.sii` harici haritalarını algılar, yolları, 3B binaları ve noktaları saniyeler içinde üretir, ETS2/ATS klasörlerini ayırır, ATS DLC filtresinden korur ve Companion'da durumu gösterir.
 - **v2.7.2 (2026-12-21, 2.7.1 fix)**: araç algılama yalnızca profillerde etkin modlarla sınırlandırıldı, ön indeks ve materyal önbelleği eklendi (200+ modda birkaç saniye); `westplay.scs` bağlama önceliği MAN TGX 2020 Improved Dashboard uyumluluğu için `1.000.000`'a yükseltildi.
 - **v2.7.1 (2026-12-20)**: araç otomatik algılama baştan yenilendi (Volvo FM5 gibi bölünmüş mod arşivleri ve aksesuar ekranları, Volvo FM4/FMX gibi tam sayılı UV döşeme düzeltmesi, `1024×1024` netliğinde tam ekran `generic-full` katmanı, `id: 100` betikleri ve otomatik yeniden derleme); Companion canlı senkronizasyonlu hız uyarı ayar sayfası ile 8 yuvalı özel ses paketi (`.mp3`/`.wav`/`.ogg`) içe aktarma ve dinleme eklendi.

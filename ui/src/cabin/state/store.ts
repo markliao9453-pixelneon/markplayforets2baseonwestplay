@@ -570,6 +570,8 @@ export interface LiveState {
   gameShown: boolean
   /** The game's menu gone while it's still paused (the music comes back then, not 1.5 s later). */
   menuGone: boolean
+  /** Whether the game's camera is currently outside the cab (exterior view: cabin alerts stay silent). */
+  cameraOutside: boolean
   /** The keybind last pressed in the game, and how many so far (each press a new one). */
   keybind: { action: KeybindAction; count: number } | null
   /** Whether the game runs under TruckersMP. */
@@ -616,6 +618,7 @@ export const useLive = create<LiveState>()(() => ({
   weather: null,
   gameShown: true,
   menuGone: false,
+  cameraOutside: false,
   keybind: null,
   truckersmp: false,
   truckersmpGame: null,
@@ -832,6 +835,9 @@ function receiveHostMessage(now: () => number): (message: HostMessage) => void {
         break
       case 'menuGone':
         useLive.setState({ menuGone: message.gone })
+        break
+      case 'cameraOutside':
+        useLive.setState({ cameraOutside: message.outside })
         break
       case 'keybind':
         useLive.setState((live) => ({ keybind: { action: message.action, count: (live.keybind?.count ?? 0) + 1 } }))

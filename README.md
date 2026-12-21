@@ -124,6 +124,11 @@ MarkPlay 介面與車機系統完整支援與 ETS2／ATS 同步的 **43 種語�
 
 > 完整歷史紀錄請見 [CHANGELOG.md](CHANGELOG.md) 或 [GitHub Releases](https://github.com/markliao9453-pixelneon/markplayforets2baseonwestplay/releases)。
 
+### v2.7.4（2026-12-21）
+- **徹底修復 Project Japan 道路與路口破圖**：支援 `AEM!` 混淆 ZIP 與地圖資產包掛載，完整補回 `model1`／`model2` 數百個橋樑與交流道模型。
+- **真實固定測速照相桿擷取＋播報優化**：由 `ROAD_SIDE` 擷取日本（103 支）與歐美（900+ 支）真實測速點；預設關閉平常超速狂叫並於切至車外視角時立即靜音。
+- **任務接貨綠旗 🟢 ＋ 卸貨紅旗 🔴**：接貨途中終點顯示綠色旗幟（同步預覽遠方卸貨紅旗），裝貨完成自動切為紅色卸貨旗幟。
+
 ### v2.7.3（2026-12-21，`2.7.0 fix`）
 - **聖誕 Winterland（`event2023`）活動地圖完整修復（ETS2／ATS 雙支援）**：支援解析 `europe.external.sii`／`usa.external.sii` 外部活動地圖並自動建置道路、3D 建築與地點圖磚；同步修復即時底圖切換、雙遊戲資料夾隔離、ATS 過濾保護、活動區路口轉向指引與伴生視窗顯示。
 

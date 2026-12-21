@@ -88,6 +88,7 @@
 
 ## Changelog
 
+- **v2.7.4 (2026-12-21)**: Fixed missing roads &amp; intersections on Project Japan (added tail-EOCD/`AEM!` ZIP support and map asset-pack loading for `model1`/`model2`); extracted real fixed speed cameras from `ROAD_SIDE` signs (103 in Project Japan, 900+ in Europe), disabled standalone overspeed nagging by default &amp; muted radar audio in exterior camera views; added ETS2/ATS-style green pickup &amp; red drop-off job flags.
 - **v2.7.3 (2026-12-21, 2.7.0 fix)**: Fixed Christmas Winterland (`event2023`) event map display &amp; turn-by-turn navigation for ETS2 &amp; ATS: detects external event maps from `europe.external.sii`/`usa.external.sii`, builds roads, 3D buildings &amp; depots in seconds, isolates ETS2/ATS folders, prevents ATS DLC filtering, and adds live hot-reload &amp; Companion status rows.
 - **v2.7.2 (2026-12-21, 2.7.1 fix)**: Scoped vehicle auto-discovery to active profile mods with indexed lookups and material caching (cutting 200+ mod build times to a few seconds); raised `westplay.scs` mount priority to `1,000,000` for compatibility with dashboard mods like Improved Dashboard on MAN TGX 2020.
 - **v2.7.1 (2026-12-20)**: Overhauled vehicle auto-discovery (split-archive mods & accessory GPS screens like Volvo FM5, integer-tiled UV unwrapping like Volvo FM4/FMX, full-canvas `generic-full` overlay with `1024×1024` sharp upgrades, dedicated `id: 100` scripts & auto rebuilds); added dedicated speed-alert settings sub-page with live Companion sync and 8-slot custom voice pack (`.mp3`/`.wav`/`.ogg`) import & preview.

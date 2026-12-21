@@ -10,7 +10,7 @@ import {
   type ActiveAlert,
   type MapHazard,
 } from './radar'
-import { playApproach, playClear, playOverspeed, playVoiceAlert } from './radarAudio'
+import { playApproach, playClear, playOverspeed, playVoiceAlert, stopRadarAudio } from './radarAudio'
 import './radar.css'
 
 const hazardsCache = new Map<string, Promise<MapHazard[]>>()
@@ -82,6 +82,9 @@ export function RadarBanner() {
   const truckScreen = useCabin((s) => s.truckScreen)
   const telemetry = useLive((s) => s.telemetry)
   const imperial = useLive((s) => s.mph)
+  const cameraOutside = useLive((s) => s.cameraOutside)
+  const gameShown = useLive((s) => s.gameShown)
+  const audioMuted = cameraOutside || !gameShown
   const lang = useLanguage()
   const [hazards, setHazards] = useState<MapHazard[]>([])
 
@@ -120,6 +123,11 @@ export function RadarBanner() {
   const lastBeepAt = useRef<number>(0)
 
   useEffect(() => {
+    if (audioMuted) {
+      stopRadarAudio()
+      lastId.current = null
+      return
+    }
     const prev = lastId.current
     const curr = alert?.id ?? null
 
@@ -153,15 +161,15 @@ export function RadarBanner() {
       return
     }
 
-    if (alert.overspeed && radar.chimeEnabled) {
+    if (alert.overspeed && radar.chimeEnabled && alert.kind !== 'overspeed') {
       const now = Date.now()
-      const cadence = alert.kind === 'overspeed' ? 3500 : Math.max(900, Math.min(2400, alert.distanceMetres * 4))
+      const cadence = Math.max(900, Math.min(2400, alert.distanceMetres * 4))
       if (now - lastBeepAt.current >= cadence) {
         lastBeepAt.current = now
         playOverspeed(radar.customVoicePack)
       }
     }
-  }, [alert, lang, imperial, radar.chimeEnabled, radar.voiceEnabled, radar.customVoicePack])
+  }, [alert, audioMuted, lang, imperial, radar.chimeEnabled, radar.voiceEnabled, radar.customVoicePack])
 
   if (!alert) return null
 

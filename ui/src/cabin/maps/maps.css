@@ -217,6 +217,19 @@
   box-shadow: 0 4px 12px rgb(0 0 0 / 0.35);
 }
 
+.map-destination.pickup {
+  background: #34c759;
+}
+
+.map-destination.dropoff {
+  background: #ff3b30;
+}
+
+.map-destination.dropoff-preview {
+  background: #ff3b30;
+  opacity: 0.92;
+}
+
 .map-destination svg {
   width: 22px;
   height: 22px;

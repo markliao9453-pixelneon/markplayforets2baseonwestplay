@@ -1106,6 +1106,7 @@ mod tests {
             map: MapContent {
                 sectors: sectors.iter().map(|s| (*s).to_owned()).collect(),
                 definitions: false,
+                assets: false,
                 hidden: false,
             },
             problem: None,

@@ -36,7 +36,7 @@ export const DEFAULT_RADAR_CONFIG: RadarConfig = {
   weigh: true,
   toll: true,
   border: true,
-  overspeed: true,
+  overspeed: false,
   distanceMetres: 500,
   toleranceKmh: 5,
 }

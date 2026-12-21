@@ -199,7 +199,7 @@ impl Default for RadarSettings {
             weigh: true,
             toll: true,
             border: true,
-            overspeed: true,
+            overspeed: false,
             distance_metres: 500,
             tolerance_kmh: 5,
         }

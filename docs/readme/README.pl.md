@@ -86,6 +86,7 @@
 
 ## Lista zmian
 
+- **v2.7.4 (2026-12-21)**: naprawiono brakujące drogi i skrzyżowania w Project Japan (obsługa archiwów ZIP `AEM!` i paczek zasobów `model1`/`model2`); prawdziwe fotoradary ze znaków `ROAD_SIDE` (103 w Project Japan, 900+ w Europie), brak ciągłego pikania przy przekroczeniu prędkości i wyciszenie w kamerze zewnętrznej; dodano zieloną flagę załadunku i czerwoną rozładunku.
 - **v2.7.3 (2026-12-21, 2.7.0 fix)**: pełna naprawa świątecznej mapy Winterland (`event2023`, ETS2 i ATS): wykrywanie zewnętrznych map z `europe.external.sii`/`usa.external.sii`, generowanie dróg, budynków 3D i firm w kilka sekund, oddzielne foldery ETS2/ATS, ochrona przed filtrem DLC w ATS, nawigacja zakręt po zakręcie i status w Companion.
 - **v2.7.2 (2026-12-21, 2.7.1 fix)**: ograniczenie skanowania pojazdów do aktywnych modów z profili z indeksem i pamięcią podręczną materiałów (kilka sekund przy 200+ modach); priorytet montowania `westplay.scs` podniesiony do `1 000 000` dla zgodności z modami typu Improved Dashboard (MAN TGX 2020).
 - **v2.7.1 (2026-12-20)**: gruntownie ulepszone automatyczne wykrywanie pojazdów (dzielone mody i ekrany w akcesoriach jak Volvo FM5, przesunięte kafelki UV jak Volvo FM4/FMX, pełnoekranowa nakładka `generic-full` `1024×1024`, skrypty `id: 100` i automatyczna przebudowa); dedykowana podstrona ustawień ostrzeżeń z synchronizacją na żywo w Companion oraz menedżer 8 slotów własnych pakietów głosowych (`.mp3`/`.wav`/`.ogg`) z odsłuchem.

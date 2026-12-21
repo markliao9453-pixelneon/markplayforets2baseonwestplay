@@ -2000,6 +2000,7 @@ pub fn run(mut config: Config, stop: Arc<AtomicBool>) -> Result<(), Error> {
             if outside != was_outside {
                 was_outside = outside;
                 log!("camera: {} the cab", if outside { "outside" } else { "in" });
+                let _ = webview.post_json(&serde_json::json!({ "type": "cameraOutside", "outside": outside }).to_string());
             }
             // The game's menu gone while it's still paused: the music back as its still picture shows.
             let gone = menu.update(paused, camera::drawn(cab_drawn, game_frame), outside);
@@ -3430,7 +3431,7 @@ mod tests {
                     "weigh": true,
                     "toll": true,
                     "border": true,
-                    "overspeed": true,
+                    "overspeed": false,
                     "distanceMetres": 500,
                     "toleranceKmh": 5,
                 },

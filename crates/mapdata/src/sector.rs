@@ -305,6 +305,9 @@ pub enum ItemData {
     RestTrigger { nodes: Vec<u64> },
     /// A fixed speed-camera / radar trigger placed on the map (`speed_camera` / `tr_camera` / `radar`).
     CameraTrigger { nodes: Vec<u64> },
+    /// A road-side sign (`item_type::ROAD_SIDE`), e.g. fixed speed-camera poles (`def/world/sign*.sii`):
+    /// its sign model token and the node it stands at.
+    Sign { model: u64, node: u64 },
     /// A model placed at a node (a building, a tree, a bench…): its model (`model.*` in
     /// `def/world/model*.sii`), a token; the node it stands at (where, and turned how); its scale, a negative
     /// one mirroring it.
@@ -779,6 +782,7 @@ fn parse_item(
             r.skip(0x10)?;
             ItemData::Model { model, node, scale }
         }
+        ROAD_SIDE => read_road_side(r, version)?,
         _ => {
             skip_item(r, item_type, version)?;
             ItemData::Other
@@ -894,7 +898,9 @@ fn skip_item(r: &mut Reader, item_type: u32, version: u32) -> Result<(), ItemErr
             let heights = r.count()?;
             r.skip_records(heights, 4)?;
         }
-        ROAD_SIDE => skip_road_side(r, version)?,
+        ROAD_SIDE => {
+            let _ = read_road_side(r, version)?;
+        }
         MOVER => {
             // Tags; model, look, variant; speed, delay, width; count; lengths; nodes.
             skip_counted(r, 0, 8, 3 * 8 + 3 * 4 + 4)?;
@@ -959,14 +965,16 @@ pub(crate) fn skip_string(r: &mut Reader) -> Result<(), OutOfBounds> {
     r.skip(usize::try_from(len).unwrap_or(usize::MAX))
 }
 
-/// Road signs: boards, then optional per-sign overrides.
-fn skip_road_side(r: &mut Reader, version: u32) -> Result<(), OutOfBounds> {
-    r.skip(0x20)?; // sign model, node, look, variant
+/// Road signs: model, node, look, variant, boards, then optional per-sign overrides.
+fn read_road_side(r: &mut Reader, version: u32) -> Result<ItemData, OutOfBounds> {
+    let model = r.u64()?;
+    let node = r.u64()?;
+    r.skip(0x10)?; // look, variant
     let boards = r.u8()?;
     r.skip_records(boards.into(), 0x18)?;
     let template_len = r.u64()?;
     if template_len == 0 {
-        return Ok(());
+        return Ok(ItemData::Sign { model, node });
     }
     r.skip(usize::try_from(template_len).unwrap_or(usize::MAX))?;
     let board_overrides = if version >= BOARD_OVERRIDES { r.count()? } else { 0 };
@@ -995,7 +1003,7 @@ fn skip_road_side(r: &mut Reader, version: u32) -> Result<(), OutOfBounds> {
             }
         }
     }
-    Ok(())
+    Ok(ItemData::Sign { model, node })
 }
 
 fn parse_node(r: &mut Reader) -> Result<Node, OutOfBounds> {

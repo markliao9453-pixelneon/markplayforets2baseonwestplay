@@ -134,6 +134,8 @@ pub struct Definitions {
     pub water_curves: HashMap<u64, WaterCurve>,
     /// Models (`model.*`) with water in them: pools, fountains: their files.
     pub water_models: HashMap<u64, String>,
+    /// Road-side sign tokens (`sign.*`) that are actual fixed speed-camera poles (not warning signs or end plates).
+    pub speed_cameras: HashSet<u64>,
 }
 
 /// How far a curve model's water reaches across (its x, least and most): in each of its variations, and in all of them.
@@ -339,6 +341,13 @@ pub fn load_definitions(files: &GameFiles) -> Result<Definitions, FileError> {
             definitions.tunnel_railings.insert(token);
         }
     }
+    for unit in sii::read_family(files, "/def/world", "sign")? {
+        if let (Some(token), Some(path)) = (token_after(&unit.name, "sign."), unit.get("model_desc"))
+            && is_speed_camera_sign(path.trim_matches('"'))
+        {
+            definitions.speed_cameras.insert(token);
+        }
+    }
     for unit in sii::read_family(files, "/def", "company")? {
         if let (Some(token), Some(name)) = (token_after(&unit.name, "company.permanent."), unit.get("name")) {
             definitions.companies.insert(token, name.to_owned());
@@ -364,6 +373,20 @@ pub fn load_definitions(files: &GameFiles) -> Result<Definitions, FileError> {
 /// `water…` (`/umatlib/legacy/terrain/water/water_ocean.mat`, `…/water/transparent/water_calm_01_stream_a.mat`).
 fn is_water_material(path: &str) -> bool {
     path.rsplit('/').next().is_some_and(|file| file.starts_with("water"))
+}
+
+/// Whether a road sign's model descriptor (`def/world/sign*.sii` `model_desc`) is an actual fixed speed-camera
+/// pole (such as `/model/speedcamera/speedcamera_hw_de.pmd` or `/model2/speedcamera/speed_camera_01_no_poc.pmd`),
+/// excluding advance warning signs, end-of-zone plates, and fake props.
+pub fn is_speed_camera_sign(path: &str) -> bool {
+    let lower = path.to_ascii_lowercase();
+    (lower.contains("/speedcamera/") || lower.contains("/speed_camera/") || lower.contains("orbis"))
+        && !lower.contains("/sign/")
+        && !lower.contains("sign_")
+        && !lower.contains("_sign")
+        && !lower.contains("warning")
+        && !lower.contains("_end")
+        && !lower.contains("fake")
 }
 
 fn token_after(name: &str, prefix: &str) -> Option<u64> {
@@ -559,7 +582,8 @@ fn used_nodes(items: &[Item]) -> HashSet<u64> {
             | ItemData::Ferry { node, .. }
             | ItemData::MapOverlay { node, .. }
             | ItemData::BezierPatch { node, .. }
-            | ItemData::Model { node, .. } => {
+            | ItemData::Model { node, .. }
+            | ItemData::Sign { node, .. } => {
                 used.insert(*node);
             }
             ItemData::Other => {}
@@ -647,6 +671,8 @@ fn read_map(
                 Keep::Item
             }
             (Some(_), ItemData::Curve { .. }) => Keep::Drop,
+            (Some(drawn), ItemData::Sign { model, .. }) if drawn.speed_cameras.contains(model) => Keep::Item,
+            (Some(_), ItemData::Sign { .. }) => Keep::Drop,
             (Some(_), _) => Keep::Item,
         });
     }
@@ -798,7 +824,8 @@ fn rename_nodes(data: &mut ItemData, renamed: &HashMap<u64, u64>) {
         | ItemData::Ferry { node, .. }
         | ItemData::MapOverlay { node, .. }
         | ItemData::BezierPatch { node, .. }
-        | ItemData::Model { node, .. } => rename(node),
+        | ItemData::Model { node, .. }
+        | ItemData::Sign { node, .. } => rename(node),
         ItemData::Other => {}
     }
 }
@@ -1155,5 +1182,17 @@ mod tests {
         let files = GameFiles::new(vec![crate::files::Mount::Folder(dir.path.clone())]);
         assert_eq!(external_maps(&files, "europe"), vec!["event2023"]);
         assert!(external_maps(&files, "usa").is_empty());
+    }
+
+    #[test]
+    fn distinguishes_speed_camera_poles_from_warning_signs() {
+        assert!(is_speed_camera_sign("/model/speedcamera/speedcamera_hw_pl.pmd"));
+        assert!(is_speed_camera_sign("/model2/speedcamera/speed_camera_01_no_poc.pmd"));
+        assert!(is_speed_camera_sign("/model2/speedcamera/balt/speedcamera_01_fi.pmd"));
+        assert!(!is_speed_camera_sign("/model/sign/speedcamera/speedcamera_sign_de.pmd"));
+        assert!(!is_speed_camera_sign("/model/sign/speedcamera/speedcamera_sign_hu_end.pmd"));
+        assert!(!is_speed_camera_sign("/model/sign/speedcamera/speedcam_warning_tokyo.pmd"));
+        assert!(!is_speed_camera_sign("/model2/speedcamera/speedcamera_sign_01_it.pmd"));
+        assert!(!is_speed_camera_sign("/model/speedcamera/speedcamera_hw_uk_fake.pmd"));
     }
 }
