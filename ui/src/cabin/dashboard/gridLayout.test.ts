@@ -19,7 +19,8 @@ import {
 
 describe('6×4 dashboard grid layout engine', () => {
   it('places the default layout with zero overlap and every card inside 6×4 bounds', () => {
-    const resolved = resolveDashboardGrid(DEFAULT_DASHBOARD_LAYOUT, DASHBOARD_CARD_IDS)
+    const defaultActive = ['nowPlaying', 'destination', 'vehicle', 'weather', 'messages'] as const
+    const resolved = resolveDashboardGrid(DEFAULT_DASHBOARD_LAYOUT, defaultActive)
     expect(resolved.map).toEqual({ col: 1, row: 1, colSpan: 4, rowSpan: 4 })
     expect(resolved.cards).toHaveLength(5)
     expect(resolved.cards.map((c) => c.id)).toEqual(['nowPlaying', 'destination', 'vehicle', 'weather', 'messages'])
@@ -53,6 +54,7 @@ describe('6×4 dashboard grid layout engine', () => {
             vehicle: 'M' as const,
             weather: 'S' as const,
             messages: 'M' as const,
+            lyrics: 'L' as const,
           },
         }
         const resolved = resolveDashboardGrid(layout, DASHBOARD_CARD_IDS)
@@ -87,6 +89,7 @@ describe('6×4 dashboard grid layout engine', () => {
         vehicle: 'M' as const,
         weather: 'S' as const,
         messages: 'S' as const,
+        lyrics: 'L' as const,
       },
     }
     const strip = resolveDashboardGrid(wideTop, ['nowPlaying', 'destination', 'vehicle'])
@@ -104,6 +107,7 @@ describe('6×4 dashboard grid layout engine', () => {
         vehicle: 'S' as const,
         weather: 'S' as const,
         messages: 'S' as const,
+        lyrics: 'L' as const,
       },
     }
     const resolvedHalf = resolveDashboardGrid(half, ['nowPlaying', 'destination', 'vehicle', 'weather'])
@@ -135,16 +139,18 @@ describe('6×4 dashboard grid layout engine', () => {
       order: ['messages', 'unknown', 'messages'],
       sizes: { nowPlaying: 'L', weather: 'HUGE' },
       pins: { weather: { col: 99, row: 1 }, messages: { col: 6, row: 4 } },
-      details: { vehicleFuelBar: false, weatherLocation: 'yes' },
+      details: { vehicleFuelBar: false, weatherLocation: 'yes', nowPlayingLyrics: false },
     })
     expect(clean.mapSize).toBe('4x4')
     expect(clean.mapPosition).toBe('left')
-    expect(clean.order).toEqual(['messages', 'nowPlaying', 'destination', 'vehicle', 'weather'])
+    expect(clean.order).toEqual(['messages', 'nowPlaying', 'destination', 'vehicle', 'weather', 'lyrics'])
     expect(clean.sizes.nowPlaying).toBe('L')
     expect(clean.sizes.weather).toBe('S')
+    expect(clean.sizes.lyrics).toBe('L')
     expect(clean.pins).toEqual({ messages: { col: 6, row: 4 } })
     expect(clean.details.vehicleFuelBar).toBe(false)
     expect(clean.details.weatherLocation).toBe(true)
+    expect(clean.details.nowPlayingLyrics).toBe(false)
 
     expect(moveCardOrder(clean.order, 'messages', -1)).toEqual(clean.order)
     expect(moveCardOrder(clean.order, 'messages', 1)[1]).toBe('messages')
@@ -157,6 +163,7 @@ describe('6×4 dashboard grid layout engine', () => {
       'nowPlaying',
       'destination',
       'vehicle',
+      'lyrics',
     ])
 
     const pinned = pinCardAt(cloneDefaultLayout(), 'weather', 5, 1)

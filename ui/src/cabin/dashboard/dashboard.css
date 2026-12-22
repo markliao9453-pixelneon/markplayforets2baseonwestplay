@@ -174,12 +174,55 @@
   opacity: 0.55;
 }
 
+.now-playing .np-main {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 0;
+  flex: 1;
+}
+
+.now-playing .np-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
 .now-playing .np-top {
   display: flex;
   align-items: center;
   gap: 12px;
+  flex: 1;
   min-width: 0;
   text-align: left;
+}
+
+.now-playing .np-lyrics-toggle {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: inherit;
+  background: color-mix(in srgb, currentColor 11%, transparent);
+  opacity: 0.82;
+  transition:
+    background-color 160ms var(--motion-ease),
+    opacity 160ms var(--motion-ease),
+    transform 140ms var(--motion-ease);
+}
+
+.now-playing .np-lyrics-toggle.on {
+  opacity: 1;
+  background: color-mix(in srgb, currentColor 24%, transparent);
+}
+
+.shell .now-playing .np-lyrics-toggle:active {
+  transform: scale(0.9);
 }
 
 .now-playing .art {
@@ -262,22 +305,348 @@
 }
 
 /* Expanded L / XL Now Playing: larger cover art and controls. */
-.now-playing[data-size='L'] .art,
-.now-playing[data-size='XL'] .art {
+.now-playing[data-size='L']:not(.lyrics-split) .art,
+.now-playing[data-size='XL']:not(.lyrics-split) .art {
   width: 80px;
   height: 80px;
   border-radius: 16px;
 }
 
-.now-playing[data-size='L'] .title,
-.now-playing[data-size='XL'] .title {
+.now-playing[data-size='L']:not(.lyrics-split) .title,
+.now-playing[data-size='XL']:not(.lyrics-split) .title {
   font-size: calc(25px * var(--text-scale, 1));
 }
 
-.now-playing[data-size='L'] .controls button,
-.now-playing[data-size='XL'] .controls button {
+.now-playing[data-size='L']:not(.lyrics-split) .controls button,
+.now-playing[data-size='XL']:not(.lyrics-split) .controls button {
   width: 60px;
   height: 60px;
+}
+
+/* Now Playing inline lyrics (S / M) and split LyricsFlow-style view (L / XL). */
+.now-playing.lyrics-inline {
+  justify-content: flex-start;
+  gap: 6px;
+}
+
+.now-playing.lyrics-inline .np-main {
+  flex: none;
+  gap: 0;
+}
+
+.now-playing.lyrics-inline .art {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+}
+
+.now-playing.lyrics-inline .title {
+  font-size: calc(15px * var(--text-scale, 1));
+}
+
+.now-playing.lyrics-inline .artist {
+  display: none;
+}
+
+.now-playing.lyrics-split[data-size='L'] {
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: 8px;
+}
+
+.now-playing.lyrics-split[data-size='L'] .np-main {
+  flex: none;
+  gap: 6px;
+}
+
+.now-playing.lyrics-split[data-size='L'] .art {
+  width: 46px;
+  height: 46px;
+  border-radius: 11px;
+}
+
+.now-playing.lyrics-split[data-size='L'] .title {
+  font-size: calc(18px * var(--text-scale, 1));
+}
+
+.now-playing.lyrics-split[data-size='L'] .artist {
+  font-size: calc(14px * var(--text-scale, 1));
+}
+
+.now-playing.lyrics-split[data-size='L'] .controls button {
+  width: 42px;
+  height: 42px;
+}
+
+.now-playing.lyrics-split[data-size='XL'] {
+  flex-direction: row;
+  align-items: stretch;
+  gap: 16px;
+}
+
+.now-playing.lyrics-split[data-size='XL'] .np-main {
+  flex: 0 0 43%;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.now-playing.lyrics-split[data-size='XL'] .art {
+  width: 64px;
+  height: 64px;
+  border-radius: 14px;
+}
+
+.now-playing.lyrics-split[data-size='XL'] .title {
+  font-size: calc(21px * var(--text-scale, 1));
+}
+
+.now-playing.lyrics-split[data-size='XL'] .np-lyrics-pane {
+  border-left: 1px solid color-mix(in srgb, currentColor 14%, transparent);
+  padding-left: 14px;
+}
+
+.now-playing .np-lyrics-pane {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.now-playing.has-lyrics-colors,
+.lyrics-widget.has-lyrics-colors {
+  background: var(--lyrics-back);
+  --glass: var(--lyrics-back);
+  color: var(--lyrics-lit, #fff);
+}
+
+.now-playing.has-lyrics-colors .np-tint {
+  opacity: 0.18;
+}
+
+/* --- Dedicated standalone Lyrics widget & shared dashboard lyrics renderer ------------------------ */
+
+.lyrics-widget {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 8px;
+  padding: 14px 16px;
+  text-align: left;
+}
+
+.lyrics-widget .lw-tint {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+}
+
+.lyrics-widget .lw-tint img {
+  position: absolute;
+  inset: -30%;
+  width: 160%;
+  height: 160%;
+  object-fit: cover;
+  filter: blur(30px) saturate(155%);
+  opacity: 0.52;
+}
+
+.lyrics-widget .lw-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  text-align: left;
+  color: inherit;
+}
+
+.lyrics-widget .lw-art {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  overflow: hidden;
+  box-shadow: var(--shadow-raised);
+}
+
+.lyrics-widget .lw-art img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.lyrics-widget .lw-meta {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.lyrics-widget .lw-title {
+  font-size: calc(15px * var(--text-scale, 1));
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lyrics-widget .lw-artist {
+  font-size: calc(12px * var(--text-scale, 1));
+  font-weight: 500;
+  opacity: 0.76;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lyrics-widget .lw-badge {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: color-mix(in srgb, currentColor 12%, transparent);
+  opacity: 0.82;
+}
+
+.lyrics-widget .lw-body {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.dash-lyrics-lines {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  overflow-y: auto;
+  scrollbar-width: none;
+  padding: 12px 4px 40% 0;
+  mask-image: linear-gradient(to bottom, transparent, #000 12%, #000 80%, transparent);
+}
+
+.dash-lyrics-lines::-webkit-scrollbar {
+  display: none;
+}
+
+.dash-lyrics-lines .lyric {
+  display: block;
+  margin: 0;
+  padding: 2px 4px;
+  border-radius: 8px;
+  text-align: start;
+  font-size: calc(21px * var(--text-scale, 1));
+  font-weight: 760;
+  line-height: 1.24;
+  color: inherit;
+  opacity: 0.36;
+  transition:
+    opacity 0.35s ease,
+    color 0.35s ease,
+    transform 0.25s ease;
+}
+
+.dash-lyrics-lines .lyric.now,
+.dash-lyrics-lines p.lyric {
+  opacity: 1;
+}
+
+.dash-lyrics-lines .lyric.sung {
+  opacity: 0.56;
+}
+
+.has-lyrics-colors .dash-lyrics-lines .lyric {
+  color: var(--lyrics-text, rgb(255 255 255 / 0.5));
+  opacity: 0.85;
+}
+
+.has-lyrics-colors .dash-lyrics-lines .lyric.now,
+.has-lyrics-colors .dash-lyrics-lines p.lyric {
+  color: var(--lyrics-lit, #fff);
+  opacity: 1;
+}
+
+.has-lyrics-colors .dash-lyrics-lines .lyric.sung {
+  color: var(--lyrics-lit, #fff);
+  opacity: 0.62;
+}
+
+.dash-lyrics-lines button.lyric:active {
+  background: color-mix(in srgb, currentColor 14%, transparent);
+}
+
+.dash-lyrics-lines .lyric.stanza {
+  margin-top: 14px;
+}
+
+.dash-lyrics-lines.compact {
+  gap: 5px;
+  padding: 4px 2px 35% 0;
+}
+
+.dash-lyrics-lines.compact .lyric {
+  font-size: calc(15px * var(--text-scale, 1));
+  font-weight: 720;
+  line-height: 1.26;
+}
+
+.dash-lyrics-lines.compact .lyric.stanza {
+  margin-top: 8px;
+}
+
+.lyrics-widget[data-size='XL'] .dash-lyrics-lines .lyric {
+  font-size: calc(25px * var(--text-scale, 1));
+}
+
+.dash-lyrics-empty {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 8px;
+  text-align: center;
+  font-size: calc(14px * var(--text-scale, 1));
+  font-weight: 600;
+  opacity: 0.72;
+}
+
+.dash-lyrics-retry {
+  padding: 5px 14px;
+  border-radius: 999px;
+  background: color-mix(in srgb, currentColor 16%, transparent);
+  color: inherit;
+  font-size: calc(13px * var(--text-scale, 1));
+  font-weight: 700;
+}
+
+.dash-lyrics-wait {
+  flex: 1;
+  border-radius: 12px;
+  background: color-mix(in srgb, currentColor 8%, transparent);
+  animation: dash-lyrics-pulse 1.3s ease-in-out infinite alternate;
+}
+
+@keyframes dash-lyrics-pulse {
+  to {
+    background: color-mix(in srgb, currentColor 18%, transparent);
+  }
 }
 
 /* --- Destination / Job widget --------------------------------------------------------------------- */
@@ -656,7 +1025,8 @@
 .appearance-dark .weather,
 .appearance-dark .job,
 .appearance-dark .vehicle-widget,
-.appearance-dark .messages-widget {
+.appearance-dark .messages-widget,
+.appearance-dark .lyrics-widget:not(.has-lyrics-colors) {
   --glass: rgb(16 18 24 / 0.46);
 }
 
@@ -690,6 +1060,21 @@
   .now-playing .controls button {
     width: 38px;
     height: 38px;
+  }
+
+  .now-playing .np-lyrics-toggle {
+    width: 28px;
+    height: 28px;
+  }
+
+  .lyrics-widget .lw-art,
+  .lyrics-widget .lw-artist,
+  .lyrics-widget .lw-badge {
+    display: none;
+  }
+
+  .dash-lyrics-lines .lyric {
+    font-size: calc(14px * var(--text-scale, 1));
   }
 
   .job .dw-sub,
@@ -787,6 +1172,24 @@
   .now-playing .controls button {
     width: 34px;
     height: 34px;
+  }
+
+  .now-playing .np-lyrics-toggle {
+    width: 28px;
+    height: 28px;
+  }
+
+  .lyrics-widget .lw-head {
+    gap: 6px;
+  }
+
+  .lyrics-widget .lw-art {
+    width: 24px;
+    height: 24px;
+  }
+
+  .lyrics-widget .lw-artist {
+    display: none;
   }
 
   .now-playing .artist,

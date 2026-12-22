@@ -8,7 +8,7 @@
 export const GRID_COLS = 6
 export const GRID_ROWS = 4
 
-export const DASHBOARD_CARD_IDS = ['nowPlaying', 'destination', 'vehicle', 'weather', 'messages'] as const
+export const DASHBOARD_CARD_IDS = ['nowPlaying', 'destination', 'vehicle', 'weather', 'messages', 'lyrics'] as const
 export type DashboardCardId = (typeof DASHBOARD_CARD_IDS)[number]
 
 export const MAP_PRESETS = ['4x4', '3x4', '6x3', '6x4'] as const
@@ -39,6 +39,7 @@ export interface CardPin {
 export interface CardDetailOptions {
   nowPlayingControls: boolean
   nowPlayingArtist: boolean
+  nowPlayingLyrics: boolean
   destinationProgress: boolean
   destinationDeadline: boolean
   vehicleFuelBar: boolean
@@ -71,6 +72,7 @@ export interface ResolvedGrid {
 export const DEFAULT_CARD_DETAILS: CardDetailOptions = {
   nowPlayingControls: true,
   nowPlayingArtist: true,
+  nowPlayingLyrics: true,
   destinationProgress: true,
   destinationDeadline: true,
   vehicleFuelBar: true,
@@ -82,13 +84,14 @@ export const DEFAULT_CARD_DETAILS: CardDetailOptions = {
 export const DEFAULT_DASHBOARD_LAYOUT: DashboardLayout = {
   mapSize: '4x4',
   mapPosition: 'left',
-  order: ['nowPlaying', 'destination', 'vehicle', 'weather', 'messages'],
+  order: ['nowPlaying', 'destination', 'vehicle', 'weather', 'messages', 'lyrics'],
   sizes: {
     nowPlaying: 'M',
     destination: 'M',
     vehicle: 'M',
     weather: 'S',
     messages: 'S',
+    lyrics: 'L',
   },
   pins: {},
   details: { ...DEFAULT_CARD_DETAILS },
@@ -402,6 +405,10 @@ export function sanitizeDashboardLayout(raw: unknown): DashboardLayout {
       typeof rawDetails.nowPlayingArtist === 'boolean'
         ? rawDetails.nowPlayingArtist
         : DEFAULT_CARD_DETAILS.nowPlayingArtist,
+    nowPlayingLyrics:
+      typeof rawDetails.nowPlayingLyrics === 'boolean'
+        ? rawDetails.nowPlayingLyrics
+        : DEFAULT_CARD_DETAILS.nowPlayingLyrics,
     destinationProgress:
       typeof rawDetails.destinationProgress === 'boolean'
         ? rawDetails.destinationProgress

@@ -22,7 +22,14 @@ describe('the saved Settings choices', () => {
     vi.stubGlobal(
       'localStorage',
       savedStorage({
-        dashboardWidgets: { nowPlaying: false, destination: true, vehicle: false, weather: false, messages: false },
+        dashboardWidgets: {
+          nowPlaying: false,
+          destination: true,
+          vehicle: false,
+          weather: false,
+          messages: false,
+          lyrics: true,
+        },
         dashboardLayout: { mapSize: '3x4', mapPosition: 'right' },
         mailBanner: false,
         albumArt: false,
@@ -41,6 +48,7 @@ describe('the saved Settings choices', () => {
       vehicle: false,
       weather: false,
       messages: false,
+      lyrics: true,
     })
     expect(useCabin.getState().dashboardLayout.mapSize).toBe('3x4')
     expect(useCabin.getState().dashboardLayout.mapPosition).toBe('right')
@@ -64,6 +72,7 @@ describe('the saved Settings choices', () => {
       vehicle: true,
       weather: false,
       messages: true,
+      lyrics: false,
     })
     expect(useCabin.getState().albumArt).toBe(true)
   })
@@ -87,6 +96,7 @@ describe('the saved Settings choices', () => {
       vehicle: true,
       weather: true,
       messages: true,
+      lyrics: false,
     })
     expect(useCabin.getState().mapSpeedZoom).toBe(true)
     expect(useCabin.getState().mapPlayerNames).toBe(true)

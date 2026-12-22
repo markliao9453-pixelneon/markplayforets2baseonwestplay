@@ -1,8 +1,9 @@
-import { useRef } from 'react'
+import { type CSSProperties, useRef, useState } from 'react'
+import { LyricsLines } from '../apps/Lyrics'
 import { type Backdrop, type Look, useWordsOver, wordsClass } from '../apps/music/contrast'
 import { Crossfade } from '../apps/music/Crossfade'
 import { VideoWidget } from '../apps/youtube/VideoWidget'
-import { NextGlyph, NoteGlyph, PauseGlyph, PlayGlyph, PreviousGlyph } from '../apps/music/glyphs'
+import { LyricsGlyph, NextGlyph, NoteGlyph, PauseGlyph, PlayGlyph, PreviousGlyph } from '../apps/music/glyphs'
 import { TrackSlide } from '../apps/music/TrackSlide'
 import { useTrackTransition } from '../apps/music/useTrackTransition'
 import { playOrPause, skip, useSpotify, useSpotifySource } from '../apps/spotify/spotify'
@@ -27,6 +28,8 @@ import { useMapData } from '../maps/mapData'
 import { useText } from '../state/text'
 import { nearestCity } from './destination'
 import type { WidgetSize } from './gridLayout'
+import { isSplitLyricsSize } from './lyricsCard'
+import { type DashboardLyricsState, useDashboardLyrics } from './useDashboardLyrics'
 import { useNowPlaying } from './useNowPlaying'
 import { weatherView } from './weather'
 import { WeatherGlyph } from './WeatherGlyph'
@@ -64,6 +67,7 @@ function AppleMusicWidget({
       source={appleMusic.source}
       artwork={appleMusic.artwork}
       size={size}
+      lyricsCapable
       onOpen={() => {
         useAppleMusic.setState({ nowPlaying: true })
         go({ type: 'openApp', app: 'music' })
@@ -89,6 +93,7 @@ function YouTubeMusicWidget({
       source={youtubeMusic.source}
       artwork={youtubeMusic.artwork}
       size={size}
+      lyricsCapable
       onOpen={() => {
         useYouTubeMusic.setState({ nowPlaying: true })
         go({ type: 'openApp', app: 'youtubeMusic' })
@@ -139,6 +144,7 @@ function SpotifyWidget({
       source={spotify.source}
       artwork={spotify.artwork}
       size={size}
+      lyricsCapable
       onOpen={() => {
         useSpotify.setState({ nowPlaying: true })
         go({ type: 'openApp', app: 'spotify' })
@@ -157,16 +163,68 @@ const WIDGET_BACKDROPS: Record<Look, Backdrop> = {
   light: { cover: 0.55, rest: [248, 248, 250] },
 }
 
+function lyricsColorStyle(state: DashboardLyricsState): CSSProperties | undefined {
+  const colors = state.lyrics?.colors
+  if (!colors) return undefined
+  return {
+    '--lyrics-back': colors.background,
+    '--lyrics-text': colors.text,
+    '--lyrics-lit': colors.highlight,
+  } as CSSProperties
+}
+
+function DashboardLyricsBody({ state, compact = false }: { state: DashboardLyricsState; compact?: boolean }) {
+  const text = useText()
+  if (state.failed) {
+    return (
+      <div className="dash-lyrics-empty">
+        <span>{text.spotify.failed}</span>
+        <button
+          type="button"
+          className="dash-lyrics-retry"
+          onClick={(e) => {
+            e.stopPropagation()
+            state.retry()
+          }}
+        >
+          {text.spotify.tryAgain}
+        </button>
+      </div>
+    )
+  }
+  if (state.loading || !state.lyrics) {
+    return <div className="dash-lyrics-wait" role="progressbar" aria-label={text.appleMusic.lyrics} />
+  }
+  if (state.lyrics.lines.length === 0) {
+    return (
+      <div className="dash-lyrics-empty">
+        <span>{text.appleMusic.noLyrics}</span>
+      </div>
+    )
+  }
+  return (
+    <LyricsLines
+      key={state.trackKey}
+      className={compact ? 'dash-lyrics-lines compact' : 'dash-lyrics-lines'}
+      lyrics={state.lyrics}
+      position={state.position}
+      onSeek={state.onSeek}
+    />
+  )
+}
+
 function MusicWidget({
   source,
   artwork,
   size,
+  lyricsCapable = false,
   onOpen,
   onControl,
 }: {
   source: MediaSource | null
   artwork: string | null
   size: WidgetSize
+  lyricsCapable?: boolean
   onOpen?(): void
   onControl(action: MediaAction): void
 }) {
@@ -179,66 +237,162 @@ function MusicWidget({
   const text = useText()
   const ink = useWordsOver(cover, useLook().appearance, WIDGET_BACKDROPS)
 
+  const splitSize = isSplitLyricsSize(size)
+  const [compactLyrics, setCompactLyrics] = useState(false)
+  const [splitLyrics, setSplitLyrics] = useState(true)
+  const lyricsAllowed = lyricsCapable && details.nowPlayingLyrics
+  const showLyrics = lyricsAllowed && (splitSize ? splitLyrics : compactLyrics)
+  const lyricsState = useDashboardLyrics(showLyrics)
+  const hasLyricsButton = lyricsAllowed && lyricsState.available
+  const showingLyrics = showLyrics && lyricsState.available
+  const colorStyle = showingLyrics ? lyricsColorStyle(lyricsState) : undefined
+  const hasSpotifyColors = Boolean(showingLyrics && lyricsState.lyrics?.colors)
+
+  const toggleLyrics = () => {
+    if (splitSize) setSplitLyrics((v) => !v)
+    else setCompactLyrics((v) => !v)
+  }
+
+  const classes = ['widget', 'glass', 'lg-system', 'now-playing', wordsClass(ink)]
+  if (showingLyrics) classes.push(splitSize ? 'lyrics-split' : 'lyrics-inline')
+  if (hasSpotifyColors) classes.push('has-lyrics-colors')
+
   return (
-    <article className={`widget glass lg-system now-playing ${wordsClass(ink)}`} data-size={size}>
+    <article className={classes.join(' ')} data-size={size} style={colorStyle}>
       <Crossfade value={cover} className="np-tint" render={(url) => url && <img src={url} alt="" aria-hidden />} />
-      <button type="button" className="np-top" onClick={onOpen} disabled={!onOpen}>
-        <Crossfade
-          value={cover}
-          className="art"
-          render={(url) =>
-            url ? (
-              <img src={url} alt="" />
-            ) : (
-              <span className="art-placeholder" aria-hidden>
-                <NoteGlyph size={32} />
-              </span>
-            )
-          }
-        />
-        <TrackSlide
-          transition={transition}
-          className="track"
-          layerClassName="track-lines"
-          render={(track) => (
-            <>
-              <span className="title">{track?.source.title ?? text.notPlaying}</span>
-              {track && details.nowPlayingArtist && <span className="artist">{track.source.artist}</span>}
-            </>
+      <div className="np-main">
+        <div className="np-head">
+          <button type="button" className="np-top" onClick={onOpen} disabled={!onOpen}>
+            <Crossfade
+              value={cover}
+              className="art"
+              render={(url) =>
+                url ? (
+                  <img src={url} alt="" />
+                ) : (
+                  <span className="art-placeholder" aria-hidden>
+                    <NoteGlyph size={32} />
+                  </span>
+                )
+              }
+            />
+            <TrackSlide
+              transition={transition}
+              className="track"
+              layerClassName="track-lines"
+              render={(track) => (
+                <>
+                  <span className="title">{track?.source.title ?? text.notPlaying}</span>
+                  {track && details.nowPlayingArtist && <span className="artist">{track.source.artist}</span>}
+                </>
+              )}
+            />
+          </button>
+          {hasLyricsButton && (
+            <button
+              type="button"
+              className={showingLyrics ? 'np-lyrics-toggle on' : 'np-lyrics-toggle'}
+              aria-label={text.appleMusic.lyrics}
+              aria-pressed={showingLyrics}
+              onClick={(e) => {
+                e.stopPropagation()
+                toggleLyrics()
+              }}
+            >
+              <LyricsGlyph size={20} />
+            </button>
           )}
-        />
-      </button>
-      {details.nowPlayingControls && (
-        <div className="controls">
-          <button
-            type="button"
-            className="np-skip"
-            aria-label={text.previous}
-            disabled={!controls?.previous}
-            onClick={() => onControl('previous')}
-          >
-            <PreviousGlyph size={30} />
-          </button>
-          <button
-            type="button"
-            className="np-play"
-            aria-label={playing ? text.pause : text.play}
-            disabled={!controls?.playPause}
-            onClick={() => onControl('playPause')}
-          >
-            {playing ? <PauseGlyph size={34} /> : <PlayGlyph size={34} />}
-          </button>
-          <button
-            type="button"
-            className="np-skip"
-            aria-label={text.next}
-            disabled={!controls?.next}
-            onClick={() => onControl('next')}
-          >
-            <NextGlyph size={30} />
-          </button>
+        </div>
+        {details.nowPlayingControls && (!showingLyrics || splitSize) && (
+          <div className="controls">
+            <button
+              type="button"
+              className="np-skip"
+              aria-label={text.previous}
+              disabled={!controls?.previous}
+              onClick={() => onControl('previous')}
+            >
+              <PreviousGlyph size={30} />
+            </button>
+            <button
+              type="button"
+              className="np-play"
+              aria-label={playing ? text.pause : text.play}
+              disabled={!controls?.playPause}
+              onClick={() => onControl('playPause')}
+            >
+              {playing ? <PauseGlyph size={34} /> : <PlayGlyph size={34} />}
+            </button>
+            <button
+              type="button"
+              className="np-skip"
+              aria-label={text.next}
+              disabled={!controls?.next}
+              onClick={() => onControl('next')}
+            >
+              <NextGlyph size={30} />
+            </button>
+          </div>
+        )}
+      </div>
+      {showingLyrics && (
+        <div className="np-lyrics-pane">
+          <DashboardLyricsBody state={lyricsState} compact={!splitSize} />
         </div>
       )}
+    </article>
+  )
+}
+
+/**
+ * Dedicated standalone Dashboard Lyrics card: displays live synced lyrics (Spotify / Apple Music) or plain lyrics
+ * (YouTube Music) alongside the map. Automatically stays hidden for YouTube Video and local Player.
+ */
+export function LyricsWidget({ size = 'L' }: WidgetProps) {
+  const lyricsState = useDashboardLyrics(true)
+  const albumArt = useCabin((state) => state.albumArt)
+  const text = useText()
+  const cover = albumArt ? lyricsState.artwork : null
+  const ink = useWordsOver(cover, useLook().appearance, WIDGET_BACKDROPS)
+
+  if (!lyricsState.available) return null
+
+  const colorStyle = lyricsColorStyle(lyricsState)
+  const hasSpotifyColors = Boolean(lyricsState.lyrics?.colors)
+  const classes = ['widget', 'glass', 'lg-system', 'lyrics-widget', wordsClass(ink)]
+  if (hasSpotifyColors) classes.push('has-lyrics-colors')
+
+  return (
+    <article
+      className={classes.join(' ')}
+      data-size={size}
+      style={colorStyle}
+      aria-label={text.appleMusic.lyrics}
+    >
+      {!hasSpotifyColors && (
+        <Crossfade value={cover} className="lw-tint" render={(url) => url && <img src={url} alt="" aria-hidden />} />
+      )}
+      <button type="button" className="lw-head" onClick={lyricsState.onOpenApp}>
+        <span className="lw-art">
+          {cover ? (
+            <img src={cover} alt="" />
+          ) : (
+            <span className="art-placeholder" aria-hidden>
+              <NoteGlyph size={18} />
+            </span>
+          )}
+        </span>
+        <span className="lw-meta">
+          <span className="lw-title">{lyricsState.title}</span>
+          {lyricsState.artist && <span className="lw-artist">{lyricsState.artist}</span>}
+        </span>
+        <span className="lw-badge" aria-hidden>
+          <LyricsGlyph size={16} />
+        </span>
+      </button>
+      <div className="lw-body">
+        <DashboardLyricsBody state={lyricsState} compact={size === 'S' || size === 'M'} />
+      </div>
     </article>
   )
 }

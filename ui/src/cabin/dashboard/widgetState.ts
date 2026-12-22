@@ -7,6 +7,7 @@ import { useCabin, useLive } from '../state/store'
 import { useText } from '../state/text'
 import { destinationView } from './destination'
 import type { DashboardCardId } from './gridLayout'
+import { useHasDashboardLyrics } from './useDashboardLyrics'
 
 /* What the Dashboard's 6×4 grid shows, for the widgets (widgets.tsx) and the Dashboard itself. */
 
@@ -33,6 +34,8 @@ export function useActiveDashboardCards(): DashboardCardId[] {
   const hasDestination = useDestinationView() !== EMPTY
   const hasTelemetry = useLive((state) => state.telemetry !== null)
   const hasWeather = useLive((state) => state.weather !== null)
+  // Never show the standalone Lyrics card for YouTube Video (`showing === 'video'`), local Player, podcasts, or ads.
+  const hasLyricsSource = useHasDashboardLyrics()
   return useMemo(() => {
     const active: DashboardCardId[] = []
     if (widgets.nowPlaying) active.push('nowPlaying')
@@ -40,8 +43,20 @@ export function useActiveDashboardCards(): DashboardCardId[] {
     if (widgets.vehicle && hasTelemetry) active.push('vehicle')
     if (widgets.weather && hasWeather) active.push('weather')
     if (widgets.messages) active.push('messages')
+    if (widgets.lyrics && hasLyricsSource) active.push('lyrics')
     return active
-  }, [widgets.nowPlaying, widgets.destination, widgets.vehicle, widgets.weather, widgets.messages, hasDestination, hasTelemetry, hasWeather])
+  }, [
+    widgets.nowPlaying,
+    widgets.destination,
+    widgets.vehicle,
+    widgets.weather,
+    widgets.messages,
+    widgets.lyrics,
+    hasDestination,
+    hasTelemetry,
+    hasWeather,
+    hasLyricsSource,
+  ])
 }
 
 /** Whether any widget card is visible alongside the map (map not full 6×4 and at least one active card). */

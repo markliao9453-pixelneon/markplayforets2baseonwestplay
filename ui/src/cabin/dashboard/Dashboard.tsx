@@ -26,7 +26,14 @@ import {
 import { useMapGrown } from './idle'
 import { MapView } from './MapView'
 import { useActiveDashboardCards } from './widgetState'
-import { DestinationWidget, MessagesWidget, NowPlayingWidget, VehicleWidget, WeatherWidget } from './widgets'
+import {
+  DestinationWidget,
+  LyricsWidget,
+  MessagesWidget,
+  NowPlayingWidget,
+  VehicleWidget,
+  WeatherWidget,
+} from './widgets'
 import './dashboard.css'
 
 /** Must match --motion-duration in shell.css: how long the auto-expand transition takes. */
@@ -121,6 +128,7 @@ export function Dashboard() {
     vehicle: text.markplay.settings.vehicleWidget,
     weather: text.apps.weather,
     messages: text.apps.messages,
+    lyrics: text.appleMusic.lyrics,
   }
   const mapPresetLabels: Record<MapPreset, string> = {
     '4x4': '4×4',
@@ -442,7 +450,15 @@ export function Dashboard() {
             ) : (
               <article className="widget glass lg-system dash-placeholder" data-size={card.effectiveSize}>
                 <span className="dash-placeholder-name">{cardNames[card.id]}</span>
-                <span className="dash-placeholder-hint">{isZh ? '行車時自動顯示' : 'Shown while driving'}</span>
+                <span className="dash-placeholder-hint">
+                  {card.id === 'lyrics'
+                    ? isZh
+                      ? '播歌時自動顯示'
+                      : 'Shown when music plays'
+                    : isZh
+                      ? '行車時自動顯示'
+                      : 'Shown while driving'}
+                </span>
               </article>
             )}
 
@@ -515,5 +531,7 @@ function CardContent({ id, size }: { id: DashboardCardId; size: WidgetSize }) {
       return <WeatherWidget size={size} />
     case 'messages':
       return <MessagesWidget size={size} />
+    case 'lyrics':
+      return <LyricsWidget size={size} />
   }
 }

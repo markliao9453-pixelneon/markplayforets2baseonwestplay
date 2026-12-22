@@ -568,6 +568,7 @@ function DashboardPage() {
   const detailRows: { key: keyof CardDetailOptions; label: string }[] = [
     { key: 'nowPlayingControls', label: isZh ? '正在播放：播放控制鈕' : 'Now Playing: Playback Controls' },
     { key: 'nowPlayingArtist', label: isZh ? '正在播放：藝人名稱' : 'Now Playing: Artist Name' },
+    { key: 'nowPlayingLyrics', label: isZh ? '正在播放：動態歌詞' : 'Now Playing: Live Lyrics' },
     { key: 'destinationProgress', label: isZh ? '目的地：卡車進度條' : 'Destination: Progress Bar' },
     { key: 'destinationDeadline', label: isZh ? '目的地：交貨期限／剩餘時間' : 'Destination: Deadline & ETA' },
     { key: 'vehicleFuelBar', label: isZh ? '車輛狀態：油量條' : 'Vehicle Status: Fuel Bar' },

@@ -99,6 +99,7 @@ export const DASHBOARD_WIDGETS: readonly DashboardWidget[] = [
   'vehicle',
   'weather',
   'messages',
+  'lyrics',
 ]
 
 /**
@@ -241,6 +242,7 @@ const ALL_WIDGETS: Record<DashboardWidget, boolean> = {
   vehicle: true,
   weather: true,
   messages: true,
+  lyrics: false,
 }
 
 export const useCabin = create<CabinState>()(
@@ -473,7 +475,10 @@ function sanitize(stored: Partial<Persisted> | undefined): Partial<Persisted> {
   if (typeof stored.dashboardWidgets === 'object' && stored.dashboardWidgets !== null) {
     const widgets = stored.dashboardWidgets as Partial<Record<DashboardWidget, unknown>>
     result.dashboardWidgets = Object.fromEntries(
-      DASHBOARD_WIDGETS.map((widget) => [widget, widgets[widget] !== false]),
+      DASHBOARD_WIDGETS.map((widget) => [
+        widget,
+        typeof widgets[widget] === 'boolean' ? widgets[widget] : ALL_WIDGETS[widget],
+      ]),
     ) as Record<DashboardWidget, boolean>
   }
   if (stored.dashboardLayout !== undefined) {
