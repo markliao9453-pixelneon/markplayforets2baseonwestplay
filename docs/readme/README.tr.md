@@ -86,6 +86,7 @@
 
 ## Değişiklik Günlüğü
 
+- **v2.7.5 (2026-12-25)**: ana ekranda canlı şarkı sözleri (Spotify, Apple Music ve YouTube Music için `S`/`M` kartlarda geçiş düğmesi, `L`/`XL` kartlarda bölünmüş görünüm ve varsayılan olarak açık bağımsız Şarkı Sözleri kartı); fabrikasyon ekransız araçlar (ATS Road Trip vb.) için havalandırma ızgarası tablet tutucu (`toyac`, LHD/RHD ve otomatik eğim dengeleme); Volvo 9700 DD yolcu hoparlörleri 28 adet çift katlı düzene genişletildi.
 - **v2.7.4 (2026-12-21)**: Project Japan'da eksik yollar ve kavşaklar tamamen giderildi (`AEM!` ZIP ve `model1`/`model2` harita varlık paketi desteği); `ROAD_SIDE` tabelalarından gerçek sabit hız kameraları çıkarıldı (Project Japan'da 103, Avrupa'da 900+), varsayılan aşırı hız tekrar bip sesi kapatıldı ve dış kamerada sessize alındı; yeşil yükleme ve kırmızı boşaltma bayrakları eklendi.
 - **v2.7.3 (2026-12-21, 2.7.0 fix)**: Noel Winterland (`event2023`, ETS2 ve ATS) etkinlik haritası görünümü ve dönüş yönlendirmesi tamamen düzeltildi: `europe.external.sii`/`usa.external.sii` harici haritalarını algılar, yolları, 3B binaları ve noktaları saniyeler içinde üretir, ETS2/ATS klasörlerini ayırır, ATS DLC filtresinden korur ve Companion'da durumu gösterir.
 - **v2.7.2 (2026-12-21, 2.7.1 fix)**: araç algılama yalnızca profillerde etkin modlarla sınırlandırıldı, ön indeks ve materyal önbelleği eklendi (200+ modda birkaç saniye); `westplay.scs` bağlama önceliği MAN TGX 2020 Improved Dashboard uyumluluğu için `1.000.000`'a yükseltildi.

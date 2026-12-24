@@ -124,6 +124,11 @@ MarkPlay 介面與車機系統完整支援與 ETS2／ATS 同步的 **43 種語�
 
 > 完整歷史紀錄請見 [CHANGELOG.md](CHANGELOG.md) 或 [GitHub Releases](https://github.com/markliao9453-pixelneon/markplayforets2baseonwestplay/releases)。
 
+### v2.7.5（2026-12-25）
+- **首頁儀表板動態歌詞（內嵌／分割＋獨立歌詞小卡）**：支援 Spotify／Apple Music 同步滾動歌詞與 YouTube Music 歌詞，`S`／`M` 卡片右上角一鍵切換、`L`／`XL` 雙欄分割顯示，獨立歌詞小卡預設啟用。
+- **小車中控冷氣出風口平板支架**：新增 `toyac` 夾式出風口平板掛載（LHD／RHD 與自動傾角補償），支援 ATS Road Trip 經典車款與小車／卡車 MOD，不遮擋前擋視線。
+- **Volvo 9700 DD 客艙 28 顆雙層乘客喇叭**：補齊 14.3m 雙層巴士下層後段與上層全段頭頂喇叭（5 顆 → 28 顆），客艙音場與 MAN／Scania 同級。
+
 ### v2.7.4（2026-12-21）
 - **徹底修復 Project Japan 道路與路口破圖**：支援 `AEM!` 混淆 ZIP 與地圖資產包掛載，完整補回 `model1`／`model2` 數百個橋樑與交流道模型。
 - **真實固定測速照相桿擷取＋播報優化**：由 `ROAD_SIDE` 擷取日本（103 支）與歐美（900+ 支）真實測速點；預設關閉平常超速狂叫並於切至車外視角時立即靜音。

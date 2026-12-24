@@ -86,6 +86,7 @@
 
 ## Histórico de versões
 
+- **v2.7.5 (2026-12-25)**: letras ao vivo no painel principal (botão nos cartões `S`/`M`, visão dividida em `L`/`XL` para Spotify, Apple Music e YouTube Music e widget Letras ativo por padrão); suporte de tablet na saída de ar (`toyac`, LHD/RHD com nivelamento automático) para carros sem tela original (ATS Road Trip, etc.); alto-falantes de passageiros do Volvo 9700 DD ampliados para 28 unidades em dois andares.
 - **v2.7.4 (2026-12-21)**: corrigidas estradas e trevos ausentes no Project Japan (suporte a ZIPs `AEM!` e pacotes de assets `model1`/`model2`); extração real de radares fixos a partir de placas `ROAD_SIDE` (103 no Project Japan, 900+ na Europa), fim dos bipes repetitivos de excesso de velocidade e mudo na câmera externa; bandeiras verde de coleta e vermelha de entrega.
 - **v2.7.3 (2026-12-21, 2.7.0 fix)**: correção completa do mapa de evento natalino Winterland (`event2023`, ETS2 e ATS): detecta mapas externos em `europe.external.sii`/`usa.external.sii`, gera estradas, prédios 3D e empresas em segundos, separa pastas ETS2/ATS, evita filtragem de DLC no ATS e adiciona navegação curva a curva e status no Companion.
 - **v2.7.2 (2026-12-21, 2.7.1 fix)**: detecção automática restrita aos mods ativos nos perfis com pré-indexação e cache de materiais (poucos segundos mesmo com 200+ mods); prioridade de montagem do `westplay.scs` elevada para `1.000.000` para compatibilidade com Improved Dashboard (MAN TGX 2020).

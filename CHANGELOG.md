@@ -3,6 +3,35 @@
 What changed in each release of MarkPlay. The newest release's notes are what the app shows when it offers the
 update.
 
+## 2.7.5 (2026-12-25)
+### [zh-TW] 繁體中文
+- **首頁儀表板動態歌詞（正在播放內嵌／分割歌詞＋獨立歌詞小卡）**：
+  - 支援 Spotify、Apple Music 即時同步歌詞（點擊歌詞跳轉進度）與 YouTube Music 歌詞，並自動排除 YouTube 影片、Podcast 與廣告。
+  - 「正在播放」小卡於 `S`／`M` 尺寸新增右上角歌詞切換鈕，放大至 `L`／`XL` 自動呈現封面控制與動態歌詞雙欄分割畫面；獨立「歌詞」小卡預設啟用，播歌時自動顯示於首頁空位。
+- **無原生螢幕小車：中控冷氣出風口平板支架**：新增夾式出風口平板掛載（`toyac` 槽位，支援左右駕與自動傾角補償），涵蓋 ATS Road Trip 經典車款（Mustang、Crown Victoria、Charger、Viper 等）與具備出風口槽位的小車／卡車 MOD，螢幕比例自然不擋前擋視線。
+- **Volvo 9700 DD 客艙乘客喇叭升級為 28 顆雙層陣列**：保留原車實測下層前排 5 顆座標並補齊下層後段與上層全段頭頂喇叭（共 28 顆），客艙環繞音場與 MAN Lion's Coach／Scania Touring 同級。
+
+### [zh-CN] 简体中文
+- **首页仪表板动态歌词（正在播放内嵌／分割歌词＋独立歌词小卡）**：
+  - 支持 Spotify、Apple Music 实时同步歌词（点击歌词跳转进度）与 YouTube Music 歌词，并自动排除 YouTube 视频、播客与广告。
+  - 「正在播放」小卡在 `S`／`M` 尺寸新增右上角歌词切换按钮，放大至 `L`／`XL` 自动呈现封面控制与动态歌词双栏分割画面；独立「歌词」小卡默认启用，播歌时自动显示于首页空位。
+- **无原生屏幕小车：中控空调出风口平板支架**：新增夹式出风口平板挂载（`toyac` 槽位，支持左右舵与自动倾角补偿），覆盖 ATS Road Trip 经典车型（Mustang、Crown Victoria、Charger、Viper 等）与具备出风口槽位的小车／卡车 MOD，屏幕比例自然不遮挡前挡视线。
+- **Volvo 9700 DD 客舱乘客喇叭升级为 28 颗双层阵列**：保留原车实测下层前排 5 颗坐标并补齐下层后段与上层全段头顶喇叭（共 28 颗），客舱环绕声场与 MAN Lion's Coach／Scania Touring 同级。
+
+### [ja] 日本語
+- **ダッシュボードのリアルタイム歌詞表示（再生中カード内表示／分割表示＋独立歌詞ウィジェット）**：
+  - Spotify・Apple Music の同期歌詞（行タップでシーク対応）および YouTube Music 歌詞に対応し、YouTube 動画・ポッドキャスト・広告では自動的に非表示になります。
+  - 再生中カードの `S`／`M` サイズに右上トグルを追加し、`L`／`XL` ではアートワーク操作＋スクロール歌詞の 2 ペイン分割表示を標準有効化；独立「歌詞」ウィジェットも既定で有効となり、空きスロットへ自動表示されます。
+- **純正画面のない小型車向けエアコン吹き出し口タブレットマウント**：`toyac` スロット対応のクリップ式吹き出し口マウント（左右ハンドル・傾斜角自動補正対応）を追加し、ATS Road Trip のクラシックカー（Mustang、Crown Victoria、Charger、Viper 等）や対応 Mod 車でフロント視界を遮らず設置できます。
+- **Volvo 9700 DD の客室スピーカーを 28 基の 2 階建て配列へ拡張**：実測の下階前方 5 基を保持しつつ下階後方と 2 階全長の天井スピーカーを補完（計 28 基）し、MAN Lion's Coach／Scania Touring と同等の客室音響を実現しました。
+
+### [en] English
+- **Dashboard Live Lyrics (Now Playing Inline/Split Lyrics + Standalone Lyrics Card)**:
+  - Supports synced live lyrics with tap-to-seek for Spotify & Apple Music and lyrics for YouTube Music, automatically hidden for YouTube videos, podcasts, and ads.
+  - Adds a quick lyrics toggle button to `S`/`M` Now Playing cards and defaults `L`/`XL` Now Playing cards to a two-pane cover + scrolling lyrics layout; enables the standalone Lyrics widget by default so it automatically appears in open dashboard space while music plays.
+- **Air-Vent Center Console Tablet Mount for Screenless Cars**: Added a clip-on air-vent tablet mount (`toyac` slot, LHD/RHD with automatic vent pitch leveling) covering ATS Road Trip classic cars (Mustang, Crown Victoria, Charger, Viper, etc.) and vehicle mods without blocking the windshield.
+- **Expanded Volvo 9700 DD Passenger Speakers to a 28-Unit Double-Deck Array**: Kept all 5 measured front lower-deck units and completed both lower-deck rear and full-length upper-deck overhead speaker rows (28 units total), matching MAN Lion's Coach and Scania Touring cabin acoustics.
+
 ## 2.7.4 (2026-12-21)
 ### [zh-TW] 繁體中文
 - **徹底修復 Project Japan（日本地圖）道路與路口破圖**：支援標準檔尾 ZIP／`AEM!` 封包與地圖資產包（`prefab/`、`prefab2/`、`road_template/`）掛載，完整補回 `model1`／`model2` 內數百個日本橋樑、交流道與路口模型。
