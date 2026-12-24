@@ -293,5 +293,9 @@
 - **規劃方向**：
   - 偵測並一併建置活動 DLC 的獨立地圖檔（如 `map/winterland.mbd`、萬聖節活動 `.mbd`），並在玩家座標超出主地圖或進入活動地圖時動態切換對應地圖圖磚與投影設定。
 
-### 9.6 無原生中控／儀表螢幕小車：平板改裝於中控冷氣出風口位置（📌 待辦註記）
-- **需求**：針對部分沒有原生中控車機／數位儀表的小車（如 Road Trip DLC 經典老車與小車 Mod，例如 Mustang、Crown Victoria、Charger、Viper 等），下次調整 `crates/setup/src/tablet.rs` 的平板掛載位置／支架偏移，將 MarkPlay 平板安裝於**中控台冷氣出風口**附近（夾式出風口支架定位，不遮擋前擋視線，視角更自然）。
+### 9.6 無原生中控／儀表螢幕小車：平板改裝於中控冷氣出風口位置（✅ 已實作）
+- **需求**：針對部分沒有原生中控車機／數位儀表的小車（如 Road Trip DLC 經典老車與小車 Mod，例如 Mustang、Crown Victoria、Charger、Viper 等），調整 `crates/setup/src/tablet.rs` 的平板掛載位置／支架偏移，將 MarkPlay 平板安裝於**中控台冷氣出風口**附近（夾式出風口支架定位，不遮擋前擋視線，視角更自然）。
+- **實作摘要**：
+  - 新增 `Slot::AirVent`（掛載於冷氣出風口芳香劑槽位 `toyac`，自動涵蓋所有 ATS Road Trip 小車、`def/vehicle/car/` 與具備 `toyac` 的小車／卡車 Mod，同時提供 LHD／RHD 雙版本）。
+  - 建構 3D 雙爪出風口夾具＋止滑底座＋短支撐臂＋球頭背座＋VESA 背板（`Origin::AirVent`），平板縮放為 78%（約 8.3 吋中控螢幕比例）、仰角 10°、朝駕駛偏轉 15°、抬高 1.5 cm 並前伸 9.0 cm，避開 Mustang 儀表上簷與 Crown Victoria 下方斜面中控且不遮擋前擋視線。
+  - 新增 `vent_pitches()` 自動讀取各車內裝 `.pmg` 之 `toyac` 掛點傾角並以 2° 分桶補償（確保斜度差異大的各車款螢幕都保持水平且共用精簡模型數量），並於 `tablet::current()` 驗證以自動觸發舊版 `westplay.scs` 重建。

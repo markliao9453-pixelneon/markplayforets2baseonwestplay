@@ -207,7 +207,8 @@ pub const ATS_TRUCKS: &[Truck] = &[
     Truck { id: "peterbilt-579", name: "Peterbilt 579", source: Source::Game("peterbilt.579"), layout: Some("generic") },
     // The Road Trip Ford DLC's cars (`dlc_rt_ford.scs`): the F-150's and the Bronco's own 12" screens are WestPlay's
     // directly (preserving their parking cameras); the Crown Victoria (a 256 x 256 cluster window only) and the Mustang
-    // (no screen) use the tablet, on their hanging items or the windscreen's suction mount (`set_lglass`).
+    // (no screen) use the tablet, on their air-vent mount (`toyac`), windscreen suction mount (`set_lglass`), or hanging
+    // items (`toyhang`).
     Truck {
         id: "ford-f150-2023",
         name: "Ford F-150 (2023)",
@@ -234,7 +235,7 @@ pub const ATS_TRUCKS: &[Truck] = &[
     },
     // The Road Trip Dodge / Ram DLC's cars (`dlc_rt_dodge.scs`): the Challenger's and Ram 1500's own screens are
     // WestPlay's directly (preserving their parking cameras); the Charger (1970) and Viper GTS (2002) use the
-    // tablet, on their hanging items or the windscreen's suction mount (`set_lglass`).
+    // tablet, on their air-vent mount (`toyac`), windscreen suction mount (`set_lglass`), or hanging items (`toyhang`).
     Truck {
         id: "dodge-challenger-2023",
         name: "Dodge Challenger SRT (2023)",

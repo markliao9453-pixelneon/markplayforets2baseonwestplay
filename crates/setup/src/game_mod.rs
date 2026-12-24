@@ -364,10 +364,12 @@ pub fn build_with_discovery(
                     own.into_iter().chain(mod_trucks.iter().cloned()).collect();
                 all.into_iter().collect::<Vec<_>>()
             });
-            // Each truck's hanging point's pitch, from its interiors in the game (a mod truck's aren't there: none).
+            // Each vehicle's hanging (`toyhang`) and air-vent (`toyac`) locator pitches from its interiors in the
+            // game (a mod vehicle's aren't there: none, defaulting to 0°).
             let made = trucks.and_then(|trucks| {
                 let pitches = crate::tablet::hanging_pitches(game, &trucks);
-                crate::tablet::files(&trucks, &pitches, &screen, ScreenLayout::texture_height(index))
+                let vents = crate::tablet::vent_pitches(game, &trucks);
+                crate::tablet::files(&trucks, &pitches, &vents, &screen, ScreenLayout::texture_height(index))
             });
             match made {
                 Ok(tablet) => {

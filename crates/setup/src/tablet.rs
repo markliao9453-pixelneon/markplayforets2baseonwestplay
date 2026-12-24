@@ -63,6 +63,9 @@ const ON_CONSOLE_RHD: &str = "westplay_tablet_din_rhd";
 /// The one on a windscreen suction mount (`set_lglass`, LHD / RHD).
 const ON_GLASS: &str = "westplay_tablet_glass";
 const ON_GLASS_RHD: &str = "westplay_tablet_glass_rhd";
+/// The one on a center-console air-vent clip mount (`toyac`, LHD / RHD).
+const ON_VENT: &str = "westplay_tablet_vent";
+const ON_VENT_RHD: &str = "westplay_tablet_vent_rhd";
 /// Its hookup, beside the game's (`def/vehicle/addon_hookup_storage.sii` asks mods for a file of their own so named).
 const HOOKUPS: &str = "def/vehicle/addon_hookup_storage.westplay.sii";
 /// Its accessory's name, the first of its unit name's parts: each a token, 12 characters at the most (the game
@@ -90,11 +93,23 @@ pub enum Slot {
     /// Road Trip cars (1967 Mustang, Crown Victoria) and any truck or mod truck with no factory screen or dashboard
     /// red dots.
     Windshield,
+    /// A vehicle's center-console air-vent air-freshener slot (`toyac`): a compact ~8.3" tablet on a two-prong
+    /// vent clip and angled arm, positioned cleanly in front of the center console below the dashboard brow so
+    /// classic cars (1967 Mustang, Crown Victoria, 1970 Charger, Viper GTS) and small car mods keep an
+    /// unobstructed windscreen sightline.
+    AirVent,
 }
 
 impl Slot {
-    const ALL: [Self; 6] =
-        [Self::Hanging, Self::DashboardSet, Self::Tablet, Self::DinCaseL, Self::DinCaseR, Self::Windshield];
+    const ALL: [Self; 7] = [
+        Self::Hanging,
+        Self::DashboardSet,
+        Self::Tablet,
+        Self::DinCaseL,
+        Self::DinCaseR,
+        Self::Windshield,
+        Self::AirVent,
+    ];
 
     /// Its folder among a vehicle's accessories, its definitions' units' last part.
     pub fn folder(self) -> &'static str {
@@ -105,6 +120,7 @@ impl Slot {
             Self::DinCaseL => "din_casel",
             Self::DinCaseR => "din_caser",
             Self::Windshield => "set_lglass",
+            Self::AirVent => "toyac",
         }
     }
 }
@@ -229,6 +245,23 @@ const GLASS_BACK: f32 = 0.095;
 /// The suction cup on the glass: half its width (square) and its thickness.
 const CUP_HALF: f32 = 0.020;
 const CUP_THICK: f32 = 0.008;
+/// Center-console air-vent clip mount (`toyac`, unturned like `set_dashbrd` / `set_lglass`, with per-vehicle
+/// locator pitch compensated by [`vent_pitches`]): scaled to 78% (~8.3" compact car infotainment display,
+/// 19.3 x 13.9 cm), tilted back 10° and angled ±15° toward the driver, lifted slightly above the vent centre
+/// (`VENT_LIFT`) and held proud of overhanging dash brows and sloped consoles (`VENT_OUT`) on a two-prong vent
+/// clip, collar, slim arm, rear joint boss, and VESA backing plate.
+const VENT_TURN: f32 = 15.0;
+const ON_VENT_TURN: f32 = 180.0 + VENT_TURN;
+const ON_VENT_TURN_RHD: f32 = 180.0 - VENT_TURN;
+const VENT_SCALE: f32 = 0.78;
+const VENT_TILT: f32 = 10.0;
+const VENT_LIFT: f32 = 0.015;
+const VENT_OUT: f32 = 0.090;
+/// How far the two clip prongs reach into the air-vent louver (`-z`) and how thick the face collar is (`+z`).
+const VENT_CLIP_IN: f32 = 0.012;
+const VENT_COLLAR_OUT: f32 = 0.010;
+/// Maximum compensated `toyac` pitch magnitude (degrees); all stock cars and trucks fall within -35°..0°.
+const VENT_MAX_PITCH: i32 = 44;
 
 /// Horizontal offset in model space for a 180°-Y DIN locator (`-CONSOLE_SHIFT` moves right / +x_cab toward an RHD
 /// driver; `+CONSOLE_SHIFT` moves left / -x_cab toward an LHD driver).
@@ -262,6 +295,12 @@ enum Origin {
     /// back [`GLASS_TILT`], turned round and toward the driver ([`ON_GLASS_TURN`] for LHD, [`ON_GLASS_TURN_RHD`]
     /// for RHD), hung below and behind the cup on its arm.
     Suction(f32),
+    /// On a vehicle's center-console air-vent clip (`toyac`, unturned, pitched by `level` degrees in the interior
+    /// model): the tablet scaled to [`VENT_SCALE`], tilted back [`VENT_TILT`], turned toward the driver
+    /// ([`ON_VENT_TURN`] for LHD, [`ON_VENT_TURN_RHD`] for RHD), held upright in cab space by undoing `level` so
+    /// its top edge stays horizontal across sloped dashboards, connected to the vent blades by a two-prong clip
+    /// and arm.
+    AirVent { level: f32, turn: f32 },
 }
 
 /// A hanging tablet's turn: toward the driver about its upright (`turn`), then the hanging point's pitch (`level`)
@@ -303,12 +342,14 @@ const PIECE_COLOURS: usize = 19;
 const PIECE_INDEX_AT: usize = 24;
 
 /// The tablet's files, for `spots` (the trucks' slots for it: [`trucks`], the game's and its mods'): its models
-/// (standing, and hanging for each truck's hanging point's pitch in `pitches`: [`hanging_pitches`], none for a
-/// truck not in it), materials and texture, its icon, and each spot's accessory. `screen_texture` is the `tablet`
-/// layout's texture object (a game path), `texture_height` its texture's height.
+/// (standing, hanging for each truck's hanging point's pitch in `pitches`: [`hanging_pitches`], and air-vent
+/// mounted for each vehicle's `toyac` pitch in `vent_pitches`: [`vent_pitches`], none for a vehicle not in them),
+/// materials and texture, its icon, and each spot's accessory. `screen_texture` is the `tablet` layout's texture
+/// object (a game path), `texture_height` its texture's height.
 pub fn files(
     spots: &[Spot],
     pitches: &BTreeMap<String, f32>,
+    vent_pitches: &BTreeMap<String, f32>,
     screen_texture: &str,
     texture_height: u32,
 ) -> Result<Vec<(String, Vec<u8>)>, String> {
@@ -316,8 +357,15 @@ pub fn files(
         return Err("no truck with hanging items or dashboard sets".into());
     }
     let tenths = |truck: &str| pitches.get(truck).map_or(0, |pitch| (pitch * 10.0).round() as i32);
+    let vent_deg = |truck: &str| vent_pitches.get(truck).map_or(0, |&pitch| vent_pitch_bucket(pitch));
     let hanging: BTreeSet<i32> =
         spots.iter().filter(|spot| spot.slot == Slot::Hanging).map(|spot| tenths(&spot.truck)).collect();
+    let vents: BTreeSet<i32> = spots
+        .iter()
+        .filter(|spot| spot.slot == Slot::AirVent)
+        .map(|spot| vent_deg(&spot.truck))
+        .filter(|&deg| deg != 0)
+        .collect();
     let mut files = vec![
         (format!("{DIR}/{NAME}.pmg"), model(texture_height, Origin::Base(ON_A_SET))?),
         (format!("{DIR}/{NAME}.pmd"), descriptor()?),
@@ -335,6 +383,13 @@ pub fn files(
         (format!("{DIR}/{ON_GLASS}.pmd"), descriptor()?),
         (format!("{DIR}/{ON_GLASS_RHD}.pmg"), model(texture_height, Origin::Suction(ON_GLASS_TURN_RHD))?),
         (format!("{DIR}/{ON_GLASS_RHD}.pmd"), descriptor()?),
+        (format!("{DIR}/{ON_VENT}.pmg"), model(texture_height, Origin::AirVent { level: 0.0, turn: ON_VENT_TURN })?),
+        (format!("{DIR}/{ON_VENT}.pmd"), descriptor()?),
+        (
+            format!("{DIR}/{ON_VENT_RHD}.pmg"),
+            model(texture_height, Origin::AirVent { level: 0.0, turn: ON_VENT_TURN_RHD })?,
+        ),
+        (format!("{DIR}/{ON_VENT_RHD}.pmd"), descriptor()?),
         (HOOKUPS.to_owned(), hookup().into_bytes()),
         (format!("{DIR}/body.mat"), body_material().into_bytes()),
         (format!("{DIR}/screen.mat"), screen_material(screen_texture).into_bytes()),
@@ -353,6 +408,21 @@ pub fn files(
         files.push((format!("{DIR}/{rhd}.pmg"), model(texture_height, Origin::Top { level, turn: -TOWARD_DRIVER })?));
         files.push((format!("{DIR}/{rhd}.pmd"), descriptor()?));
     }
+    for &deg in &vents {
+        let level = deg as f32;
+        let lhd = vent_model(ON_VENT, deg);
+        files.push((
+            format!("{DIR}/{lhd}.pmg"),
+            model(texture_height, Origin::AirVent { level, turn: ON_VENT_TURN })?,
+        ));
+        files.push((format!("{DIR}/{lhd}.pmd"), descriptor()?));
+        let rhd = vent_model(ON_VENT_RHD, deg);
+        files.push((
+            format!("{DIR}/{rhd}.pmg"),
+            model(texture_height, Origin::AirVent { level, turn: ON_VENT_TURN_RHD })?,
+        ));
+        files.push((format!("{DIR}/{rhd}.pmd"), descriptor()?));
+    }
     for spot in spots.iter().filter(|spot| !vehicle_apart(&spot.truck)) {
         let (lhd_model, rhd_model) = match spot.slot {
             Slot::Hanging => {
@@ -363,6 +433,10 @@ pub fn files(
             Slot::Tablet => (ON_SLOT.to_owned(), ON_SLOT_RHD.to_owned()),
             Slot::DinCaseL | Slot::DinCaseR => (ON_CONSOLE.to_owned(), ON_CONSOLE_RHD.to_owned()),
             Slot::Windshield => (ON_GLASS.to_owned(), ON_GLASS_RHD.to_owned()),
+            Slot::AirVent => {
+                let deg = vent_deg(&spot.truck);
+                (vent_model(ON_VENT, deg), vent_model(ON_VENT_RHD, deg))
+            }
         };
         files.push((definition_path(spot), accessory(spot, UNIT, "MarkPlay tablet (LHD)", &lhd_model).into_bytes()));
         files.push((
@@ -377,6 +451,23 @@ pub fn files(
 /// the pitch (`_p80`: 8 degrees up, `_m34`: 3.4 down).
 fn hanging_model(base: &str, tenths: i32) -> String {
     match tenths {
+        0 => base.to_owned(),
+        up if up > 0 => format!("{base}_p{up}"),
+        down => format!("{base}_m{}", -down),
+    }
+}
+
+/// Quantizes a `toyac` locator pitch (degrees) into 2-degree buckets clamped to `±VENT_MAX_PITCH` so vehicles
+/// with nearly identical vent angles (e.g. Mustang -26.7° and Crown Victoria -26.8°) share one `.pmg` model
+/// while staying within 1° of dead-level.
+fn vent_pitch_bucket(pitch: f32) -> i32 {
+    (((pitch / 2.0).round() as i32) * 2).clamp(-VENT_MAX_PITCH, VENT_MAX_PITCH)
+}
+
+/// The air-vent tablet's model for a `toyac` locator pitched `degrees` (2° bucket): `<base>`, or with `_p14` /
+/// `_m26`.
+fn vent_model(base: &str, degrees: i32) -> String {
+    match degrees {
         0 => base.to_owned(),
         up if up > 0 => format!("{base}_p{up}"),
         down => format!("{base}_m{}", -down),
@@ -419,14 +510,25 @@ fn locator_matches_slot(name: &str, slot: Slot) -> bool {
 /// the `toyhang` locator of its interiors' models (the pitch most of them have; the game's trucks' interiors
 /// all agree). A truck whose interiors `files` hasn't, or none of which has the locator, isn't in it.
 pub fn hanging_pitches(files: &GameFiles, spots: &[Spot]) -> BTreeMap<String, f32> {
+    slot_pitches(files, spots, Slot::Hanging)
+}
+
+/// Each of `spots`' air-vent vehicles' `toyac` locator pitch (degrees, its front `-z` up; typically `-6°` to
+/// `-35°` on sloped dashboards), read from `files`. Used by [`files`] to keep the vent-mounted tablet upright
+/// and level horizontally in the cab.
+pub fn vent_pitches(files: &GameFiles, spots: &[Spot]) -> BTreeMap<String, f32> {
+    slot_pitches(files, spots, Slot::AirVent)
+}
+
+fn slot_pitches(files: &GameFiles, spots: &[Spot], slot: Slot) -> BTreeMap<String, f32> {
     let mut pitches = BTreeMap::new();
-    for spot in spots.iter().filter(|spot| spot.slot == Slot::Hanging) {
+    for spot in spots.iter().filter(|spot| spot.slot == slot) {
         let mut counts: BTreeMap<i32, usize> = BTreeMap::new();
         for path in interior_models(files, &spot.dir()) {
             let Some(pmg) = files.read(&path).ok().flatten() else { continue };
             let Some(locators) = buildings::model_locators(&pmg) else { continue };
-            if let Some(hang) = locators.iter().find(|locator| locator_matches_slot(&locator.name, Slot::Hanging)) {
-                *counts.entry((pitch_of(hang.rotation) * 10.0).round() as i32).or_default() += 1;
+            if let Some(loc) = locators.iter().find(|locator| locator_matches_slot(&locator.name, slot)) {
+                *counts.entry((pitch_of(loc.rotation) * 10.0).round() as i32).or_default() += 1;
             }
         }
         if let Some((&tenths, _)) = counts.iter().max_by_key(|(_, count)| **count) {
@@ -617,7 +719,8 @@ pub fn trucks_in_mod(path: &Path) -> Vec<Spot> {
 }
 
 /// Whether the tablet assets in a built mod (`westplay.scs`) are up to date (including the RHD models/hookup,
-/// compact DIN console models, the windscreen suction models, and the 256 x 64 shop icon).
+/// compact DIN console models, windscreen suction models, center-console air-vent clip models, and the 256 x 64
+/// shop icon).
 pub fn current(path: &Path) -> bool {
     let Ok(archive) = Archive::open(path) else { return false };
     let files = GameFiles::new(vec![Mount::Archive(archive)]);
@@ -627,6 +730,8 @@ pub fn current(path: &Path) -> bool {
         && files.read(&format!("{DIR}/{ON_CONSOLE_RHD}.pmd")).ok().flatten().is_some()
         && files.read(&format!("{DIR}/{ON_GLASS}.pmd")).ok().flatten().is_some()
         && files.read(&format!("{DIR}/{ON_GLASS_RHD}.pmd")).ok().flatten().is_some()
+        && files.read(&format!("{DIR}/{ON_VENT}.pmd")).ok().flatten().is_some()
+        && files.read(&format!("{DIR}/{ON_VENT_RHD}.pmd")).ok().flatten().is_some()
         && files
             .read(HOOKUPS)
             .ok()
@@ -644,12 +749,18 @@ pub fn current(path: &Path) -> bool {
         .flatten()
         .and_then(|pmg| buildings::model_box(&pmg))
         .is_some_and(|b| b.min[1] > -0.03 && b.max[1] > 0.13);
+    let vent_ok = files
+        .read(&format!("{DIR}/{ON_VENT_RHD}.pmg"))
+        .ok()
+        .flatten()
+        .and_then(|pmg| buildings::model_box(&pmg))
+        .is_some_and(|b| b.min[2] < -0.01 && b.max[2] > VENT_OUT);
     let icon_ok = files
         .read(&format!("{ICON_DIR}/{NAME}.dds"))
         .ok()
         .flatten()
         .is_some_and(|dds| word(&dds, 3) == Ok(ICON_HEIGHT) && word(&dds, 4) == Ok(ICON_WIDTH));
-    has_models && din_ok && glass_ok && icon_ok
+    has_models && din_ok && glass_ok && vent_ok && icon_ok
 }
 
 /// A spot's tablet, as the game's dashboard sets are defined (`dashbrd_set1.daf.xf_euro6.set_dashbrd`): a part
@@ -949,6 +1060,56 @@ fn suction_mount(body: &Piece, back: f32, turn: f32) -> Result<Piece, String> {
     blocks(body, &boxes, |v| v)
 }
 
+/// Center-console air-vent clip mount (`toyac`): two horizontal clip prongs gripping a vent louver (`z < 0`)
+/// and a slim face collar (`z = 0..VENT_COLLAR_OUT`) in locator-local space so they sit flush on the sloped
+/// vent grille, connected by an angled arm to a tablet-aligned rear joint boss and VESA backing plate whose
+/// orientation compensates the vent locator's pitch (`level`), keeping every mount vertex strictly behind the
+/// tablet's back.
+fn vent_mount(body: &Piece, back: f32, level: f32, turn: f32) -> Result<Piece, String> {
+    let identity = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]];
+    let rot = |v: [f32; 3]| rotate_x(rotate_y(rotate_x(v, VENT_TILT), turn), -level);
+    let place = |v: [f32; 3]| {
+        let r = rotate_y(rotate_x(v, VENT_TILT), turn);
+        rotate_x([r[0], r[1] + VENT_LIFT, r[2] + VENT_OUT], -level)
+    };
+    let back_scaled = back * VENT_SCALE;
+    let plate_thick = 0.005;
+    let boss_thick = 0.010;
+    let plate_z = back_scaled + 0.001 + plate_thick / 2.0;
+    let plate_back_z = back_scaled + 0.001 + plate_thick;
+    let plate_axes = [rot([1.0, 0.0, 0.0]), rot([0.0, 1.0, 0.0]), rot([0.0, 0.0, 1.0])];
+    let plate_centre = place([0.0, 0.0, plate_z]);
+    let boss_centre = place([0.0, 0.0, plate_back_z + boss_thick / 2.0]);
+    let from = [0.0, 0.0, VENT_COLLAR_OUT];
+    let to = place([0.0, 0.0, plate_back_z + boss_thick]);
+    let along_raw = [0, 1, 2].map(|k| to[k] - from[k]);
+    let length = (0..3).map(|k| along_raw[k] * along_raw[k]).sum::<f32>().sqrt();
+    if length < 0.01 {
+        return Err("the air-vent mount's arm has no length".into());
+    }
+    let along = along_raw.map(|v| v / length);
+    let u_raw = cross([0.0, 1.0, 0.0], along);
+    let u_len = (0..3).map(|k| u_raw[k] * u_raw[k]).sum::<f32>().sqrt();
+    if u_len < 1e-3 {
+        return Err("the air-vent mount's arm is upright".into());
+    }
+    let u = u_raw.map(|v| v / u_len);
+    let v = cross(along, u);
+    let arm_centre = [0, 1, 2].map(|k| (from[k] + to[k]) / 2.0);
+    let boxes: [Block; 6] = [
+        // Upper and lower clip prongs gripping a horizontal vent slat.
+        ([0.0, 0.0045, -VENT_CLIP_IN / 2.0], identity, [0.011, 0.002, VENT_CLIP_IN / 2.0]),
+        ([0.0, -0.0045, -VENT_CLIP_IN / 2.0], identity, [0.011, 0.002, VENT_CLIP_IN / 2.0]),
+        // Vent face collar flush against z = 0.
+        ([0.0, 0.0, VENT_COLLAR_OUT / 2.0], identity, [0.016, 0.013, VENT_COLLAR_OUT / 2.0]),
+        // Support arm, rear ball-joint boss, and slim VESA backing plate.
+        (arm_centre, [u, v, along], [0.008, 0.008, length / 2.0]),
+        (boss_centre, plate_axes, [0.014, 0.012, boss_thick / 2.0]),
+        (plate_centre, plate_axes, [0.034, 0.024, plate_thick / 2.0]),
+    ];
+    blocks(body, &boxes, |v| v)
+}
+
 /// A box: its centre, three axes (each the cross of the two before it), half its size along each.
 type Block = ([f32; 3], [[f32; 3]; 3], [f32; 3]);
 
@@ -1025,7 +1186,7 @@ fn model(texture_height: u32, origin: Origin) -> Result<Vec<u8>, String> {
     let height = match origin {
         Origin::Base(_) => low[1],
         Origin::Top { .. } => high[1] + HANG_DROP,
-        Origin::Console(_) | Origin::Suction(_) => (low[1] + high[1]) / 2.0,
+        Origin::Console(_) | Origin::Suction(_) | Origin::AirVent { .. } => (low[1] + high[1]) / 2.0,
     };
     let centre = [(low[0] + high[0]) / 2.0, height, (low[2] + high[2]) / 2.0];
     // Its back: the furthest of the body's points from the glass, the camera's bump left out.
@@ -1055,6 +1216,12 @@ fn model(texture_height: u32, origin: Origin) -> Result<Vec<u8>, String> {
             let p = if direction { p } else { p.map(|v| v * GLASS_SCALE) };
             let p = rotate_y(rotate_x(p, GLASS_TILT), turn);
             if direction { p } else { [p[0] + inward, p[1] + GLASS_LIFT, p[2] + GLASS_BACK] }
+        }
+        Origin::AirVent { level, turn } => {
+            let p = if direction { p } else { p.map(|v| v * VENT_SCALE) };
+            let r = rotate_y(rotate_x(p, VENT_TILT), turn);
+            let p = if direction { r } else { [r[0], r[1] + VENT_LIFT, r[2] + VENT_OUT] };
+            rotate_x(p, -level)
         }
     };
     // The texture's rows as its coordinate counts them: from its first (0) down to its last (1).
@@ -1086,6 +1253,7 @@ fn model(texture_height: u32, origin: Origin) -> Result<Vec<u8>, String> {
         Origin::Top { level, turn } => mount(&pieces[0], low[2] - centre[2], back - centre[2], level, turn)?,
         Origin::Console(turn) => console_mount(&pieces[0], back - centre[2], turn)?,
         Origin::Suction(turn) => suction_mount(&pieces[0], back - centre[2], turn)?,
+        Origin::AirVent { level, turn } => vent_mount(&pieces[0], back - centre[2], level, turn)?,
     };
     pieces.push(added);
     for piece in &mut pieces {
@@ -1416,6 +1584,10 @@ mod tests {
         assert!(locator_matches_slot("din_caser_0", Slot::DinCaseR));
         assert!(locator_matches_slot("set_lglass", Slot::Windshield));
         assert!(locator_matches_slot("set_lglass_0", Slot::Windshield));
+        assert!(locator_matches_slot("toyac", Slot::AirVent));
+        assert!(locator_matches_slot("toyac_0", Slot::AirVent));
+        assert!(locator_matches_slot("toyac1", Slot::AirVent));
+        assert!(!locator_matches_slot("toyac_big", Slot::AirVent));
         assert!(!locator_matches_slot("set_glass", Slot::Windshield));
         assert!(!locator_matches_slot("set_lglass_big", Slot::Windshield));
         assert!(!locator_matches_slot("din_case", Slot::DinCaseL));
@@ -1514,6 +1686,81 @@ mod tests {
                 normal[2] > 0.5 && (turned - TOWARD_DRIVER).abs() < 3.0 && normal[1] > 0.15,
                 "turn={turn}: {normal:?}"
             );
+        }
+    }
+
+    #[test]
+    fn air_vent_tablet_is_leveled_clear_of_mount_and_angled_for_lhd_and_rhd() {
+        let body = source_piece(BODY).unwrap();
+        let (low, high) = piece_box(&body).unwrap();
+        let centre_z = (low[2] + high[2]) / 2.0;
+        let back = body
+            .vertices
+            .chunks_exact(36)
+            .filter_map(|v| float(v, 8).ok())
+            .filter(|&z| z < low[2] + CAMERA_FROM)
+            .fold(low[2], f32::max)
+            - centre_z;
+        let back_scaled = back * VENT_SCALE;
+
+        // Real `toyac` quaternions from ATS Road Trip cars (1967 Mustang, 1970 Charger, 2002 Viper) plus flat 0°
+        // and steep truck vent (-33.4°): undoing the locator's pitch keeps the tablet upright and level in cab space.
+        let cases = [
+            ([1.0, 0.0, 0.0, 0.0], 0.0f32),
+            ([0.9922, -0.1246, 0.0, 0.0], -14.3f32),
+            ([0.9852, -0.1713, 0.0, 0.0], -19.7f32),
+            ([0.9730, -0.2308, 0.0, 0.0], -26.7f32),
+            ([0.9578, -0.2874, 0.0, 0.0], -33.4f32),
+        ];
+        for (rotation, expected_pitch) in cases {
+            let measured = pitch_of(rotation);
+            assert!((measured - expected_pitch).abs() < 0.2, "measured={measured} expected={expected_pitch}");
+            let level = vent_pitch_bucket(measured) as f32;
+            for (turn, expect_x_pos) in [(ON_VENT_TURN, false), (ON_VENT_TURN_RHD, true)] {
+                let pmg = model(HEIGHT, Origin::AirVent { level, turn }).unwrap();
+                assert_eq!(word(&pmg, PIECES).unwrap(), 3);
+                assert_eq!(
+                    buildings::model_triangles(&pmg).unwrap().len(),
+                    triangles(BODY) + triangles(SCREEN) + 6 * 12
+                );
+                let (least, most) = extent(&pmg);
+                // Clip prongs reach into the vent grille (`-VENT_CLIP_IN`).
+                assert!((least[2] + VENT_CLIP_IN).abs() < 1e-4, "prongs missing at z<0: {least:?}");
+                assert!(most[2] > 0.04, "tablet should stand proud of vent: {most:?}");
+
+                // Every mount vertex must remain strictly behind the tablet's back plane in tablet-local space.
+                let mount_at = word(&pmg, PIECES_AT).unwrap() as usize + 2 * PIECE_SIZE;
+                let mount_pos = word(&pmg[mount_at..], PIECE_POSITIONS).unwrap() as usize;
+                let mount_count = word(&pmg[mount_at..], PIECE_VERTICES).unwrap() as usize;
+                for i in 0..mount_count {
+                    let p = [0, 1, 2].map(|k| float(&pmg, mount_pos + i * 36 + k * 4).unwrap());
+                    let cab_rel = rotate_x(p, level);
+                    let local = rotate_x(
+                        rotate_y([cab_rel[0], cab_rel[1] - VENT_LIFT, cab_rel[2] - VENT_OUT], -turn),
+                        -VENT_TILT,
+                    );
+                    assert!(
+                        local[2] > back_scaled,
+                        "vent mount vertex {i} clipped tablet back at pitch={level}: {local:?} <= {back_scaled}"
+                    );
+                }
+
+                // After the game applies the `toyac` locator's rotation, the screen faces back into the cab, tilted
+                // up ~VENT_TILT and angled ±VENT_TURN toward the driver with a level horizontal top edge.
+                let at = word(&pmg, PIECES_AT).unwrap() as usize + PIECE_SIZE;
+                let normals = word(&pmg[at..], PIECE_NORMALS).unwrap() as usize;
+                let local_normal = [0, 1, 2].map(|k| float(&pmg, normals + k * 4).unwrap());
+                let cab_normal = locator_turn(rotation, local_normal);
+                let signed_x = if expect_x_pos { cab_normal[0] } else { -cab_normal[0] };
+                let yaw_deg = signed_x.atan2(cab_normal[2]).to_degrees();
+                let tilt_deg = cab_normal[1].clamp(-1.0, 1.0).asin().to_degrees();
+                assert!(
+                    cab_normal[2] > 0.85
+                        && (yaw_deg - VENT_TURN).abs() < 2.5
+                        && (tilt_deg - VENT_TILT).abs() < 2.0,
+                    "pitch={expected_pitch} turn={turn}: cab_normal={cab_normal:?} yaw={yaw_deg:.1} tilt={tilt_deg:.1}"
+                );
+            }
         }
     }
 
@@ -1634,7 +1881,8 @@ mod tests {
             ]
         );
         let pitches = BTreeMap::from([("daf.xf".to_owned(), -5.0)]);
-        let files = files(&spots, &pitches, "/material/ui/westplay/screen_tablet.tobj", HEIGHT).unwrap();
+        let files =
+            files(&spots, &pitches, &BTreeMap::new(), "/material/ui/westplay/screen_tablet.tobj", HEIGHT).unwrap();
         let defs: Vec<&str> =
             files.iter().map(|(path, _)| path.as_str()).filter(|path| path.starts_with("def/")).collect();
         assert_eq!(
@@ -1703,6 +1951,8 @@ mod tests {
             "westplay_tablet_din_rhd",
             "westplay_tablet_glass",
             "westplay_tablet_glass_rhd",
+            "westplay_tablet_vent",
+            "westplay_tablet_vent_rhd",
             "westplay_tablet_hang",
             "westplay_tablet_hang_rhd",
             "westplay_tablet_hang_m50",
@@ -1801,8 +2051,14 @@ mod tests {
         let hanging = |trucks: &[&str]| trucks.iter().map(|truck| Spot::new(truck, Slot::Hanging)).collect::<Vec<_>>();
         assert_eq!(mod_trucks, hanging(&["daf.xf", "hw.actros_l", "jasper.daf_2021"]));
         // Their vehicles left out where the accessories are written too, whatever list they come in by.
-        let given =
-            files(&hanging(&[&first, &second, "daf.xf", "setradt531"]), &BTreeMap::new(), "/s.tobj", HEIGHT).unwrap();
+        let given = files(
+            &hanging(&[&first, &second, "daf.xf", "setradt531"]),
+            &BTreeMap::new(),
+            &BTreeMap::new(),
+            "/s.tobj",
+            HEIGHT,
+        )
+        .unwrap();
         let written: Vec<&String> =
             given.iter().map(|(path, _)| path).filter(|path| path.starts_with("def/vehicle/truck/")).collect();
         assert_eq!(
@@ -1848,7 +2104,14 @@ mod tests {
             Spot::new("mod.classic", Slot::Windshield),
         ];
         assert_eq!(spots, expected);
-        let built_files = files(&spots, &BTreeMap::new(), "/material/ui/westplay/screen_tablet.tobj", HEIGHT).unwrap();
+        let built_files = files(
+            &spots,
+            &BTreeMap::new(),
+            &BTreeMap::new(),
+            "/material/ui/westplay/screen_tablet.tobj",
+            HEIGHT,
+        )
+        .unwrap();
         let text = |needle: &str| {
             String::from_utf8(built_files.iter().find(|(p, _)| p == needle).unwrap().1.clone()).unwrap()
         };
@@ -1872,6 +2135,83 @@ mod tests {
         let stale_entries: Vec<(String, Vec<u8>)> =
             built_files.into_iter().filter(|(path, _)| !path.ends_with("westplay_tablet_glass.pmd")).collect();
         let stale_at = root.join("stale.scs");
+        std::fs::write(&stale_at, crate::game_mod::zip(&stale_entries)).unwrap();
+        assert!(!current(&stale_at));
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn cars_and_trucks_get_air_vent_mounts_with_pitch_compensation_and_round_trip() {
+        let root = std::env::temp_dir().join(format!("westplay-tablet-vent-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        for path in [
+            "def/vehicle/car/ford.mustang_67/accessory/toyac",
+            "def/vehicle/car/dodge.charger_70/accessory/toyac",
+            "def/vehicle/car/dodge.vipergts_02/accessory/toyac",
+            "def/vehicle/truck/mod.sedan/accessory/toyac",
+        ] {
+            std::fs::create_dir_all(root.join(path)).unwrap();
+        }
+        let game = GameFiles::new(vec![Mount::Folder(root.clone())]);
+        let spots = trucks(&game).unwrap();
+        let expected = vec![
+            Spot::car("dodge.charger_70", Slot::AirVent),
+            Spot::car("dodge.vipergts_02", Slot::AirVent),
+            Spot::car("ford.mustang_67", Slot::AirVent),
+            Spot::new("mod.sedan", Slot::AirVent),
+        ];
+        assert_eq!(spots, expected);
+
+        let vents = BTreeMap::from([
+            ("ford.mustang_67".to_owned(), -26.7),
+            ("dodge.charger_70".to_owned(), -14.3),
+            ("dodge.vipergts_02".to_owned(), -19.7),
+        ]);
+        let built_files =
+            files(&spots, &BTreeMap::new(), &vents, "/material/ui/westplay/screen_tablet.tobj", HEIGHT).unwrap();
+        let text = |needle: &str| {
+            String::from_utf8(built_files.iter().find(|(p, _)| p == needle).unwrap().1.clone()).unwrap()
+        };
+        let mustang_lhd = text("def/vehicle/car/ford.mustang_67/accessory/toyac/westplay_tablet.sii");
+        assert!(mustang_lhd.contains("accessory_addon_data : wp_tablet.ford.mustang_67.toyac"));
+        assert!(
+            mustang_lhd.contains("interior_model: \"/vehicle/truck/upgrade/westplay_tablet/westplay_tablet_vent_m26.pmd\"")
+        );
+        assert!(!mustang_lhd.contains("exterior_model"));
+        let mustang_rhd = text("def/vehicle/car/ford.mustang_67/accessory/toyac/westplay_tablet_rhd.sii");
+        assert!(mustang_rhd.contains("accessory_addon_data : wp_tabl_r.ford.mustang_67.toyac"));
+        assert!(mustang_rhd
+            .contains("interior_model: \"/vehicle/truck/upgrade/westplay_tablet/westplay_tablet_vent_rhd_m26.pmd\""));
+        let sedan_lhd = text("def/vehicle/truck/mod.sedan/accessory/toyac/westplay_tablet.sii");
+        assert!(
+            sedan_lhd.contains("interior_model: \"/vehicle/truck/upgrade/westplay_tablet/westplay_tablet_vent.pmd\"")
+        );
+        // Pitched vent models emitted alongside the default 0° base models.
+        for name in [
+            "westplay_tablet_vent",
+            "westplay_tablet_vent_rhd",
+            "westplay_tablet_vent_m14",
+            "westplay_tablet_vent_rhd_m14",
+            "westplay_tablet_vent_m20",
+            "westplay_tablet_vent_rhd_m20",
+            "westplay_tablet_vent_m26",
+            "westplay_tablet_vent_rhd_m26",
+        ] {
+            for ext in ["pmg", "pmd"] {
+                let path = format!("vehicle/truck/upgrade/westplay_tablet/{name}.{ext}");
+                assert!(built_files.iter().any(|(p, _)| p == &path), "missing {path}");
+            }
+        }
+        // Full mod build round-trips air-vent spots and passes `current()`, while missing vent model fails `current()`.
+        let (bytes, built) = crate::game_mod::build(&game, &[], &crate::cab_mark::Marks::default()).unwrap();
+        assert!(built.patched.contains(&westplay_shared::TABLET));
+        let built_at = root.join("westplay_vent.scs");
+        std::fs::write(&built_at, bytes).unwrap();
+        assert_eq!(trucks_in_mod(&built_at), expected);
+        assert!(current(&built_at));
+        let stale_entries: Vec<(String, Vec<u8>)> =
+            built_files.into_iter().filter(|(path, _)| !path.ends_with("westplay_tablet_vent.pmd")).collect();
+        let stale_at = root.join("stale_vent.scs");
         std::fs::write(&stale_at, crate::game_mod::zip(&stale_entries)).unwrap();
         assert!(!current(&stale_at));
         let _ = std::fs::remove_dir_all(&root);

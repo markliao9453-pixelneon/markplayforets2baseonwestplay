@@ -242,7 +242,7 @@ const ALL_WIDGETS: Record<DashboardWidget, boolean> = {
   vehicle: true,
   weather: true,
   messages: true,
-  lyrics: false,
+  lyrics: true,
 }
 
 export const useCabin = create<CabinState>()(

@@ -72,7 +72,7 @@ describe('the saved Settings choices', () => {
       vehicle: true,
       weather: false,
       messages: true,
-      lyrics: false,
+      lyrics: true,
     })
     expect(useCabin.getState().albumArt).toBe(true)
   })
@@ -96,7 +96,7 @@ describe('the saved Settings choices', () => {
       vehicle: true,
       weather: true,
       messages: true,
-      lyrics: false,
+      lyrics: true,
     })
     expect(useCabin.getState().mapSpeedZoom).toBe(true)
     expect(useCabin.getState().mapPlayerNames).toBe(true)

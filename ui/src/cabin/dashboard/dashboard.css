@@ -208,8 +208,8 @@
   display: grid;
   place-items: center;
   color: inherit;
-  background: color-mix(in srgb, currentColor 11%, transparent);
-  opacity: 0.82;
+  background: color-mix(in srgb, currentColor 15%, transparent);
+  opacity: 0.92;
   transition:
     background-color 160ms var(--motion-ease),
     opacity 160ms var(--motion-ease),

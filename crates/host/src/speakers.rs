@@ -542,10 +542,20 @@ const SCANIA_TOURING_137: &[Row] = &[
 /// 13.6 cm fabric covers (owner's screenshot, 2026-11-13; the real coach's cockpit zone, its audio unit's "cockpit"
 /// knob).
 const VOLVO_9700_DRIVER: &[[f32; 3]] = &[[-0.411, 0.129, 0.365], [0.105, 0.129, 0.365]];
-/// The Volvo 9700's overhead units: only the front ones are modelled (the rest of its cabin is a low-detail model
-/// with one baked texture), a perforated grille near each one's front.
-const VOLVO_9700_143: &[Row] =
-    &[Row { x: -0.331, y: 0.082, z: &[4.878, 5.716] }, Row { x: 1.705, y: 0.082, z: &[3.130, 4.031, 4.932] }];
+/// The Volvo 9700 DD's overhead units (14.3 m double-decker, `standard_143d6`): SCS only modelled the front 5
+/// lower-deck grilles (the rear lower salon and upper deck use a single baked low-detail texture), so we keep the
+/// 5 measured lower-deck front units verbatim (`z` 4.878/5.716 left and 3.130/4.031/4.932 right, `y = 0.082`) and
+/// extend both decks along the 14.3 m cabin: lower deck rear salon (skipping the right-side middle door/stairwell)
+/// plus full-length upper-deck ceiling rows (`y = 1.98`, ~1.9 m above the lower ceiling) for 28 passenger units total,
+/// matching the MAN Lion's Coach 13.9 m and Scania Touring 13.7 m.
+const VOLVO_9700_143: &[Row] = &[
+    // Lower deck left & right rows (measured front grilles + rear lower salon continuation at ~0.84–0.90 m pitch).
+    Row { x: -0.331, y: 0.082, z: &[4.878, 5.716, 6.554, 7.392, 8.230, 9.068] },
+    Row { x: 1.705, y: 0.082, z: &[3.130, 4.031, 4.932, 7.635, 8.536, 9.437] },
+    // Upper deck left & right rows (full length above both driver cockpit and rear engine bay).
+    Row { x: -0.331, y: 1.980, z: &[1.100, 2.550, 4.000, 5.450, 6.900, 8.350, 9.800, 11.250] },
+    Row { x: 1.705, y: 1.980, z: &[1.100, 2.550, 4.000, 5.450, 6.900, 8.350, 9.800, 11.250] },
+];
 
 /// The coach bodies: each model's by its chassis' axles (`121_4x2`, `139_6x24`, `129_4x2`, `137_6x24`, `143_6x24`).
 const COACHES: &[Coach] = &[
@@ -1511,7 +1521,7 @@ mod tests {
             ("vehicle.man.lions_24", 3, "standard_139h6", 28),
             ("vehicle.scania.touring_23", 2, "standard_129h4", 26),
             ("scania.touring_23", 3, "standard_137h6", 28),
-            ("vehicle.volvo.9700_23", 3, "standard_143d6", 5),
+            ("vehicle.volvo.9700_23", 3, "standard_143d6", 28),
         ] {
             let coach = coach(id, axles).expect(interior);
             assert_eq!(coach.interior, interior);
