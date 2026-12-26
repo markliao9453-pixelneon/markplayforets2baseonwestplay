@@ -17,7 +17,7 @@
 //! The binary layout follows SII_Decrypt's decoder (TheLazyTomcat, <https://github.com/TheLazyTomcat/SII_Decrypt>),
 //! learned from, not copied.
 
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::fmt;
 use std::io::Read;
 use std::path::{Path, PathBuf};
@@ -294,6 +294,31 @@ pub fn garages(units: &[Unit]) -> Garages {
         .filter(|city| !city.is_empty() && *city != "null")
         .map(str::to_owned);
     Garages { owned, headquarters }
+}
+
+/// The map items (roads and prefabs) the player has already explored in a save's `economy` unit
+/// (`discovered_items[]`: 64-bit item UIDs matching `sector::Item::uid`).
+pub fn discovered_items(units: &[Unit]) -> HashSet<u64> {
+    let mut out = HashSet::new();
+    for unit in units.iter().filter(|unit| unit.class == "economy") {
+        let raw: Vec<&str> = unit.all("discovered_items").collect();
+        // Text saves with `discovered_items: 0` (no `[0]` entry) leave only the `"0"` count;
+        // item UIDs are always non-zero.
+        for value in raw {
+            let trimmed = value.trim();
+            let parsed = if let Some(hex) = trimmed.strip_prefix("0x").or_else(|| trimmed.strip_prefix("0X")) {
+                u64::from_str_radix(hex, 16).ok()
+            } else {
+                trimmed.parse::<u64>().ok()
+            };
+            if let Some(uid) = parsed
+                && uid != 0
+            {
+                out.insert(uid);
+            }
+        }
+    }
+    out
 }
 
 /// The mods a profile has enabled (its `profile.sii`, read with [`read`]), as the game lists them:
@@ -750,5 +775,45 @@ user_profile : _nameless.1 {
         let mut truncated = binary_save();
         truncated.truncate(40);
         assert!(matches!(read(&truncated), Err(SaveError::Truncated)));
+    }
+
+    #[test]
+    fn reads_discovered_items_from_text_and_binary_saves() {
+        let text = "SiiNunit\n{\neconomy : _nameless.1 {\n discovered_items: 2\n discovered_items[0]: 123456789012345\n discovered_items[1]: 0xabcdef0123456789\n}\n}\n";
+        let items = discovered_items(&read(text.as_bytes()).unwrap());
+        assert!(items.contains(&123456789012345));
+        assert!(items.contains(&0xabcdef0123456789));
+        assert_eq!(items.len(), 2);
+
+        let empty = "SiiNunit\n{\neconomy : _nameless.1 {\n discovered_items: 0\n}\n}\n";
+        assert!(discovered_items(&read(empty.as_bytes()).unwrap()).is_empty());
+
+        // Binary save with `economy { discovered_items: u64[] }` (type 0x34).
+        let mut b = b"BSII".to_vec();
+        let u32le = |b: &mut Vec<u8>, v: u32| b.extend(v.to_le_bytes());
+        let text_s = |b: &mut Vec<u8>, s: &str| {
+            b.extend((s.len() as u32).to_le_bytes());
+            b.extend(s.as_bytes());
+        };
+        u32le(&mut b, 3);
+        u32le(&mut b, 0);
+        b.push(1);
+        u32le(&mut b, 9);
+        text_s(&mut b, "economy");
+        u32le(&mut b, 0x34);
+        text_s(&mut b, "discovered_items");
+        u32le(&mut b, 0);
+        u32le(&mut b, 9);
+        b.push(0xFF);
+        b.extend(1u64.to_le_bytes());
+        u32le(&mut b, 2);
+        b.extend(0x1122_3344_5566_7788u64.to_le_bytes());
+        b.extend(0x8877_6655_4433_2211u64.to_le_bytes());
+        u32le(&mut b, 0);
+        b.push(0);
+        let bin_items = discovered_items(&read(&b).unwrap());
+        assert!(bin_items.contains(&0x1122_3344_5566_7788));
+        assert!(bin_items.contains(&0x8877_6655_4433_2211));
+        assert_eq!(bin_items.len(), 2);
     }
 }

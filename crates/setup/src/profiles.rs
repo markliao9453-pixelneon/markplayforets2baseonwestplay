@@ -84,24 +84,6 @@ impl Mod {
     pub fn is_map_mod(&self) -> bool {
         !self.map.sectors.is_empty() || self.categories.iter().any(|category| category == "map")
     }
-
-    /// Whether it's a map by HVT, which WestPlay doesn't allow: Road to Heavy by its name ([`is_hvt_map`]),
-    /// or any map mod (sectors, or a `map` category) its manifest says HVT made (`author: "Heavy Vehicles
-    /// Turkey"`), whatever it's called: their maps come in other versions and names, some changing the base
-    /// game's map. Their other mods (buses) don't change the map, and are allowed.
-    pub fn is_hvt_map(&self) -> bool {
-        let by_hvt =
-            self.author.as_deref().is_some_and(|author| author.to_lowercase().contains("heavy vehicles turkey"));
-        is_hvt_map(&format!("{}|{}", self.package, self.name)) || (by_hvt && self.is_map_mod())
-    }
-}
-
-/// Whether a mod (as a profile lists it, `<package>|<name>`) is HVT's map by its name, Road to Heavy (in
-/// parts, `EA_HVT_RTH_V1.3_Part1|Road to Heavy (v1.3) - Part 1`, and its add-ons and licence files, whose
-/// manifests are locked), which WestPlay doesn't allow. See also [`Mod::is_hvt_map`].
-pub fn is_hvt_map(listed: &str) -> bool {
-    let listed = listed.to_lowercase();
-    listed.contains("road to heavy") || listed.contains("hvt_rth")
 }
 
 impl Profile {
@@ -116,11 +98,6 @@ impl Profile {
             map: kind.base_map().into(),
             mods: vec![],
         }
-    }
-
-    /// Whether it plays HVT's map, which WestPlay doesn't allow.
-    pub fn plays_hvt_map(&self) -> bool {
-        self.mods.iter().any(Mod::is_hvt_map)
     }
 
     /// The mods that matter to the map the profile plays, in load order: what its map is built from (with the
@@ -554,67 +531,6 @@ mod tests {
         for named in installed(&documents, game.as_ref()) {
             println!("{named}");
         }
-    }
-
-    /// This PC's profiles, each with whether it plays a map by HVT and which of its mods are HVT's, printed.
-    #[test]
-    #[ignore = "reads this PC's game folders"]
-    fn tells_which_profiles_here_play_a_map_by_hvt() {
-        let documents = crate::places::game_documents(Kind::Ets2).expect("the game's Documents folder");
-        let user = crate::places::steam_user();
-        let game = crate::game::find(Kind::Ets2).into_iter().next();
-        for profile in find(Kind::Ets2, &documents, user.as_deref(), game.as_ref()) {
-            println!("{}: hvt map {}", profile.name, profile.plays_hvt_map());
-            for m in profile
-                .mods
-                .iter()
-                .filter(|m| m.author.as_deref().is_some_and(|a| a.contains("Heavy")) || m.is_hvt_map())
-            {
-                println!(
-                    "  {} | {:?} | sectors {:?} | {:?} -> {}",
-                    m.name,
-                    m.author,
-                    m.map.sectors,
-                    m.categories,
-                    m.is_hvt_map()
-                );
-            }
-        }
-    }
-
-    #[test]
-    fn knows_hvts_map_from_their_other_mods() {
-        assert!(is_hvt_map("EA_HVT_RTH_V1.3_Part1|Road to Heavy (v1.3) - Part 1"));
-        assert!(is_hvt_map("EA_HVT_RTH_V1.3_Realistic_Lights_Addon|Realistic Lights (Addon) for Road to Heavy"));
-        assert!(is_hvt_map("mod_workshop_package.00000000ABCDEF01|Road To Heavy v1.4"));
-        // Their buses don't change the map; nor do other mods.
-        assert!(!is_hvt_map("HVT_Gen3_BASE|HVT - MAN Lion's Coach 3rd Gen (BASE)"));
-        assert!(!is_hvt_map("mod_workshop_package.00000000ADCFB054|tree_improved_4k"));
-    }
-
-    #[test]
-    fn knows_any_map_mod_hvt_made_whatever_its_name() {
-        let by = |author: &str, name: &str, sectors: &[&str], categories: &[&str]| Mod {
-            package: name.into(),
-            name: name.into(),
-            files: None,
-            categories: categories.iter().map(|c| (*c).to_owned()).collect(),
-            author: Some(author.into()),
-            map: MapContent {
-                sectors: sectors.iter().map(|s| (*s).to_owned()).collect(),
-                definitions: true,
-                assets: false,
-                hidden: false,
-            },
-            problem: None,
-        };
-        // A map of theirs under another name, changing the base game's map.
-        assert!(by("Heavy Vehicles Turkey", "Türkiye Haritası", &["europe"], &[]).is_hvt_map());
-        assert!(by("Heavy Vehicles Turkey / HVT", "Some map", &[], &["map"]).is_hvt_map());
-        // Their buses: no map.
-        assert!(!by("Heavy Vehicles Turkey", "HVT - MAN Lion's Coach 3rd Gen (BASE)", &[], &["truck"]).is_hvt_map());
-        // Someone else's map.
-        assert!(!by("Mandelsoft", "ProMods", &["europe"], &["map"]).is_hvt_map());
     }
 
     #[test]

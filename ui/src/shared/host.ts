@@ -203,6 +203,8 @@ export type HostMessage =
   | { type: 'cursor'; host: boolean }
   /** The cities whose garages the player owns, and their headquarters', from their latest save. */
   | { type: 'garages'; owned: string[]; headquarters: string | null }
+  /** Secret road/prefab item UIDs (lowercase hex) already explored in the player's latest save. */
+  | { type: 'secretDiscovered'; uids: string[] }
   /** The game's answer to the page's `route` request `id`. */
   | { type: 'routeAnswer'; id: number; answer: RouteAnswer }
   /** WestPlay's own routes for the page's `routes` request `id` (none: no road graph, or no way there). */
@@ -228,8 +230,8 @@ export type HostMessage =
   | { type: 'typed'; events: TypedEvent[] }
   /** Whether the player's own keyboard types into the field selected. */
   | { type: 'typingState'; state: TypingState }
-  /** Whether the player plays on a map by HVT, which WestPlay doesn't allow; and the game's language. */
-  | { type: 'mapBlock'; hvt: boolean; language: string | null }
+  /** The game's configured language (`g_lang_init`, e.g. `zh_tw`, `en_us`). */
+  | { type: 'gameLanguage'; language: string | null }
   /** Whether the player's profile has the game's time zones on (its clock the time where the truck is). */
   | { type: 'timeZones'; on: boolean }
   /** The player's profile's units (its `g_mph`): miles and mph (`true`), or kilometres and km/h; `null` when its

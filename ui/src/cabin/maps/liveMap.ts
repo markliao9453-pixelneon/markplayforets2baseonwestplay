@@ -5,6 +5,7 @@ import { displayClock, mapFrameDue } from './frameCap'
 import { INITIAL_SMART_ZOOM_STATE, type PeerSample, type SmartZoomState, stepSmartZoom } from './autoZoom'
 import { guidanceOf } from './guidance'
 import { destinationFlagRole, findJobDropoffPlace, type DestinationFlagRole } from './jobFlags'
+import { findNearestVisiblePlace, matchTappedFeature } from './mapPick'
 import { type Destination, loadPlaces } from './places'
 import { PLAYER_ICON_DARK, drawPlayerIcon, isPlayerIconId, playerIconId } from './playerIcons'
 import { create as createStore } from 'zustand'
@@ -31,7 +32,7 @@ import {
 } from './camera'
 import { buildingFilter, type Canopy, canopiesOver } from './buildings'
 import { labelLines, placeLabels } from './labels'
-import { NO_ENTRY_ICON, drawNoEntry, drawPlaceIcon, parsePlaceIcon } from './placeIcons'
+import { NO_ENTRY_ICON, ROUTE_ARROW_ICON, drawNoEntry, drawPlaceIcon, drawRouteArrow, parsePlaceIcon } from './placeIcons'
 import { type BuildingMeshes, buildingMeshes } from './buildingMeshes'
 import { type RaisedRoads, raisedRoads } from './raisedRoads'
 import { cameraBounds, type MapData } from './mapData'
@@ -55,6 +56,16 @@ import {
   type Spans,
 } from './route'
 import {
+  loadSecretDiscovery,
+  loadSecretRoads,
+  mergeSaveDiscovered,
+  saveSecretDiscovery,
+  secretRoadsGeoJson,
+  stepSecretDiscovery,
+  type SecretDiscoveryState,
+  type SecretRoadsData,
+} from './secretRoads'
+import {
   BUILDING_FLAT_LAYER,
   BUILDING_LAYER,
   MAP_SOURCE,
@@ -66,6 +77,7 @@ import {
   placeImagesFor,
   ROUTE_HEAD_SOURCE,
   ROUTE_SOURCE,
+  SECRET_ROADS_SOURCE,
   TRAFFIC_SOURCE,
 } from './style'
 import { corridorOf, type TrafficStretch, trafficAlong } from './traffic'
@@ -92,10 +104,10 @@ maplibregl.setWorkerUrl(workerUrl)
 const PITCH = 52
 /** The truck sits this far down the map (share of its height above it), leaving the road ahead in view. */
 const PUCK_FROM_TOP = 0.66
-/** How quickly the map turns after the truck (ms): slow enough to feel calm, quick enough to keep up. */
-const BEARING_TAU_MS = 450
-const ZOOM_TAU_MS = 1400
-const SMART_ZOOM_IN_TAU_MS = 650
+/** How quickly the map turns after the truck (ms): responsive in roundabouts and curves without twitching. */
+const BEARING_TAU_MS = 220
+const ZOOM_TAU_MS = 850
+const SMART_ZOOM_IN_TAU_MS = 450
 const SAMPLES_KEPT = 8
 /** Place names' type size (a second line smaller: labelLines; both times the player's text size,
  * `nameScale`), and halo (maps.css), and the space kept between two names, pixels. */
@@ -147,9 +159,19 @@ interface LiveMap {
   /** Secondary red drop-off flag preview shown at the final destination company while driving to pick up cargo. */
   dropoffPreview: maplibregl.Marker
   dropoffPreviewKey: string
-  /** Places loaded lazily from `data.places` for job drop-off preview matching. */
+  /** Selection highlight ring shown over a map icon tapped directly by the player. */
+  selectedPlace: maplibregl.Marker
+  /** Places loaded lazily from `data.places` for job drop-off preview matching and direct map icon picking. */
   places: Destination[] | null
   placesLoading: boolean
+  /** Secret roads dataset, discovery state, and sync timestamps. */
+  secretData: SecretRoadsData | null
+  secretLoading: boolean
+  secretKey: string
+  secretState: SecretDiscoveryState
+  secretSaveShown: readonly string[] | null
+  secretDirty: boolean
+  secretCheckedAt: number
   /** The route drawn (`route`, as the store has it), as spans, with the span the rest of it is drawn after
    * and where its head was last drawn from (`null`: not drawn yet). */
   routeShown: {
@@ -219,6 +241,30 @@ interface LiveMap {
 
 /** Whether the map is browsing (moved away from the truck): the Maps app shows its recentre button. */
 export const useMapBrowsing = createStore<{ browsing: boolean }>()(() => ({ browsing: false }))
+
+/** A place tapped directly on the live map (for opening its navigation card in MapSearch). */
+export const useMapSelection = createStore<{ place: Destination | null; seq: number }>()(() => ({
+  place: null,
+  seq: 0,
+}))
+
+/** Highlights a directly picked place on the live map and opens its card, or clears the selection when `null`. */
+export function selectMapPlace(place: Destination | null) {
+  useMapSelection.setState((state) => ({ place, seq: place ? state.seq + 1 : state.seq }))
+  if (!live) return
+  if (place) {
+    live.selectedPlace.setLngLat(place.at)
+    if (!live.selectedPlace.getElement().isConnected) live.selectedPlace.addTo(live.map)
+    live.touched = performance.now()
+  } else {
+    live.selectedPlace.remove()
+  }
+}
+
+/** Clears any direct map icon selection and removes its highlight ring. */
+export function clearMapSelection() {
+  selectMapPlace(null)
+}
 
 /** Those following the map's bearing (the compass), told each time it turns. */
 const bearingListeners = new Set<(bearing: number) => void>()
@@ -355,6 +401,13 @@ function create(data: MapData, appearance: Appearance): LiveMap {
     pitchAlignment: 'viewport',
     rotationAlignment: 'viewport',
   })
+  const selectedPlaceElement = document.createElement('div')
+  selectedPlaceElement.className = 'map-picked-ring'
+  const selectedPlace = new maplibregl.Marker({
+    element: selectedPlaceElement,
+    pitchAlignment: 'viewport',
+    rotationAlignment: 'viewport',
+  })
 
   const raised = data.raised ? raisedRoads(map, data.raised, () => created.painted) : null
   raised?.setShown(useCabin.getState().mapRoads)
@@ -372,8 +425,16 @@ function create(data: MapData, appearance: Appearance): LiveMap {
     destinationRole: null,
     dropoffPreview,
     dropoffPreviewKey: '',
+    selectedPlace,
     places: null,
     placesLoading: false,
+    secretData: null,
+    secretLoading: false,
+    secretKey: data.secretRoads ?? data.tiles,
+    secretState: loadSecretDiscovery(data.secretRoads ?? data.tiles),
+    secretSaveShown: null,
+    secretDirty: true,
+    secretCheckedAt: 0,
     routeShown: null,
     progress: null,
     canopies: { hidden: '', at: -Infinity },
@@ -415,6 +476,10 @@ function create(data: MapData, appearance: Appearance): LiveMap {
     }
     if (id === NO_ENTRY_ICON && !map.hasImage(id)) {
       map.addImage(id, drawNoEntry(pixelRatio), { pixelRatio })
+      return
+    }
+    if (id === ROUTE_ARROW_ICON && !map.hasImage(id)) {
+      map.addImage(id, drawRouteArrow(pixelRatio), { pixelRatio })
       return
     }
     const icon = parsePlaceIcon(id)
@@ -522,9 +587,29 @@ function listen(target: LiveMap) {
   map.on('rotatestart', leave)
   // The compass (MapControls.tsx) turns with the map.
   map.on('rotate', () => tellBearing(map.getBearing()))
-  // A route offered tapped (Directions): picked, as its row on the card is.
+  // A route offered tapped (Directions): picked, as its row on the card is; otherwise a place icon tapped
+  // directly on the map opens its navigation card.
   map.on('click', (event) => {
-    if (target.interactive && target.offeredPick) pickOffered(target, event.point, target.offeredPick)
+    if (!target.interactive) return
+    if (target.offeredPick && pickOffered(target, event.point, target.offeredPick)) return
+    pickPlaceAt(target, event.point)
+  })
+  map.on('mousemove', (event) => {
+    if (!target.interactive || target.pressed) {
+      if (canvas.style.cursor) canvas.style.cursor = ''
+      return
+    }
+    const layers = PLACE_LAYERS.filter((id) => map.getLayer(id))
+    const hit =
+      layers.length > 0 &&
+      map.queryRenderedFeatures(
+        [
+          [event.point.x - PLACE_HOVER_TAP, event.point.y - PLACE_HOVER_TAP],
+          [event.point.x + PLACE_HOVER_TAP, event.point.y + PLACE_HOVER_TAP],
+        ],
+        { layers },
+      ).length > 0
+    canvas.style.cursor = hit ? 'pointer' : ''
   })
   map.on('move', (event) => {
     if (event.originalEvent) target.touched = performance.now()
@@ -562,6 +647,15 @@ function follow(target: LiveMap) {
   useMapBrowsing.setState({ browsing: target.northUp })
 }
 
+function ensurePlacesLoaded(target: LiveMap) {
+  if (!target.data.places || target.places || target.placesLoading) return
+  target.placesLoading = true
+  void loadPlaces(target.data.places).then((loaded) => {
+    target.places = loaded
+    target.dropoffPreviewKey = ''
+  })
+}
+
 /** Switches the gestures for the screen showing the map: the Maps app moves it, the Dashboard doesn't. */
 function setInteractive(target: LiveMap, interactive: boolean) {
   target.interactive = interactive
@@ -570,8 +664,12 @@ function setInteractive(target: LiveMap, interactive: boolean) {
     if (interactive) handler.enable()
     else handler.disable()
   }
-  if (!interactive) {
+  if (interactive) {
+    ensurePlacesLoaded(target)
+  } else {
     target.pressed = false
+    map.getCanvasContainer().style.cursor = ''
+    clearMapSelection()
     follow(target)
     // Straight onto the truck.
     target.camera = null
@@ -612,6 +710,51 @@ function syncGarages(target: LiveMap) {
   } catch {
     // The style is still loading.
   }
+}
+
+/** How often (ms) live truck proximity is checked against secret road entrances and segments. */
+const SECRET_CHECK_EVERY_MS = 250
+
+/** Lazily loads `secret_roads.json`, merges `discovered_items` from the save, detects live entrance
+ * approaches / driven segments, persists progress, and pushes visible secret roads to MapLibre. */
+function syncSecretRoads(target: LiveMap, now: number) {
+  const url = target.data.secretRoads
+  if (!url) return
+  if (!target.secretData) {
+    if (!target.secretLoading) {
+      target.secretLoading = true
+      void loadSecretRoads(url).then((loaded) => {
+        target.secretData = loaded
+        target.secretDirty = true
+        target.secretSaveShown = null
+      })
+    }
+    return
+  }
+  let changed = false
+  const saveUids = useLive.getState().secretDiscovered
+  if (saveUids !== target.secretSaveShown) {
+    target.secretSaveShown = saveUids
+    if (mergeSaveDiscovered(target.secretData, target.secretState, saveUids)) {
+      changed = true
+    }
+  }
+  if (now - target.secretCheckedAt >= SECRET_CHECK_EVERY_MS) {
+    target.secretCheckedAt = now
+    const truck = samples.at(-1)
+    if (truck && stepSecretDiscovery(target.secretData, target.secretState, truck.x, truck.z)) {
+      changed = true
+    }
+  }
+  if (changed) {
+    saveSecretDiscovery(target.secretKey, target.secretState)
+    target.secretDirty = true
+  }
+  if (!target.secretDirty) return
+  const source = target.map.getSource<GeoJSONSource>(SECRET_ROADS_SOURCE)
+  if (!source) return
+  source.setData(secretRoadsGeoJson(target.secretData, target.secretState))
+  target.secretDirty = false
 }
 
 /** How often (ms) the part of the map shown is told TruckersMP's reader, and the other players drawn. */
@@ -856,6 +999,7 @@ export function showLiveMap(
     if (frame !== null) cancelAnimationFrame(frame)
     frame = null
     live?.map.remove()
+    useMapSelection.setState({ place: null, seq: 0 })
     live = create(data, appearance)
     // Development: the map, for inspecting it from the browser's console.
     if (import.meta.env.DEV) Object.assign(window, { westplayMap: live.map, westplayRaised: live.raised, westplayMeshes: live.meshes })
@@ -908,6 +1052,7 @@ function place() {
       lastFrame = now
       syncAppearance(current)
       syncGarages(current)
+      syncSecretRoads(current, now)
       syncPlayers(current, now)
       syncRouteTraffic(current, now)
       syncRoute(current, now)
@@ -925,13 +1070,18 @@ function place() {
 const OFFERED_TAP = 16
 /** The layers the routes offered are drawn in (style.ts). */
 const OFFERED_LAYERS = ['offered-picked', 'offered-picked-casing', 'offered', 'offered-casing']
+/** How near a tap (px) picks a place icon directly on the map. */
+const PLACE_TAP = 24
+const PLACE_HOVER_TAP = 18
+/** The vector-tile place icon layers (style.ts). */
+const PLACE_LAYERS = ['places', 'places-badges']
 
 /** Picks the route offered whose line is under `point`: where the one picked runs too (a road they share), it
- * stays picked. */
-function pickOffered(target: LiveMap, point: { x: number; y: number }, pick: (index: number) => void) {
+ * stays picked. Returns whether an offered route line was hit. */
+function pickOffered(target: LiveMap, point: { x: number; y: number }, pick: (index: number) => void): boolean {
   const { map } = target
   const layers = OFFERED_LAYERS.filter((id) => map.getLayer(id))
-  if (layers.length === 0) return
+  if (layers.length === 0) return false
   const hits = map.queryRenderedFeatures(
     [
       [point.x - OFFERED_TAP, point.y - OFFERED_TAP],
@@ -940,8 +1090,48 @@ function pickOffered(target: LiveMap, point: { x: number; y: number }, pick: (in
     { layers },
   )
   const indices = hits.map((hit) => hit.properties?.index).filter((index): index is number => typeof index === 'number')
-  if (indices.length === 0 || hits.some((hit) => hit.properties?.picked === true)) return
-  pick(indices[0])
+  if (indices.length === 0) return false
+  if (!hits.some((hit) => hit.properties?.picked === true)) pick(indices[0])
+  return true
+}
+
+/** Matches a tapped map icon (`places` / `places-badges`) to its `Destination` and opens its navigation card. */
+function pickPlaceAt(target: LiveMap, point: { x: number; y: number }) {
+  ensurePlacesLoaded(target)
+  const places = target.places
+  if (!places || places.length === 0) return
+  const { map } = target
+  const layers = PLACE_LAYERS.filter((id) => map.getLayer(id))
+  let matched: Destination | null = null
+  if (layers.length > 0) {
+    const hits = map.queryRenderedFeatures(
+      [
+        [point.x - PLACE_TAP, point.y - PLACE_TAP],
+        [point.x + PLACE_TAP, point.y + PLACE_TAP],
+      ],
+      { layers },
+    )
+    let bestPx = Infinity
+    for (const hit of hits) {
+      if (hit.geometry.type !== 'Point') continue
+      const coords = hit.geometry.coordinates
+      const at: [number, number] = [coords[0], coords[1]]
+      const kind = typeof hit.properties?.kind === 'string' ? hit.properties.kind : ''
+      const name = typeof hit.properties?.name === 'string' ? hit.properties.name : null
+      const candidate = matchTappedFeature(places, { kind, name, at })
+      if (!candidate) continue
+      const projected = map.project(candidate.at)
+      const px = Math.hypot(projected.x - point.x, projected.y - point.y)
+      if (px < bestPx) {
+        bestPx = px
+        matched = candidate
+      }
+    }
+  }
+  if (!matched) {
+    matched = findNearestVisiblePlace(places, map.getZoom(), point, (at) => map.project(at), PLACE_TAP)
+  }
+  if (matched) selectMapPlace(matched)
 }
 
 /** How far the map's left edge is covered by the search panel (px, in the map's own units): the routes
@@ -1180,13 +1370,7 @@ function syncRoute(target: LiveMap, now: number) {
     target.destinationRole = role
     destination.getElement().className = role === 'waypoint' ? 'map-destination' : `map-destination ${role}`
   }
-  if (role === 'pickup' && target.data.places && !target.places && !target.placesLoading) {
-    target.placesLoading = true
-    void loadPlaces(target.data.places).then((loaded) => {
-      target.places = loaded
-      target.dropoffPreviewKey = ''
-    })
-  }
+  if (role === 'pickup') ensurePlacesLoaded(target)
   const dropoffKey =
     role === 'pickup' && target.places
       ? `${job?.destinationCity ?? ''}|${job?.destinationCompany ?? ''}`
@@ -1284,7 +1468,10 @@ function updateCamera(target: LiveMap, now: number, dt: number) {
   if (!puck.getElement().isConnected) puck.addTo(map)
 
   if (target.mode === 'browse') {
-    if (!target.pressed && !target.overview && now - target.touched > AUTO_RECENTRE_MS) recentreLiveMap()
+    const holdingSelection = useMapSelection.getState().place !== null
+    if (!target.pressed && !target.overview && !holdingSelection && now - target.touched > AUTO_RECENTRE_MS) {
+      recentreLiveMap()
+    }
     return
   }
 

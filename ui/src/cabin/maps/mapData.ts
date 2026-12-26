@@ -58,6 +58,8 @@ export interface MapData {
   places: string | null
   /** Road-warning hazards (`hazards.json`: speed cameras, weigh stations, toll gates, borders), `null` without one. */
   hazards?: string | null
+  /** Secret roads (`secret_roads.json`: geometry, UIDs and entrances), `null` without one. */
+  secretRoads?: string | null
   /** Which country each part of the map is in, and their time zones (state/timeZone.ts): the file's address,
    * `null` without one (a map built before WestPlay read them). */
   countries: string | null
@@ -154,6 +156,7 @@ function load(base: string, built: number | null): Promise<MapData | null> {
           labels: manifest.labels ?? [],
           places: manifest.places ? `${base}/${manifest.places}` : null,
           hazards: manifest.hazards ? `${base}/${manifest.hazards}` : null,
+          secretRoads: manifest.secretRoads ? `${base}/${manifest.secretRoads}` : null,
           countries: manifest.countries ? `${base}/${manifest.countries}` : null,
           scale: manifest.scale ?? ETS2_SCALE,
           interchanges: Array.isArray(manifest.interchanges) ? manifest.interchanges : [],

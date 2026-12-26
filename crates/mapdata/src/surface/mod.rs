@@ -2249,6 +2249,7 @@ mod tests {
             offset,
             invisible: false,
             no_vehicles: false,
+            no_trucks: false,
         };
         let sec = |outer: [f64; 2], inner: Option<[f64; 2]>| roads::Section {
             outer,

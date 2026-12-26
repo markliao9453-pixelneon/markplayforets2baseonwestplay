@@ -25,6 +25,7 @@ use crate::meshes;
 use crate::no_entry;
 use crate::routing;
 use crate::sea::SeaOptions;
+use crate::secret_roads;
 use crate::sector::ItemData;
 use crate::signs;
 use crate::surface;
@@ -296,9 +297,22 @@ fn world_bounds(world: &WorldPicture) -> [f64; 4] {
 }
 
 /// Where the picture's land is cut off (world_picture.rs `cut`), as the cab's map has it: `[west, south, east,
-/// north]`, degrees, each `null` where it isn't: the cab's camera stops there.
-fn world_cut(world: &WorldPicture) -> [Option<f64>; 4] {
-    let [min_x, min_z, max_x, max_z] = world.cut();
+/// north]`, degrees, each `null` where it isn't (or where modded map roads like Reforma Mexico / ProMods Canada
+/// extend beyond the vanilla picture edge): the cab's camera stops there.
+fn world_cut(world: &WorldPicture, road_bounds: [f32; 4]) -> [Option<f64>; 4] {
+    let [mut min_x, mut min_z, mut max_x, mut max_z] = world.cut();
+    if min_x.is_some_and(|cx| road_bounds[0] < cx) {
+        min_x = None;
+    }
+    if min_z.is_some_and(|cz| road_bounds[1] < cz) {
+        min_z = None;
+    }
+    if max_x.is_some_and(|cx| road_bounds[2] > cx) {
+        max_x = None;
+    }
+    if max_z.is_some_and(|cz| road_bounds[3] > cz) {
+        max_z = None;
+    }
     let lng = |x: f32| area::to_lng_lat([x, 0.0])[0];
     let lat = |z: f32| area::to_lng_lat([0.0, z])[1];
     [min_x.map(lng), max_z.map(lat), max_x.map(lng), min_z.map(lat)]
@@ -555,6 +569,8 @@ pub fn export(
     crate::phases::mark("no-entry signs");
     let signs = no_entry::signs(&map, &definitions, &mut prefabs, &reached);
     export.features.extend(signs.iter().map(|&at| area::no_entry_feature(at)));
+    crate::phases::mark("secret roads");
+    let secret_roads_data = secret_roads::extract(&map, &definitions, &mut prefabs);
     let counts = export.counts;
     drop(map);
     tell(Stage::Tiles, place(share::TILES));
@@ -629,11 +645,12 @@ pub fn export(
         "labels": labels,
         "places": format!("{folder}/places.json"),
         "hazards": format!("{folder}/hazards.json"),
+        "secretRoads": (!secret_roads_data.segments.is_empty()).then(|| format!("{folder}/secret_roads.json")),
         "countries": format!("{folder}/countries.json"),
         "interchanges": surfaces.interchanges,
         // The game's picture of its world (world_picture.rs): its file (the sea in it), where it lies and where its
         // land is cut off; `null` without one: the cab draws the sea all round the map then.
-        "world": world.as_ref().map(|world| json!({ "file": format!("{folder}/{WORLD_FILE}"), "bounds": world_bounds(world), "cut": world_cut(world) })),
+        "world": world.as_ref().map(|world| json!({ "file": format!("{folder}/{WORLD_FILE}"), "bounds": world_bounds(world), "cut": world_cut(world, bounds.0) })),
         "source": options.source,
         "leftOut": options.left_out,
     });
@@ -647,6 +664,12 @@ pub fn export(
         tiles_dir.join("hazards.json"),
         serde_json::to_vec(&hazards_json).map_err(std::io::Error::other)?,
     )?;
+    if !secret_roads_data.segments.is_empty() {
+        std::fs::write(
+            tiles_dir.join("secret_roads.json"),
+            serde_json::to_vec(&secret_roads_data.to_json()).map_err(std::io::Error::other)?,
+        )?;
+    }
     if let Some(world) = &world {
         std::fs::write(tiles_dir.join(WORLD_FILE), world_json(world).to_string())?;
     }

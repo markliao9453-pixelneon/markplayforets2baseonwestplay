@@ -22,6 +22,12 @@ pub struct Adapter {
     pub name: String,
     #[serde(skip)]
     pub luid: LUID,
+    /// Dedicated GPU video memory, MiB (for startup diagnostics).
+    #[serde(skip)]
+    pub vram_mb: u64,
+    /// Shared system memory exposed to the GPU, MiB.
+    #[serde(skip)]
+    pub shared_mb: u64,
 }
 
 /// The PC's GPUs (not Windows' software one), the high-performance ones first, as Windows ranks them.
@@ -48,9 +54,35 @@ pub fn adapters() -> Vec<Adapter> {
         let twins = adapters.iter().filter(|a| a.id.split('#').next() == Some(pci.as_str())).count();
         let id = if twins == 0 { pci } else { format!("{pci}#{}", twins + 1) };
         let name = String::from_utf16_lossy(&desc.Description).trim_end_matches('\0').trim().to_string();
-        adapters.push(Adapter { id, name, luid: desc.AdapterLuid });
+        let vram_mb = (desc.DedicatedVideoMemory as u64) / (1024 * 1024);
+        let shared_mb = (desc.SharedSystemMemory as u64) / (1024 * 1024);
+        adapters.push(Adapter { id, name, luid: desc.AdapterLuid, vram_mb, shared_mb });
     }
     adapters
+}
+
+/// Logs dedicated/shared VRAM of all detected GPUs and total/available system RAM once for diagnostics.
+pub fn log_memory_summary(adapters: &[Adapter]) {
+    use windows::Win32::System::SystemInformation::{GlobalMemoryStatusEx, MEMORYSTATUSEX};
+    let mut mem = MEMORYSTATUSEX { dwLength: size_of::<MEMORYSTATUSEX>() as u32, ..Default::default() };
+    // SAFETY: `mem` is a local with `dwLength` initialized as required by `GlobalMemoryStatusEx`.
+    if unsafe { GlobalMemoryStatusEx(&mut mem) }.is_ok() {
+        let total_gb = mem.ullTotalPhys as f64 / 1_073_741_824.0;
+        let avail_gb = mem.ullAvailPhys as f64 / 1_073_741_824.0;
+        crate::log!(
+            "system: RAM {avail_gb:.1} / {total_gb:.1} GiB available ({}% in use)",
+            mem.dwMemoryLoad
+        );
+    }
+    for (idx, a) in adapters.iter().enumerate() {
+        crate::log!(
+            "system: GPU #{idx} {} (id {}, VRAM {} MiB, shared {} MiB)",
+            a.name,
+            a.id,
+            a.vram_mb,
+            a.shared_mb
+        );
+    }
 }
 
 pub fn same(a: LUID, b: LUID) -> bool {
@@ -107,11 +139,15 @@ mod tests {
                 id: "10de:2702:00000000:161".into(),
                 name: "NVIDIA GeForce RTX 4080 SUPER".into(),
                 luid: luid(0x10e61),
+                vram_mb: 16384,
+                shared_mb: 16384,
             },
             Adapter {
                 id: "1002:164e:00000000:197".into(),
                 name: "AMD Radeon(TM) Graphics".into(),
                 luid: luid(0x11deb),
+                vram_mb: 512,
+                shared_mb: 16384,
             },
         ]
     }

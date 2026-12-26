@@ -8,7 +8,7 @@ import type {
 } from 'maplibre-gl'
 import type { Appearance } from '../state/appearance'
 import type { MapData } from './mapData'
-import { NO_ENTRY_ICON, PLACE_ICON_PREFIX, PLACE_ICON_SIZE, SHADOW_ROOM } from './placeIcons'
+import { NO_ENTRY_ICON, PLACE_ICON_PREFIX, PLACE_ICON_SIZE, ROUTE_ARROW_ICON, SHADOW_ROOM } from './placeIcons'
 import { playerIconId } from './playerIcons'
 import { pixelsPerMetre } from './projection'
 
@@ -144,6 +144,8 @@ interface Palette {
   route: { fill: string; casing: string }
   /** A route offered but not picked (Directions), and its edge. */
   offered: { fill: string; casing: string }
+  /** Secret roads: dashed when revealed near an entrance, solid explored amber once driven. */
+  secret: { revealed: string; exploredFill: string; exploredCasing: string }
 }
 
 const PALETTES: Record<Appearance, Palette> = {
@@ -178,8 +180,9 @@ const PALETTES: Record<Appearance, Palette> = {
       solidOpacity: 0.78,
       dashedOpacity: 0.7,
     },
-    route: { fill: '#2f7cf6', casing: '#1559c9' },
+    route: { fill: '#2274f5', casing: '#0d47b0' },
     offered: { fill: '#a9c7f5', casing: '#7d9fd6' },
+    secret: { revealed: '#8c7654', exploredFill: '#f5c242', exploredCasing: '#b88214' },
   },
   // Apple's dark map (sampled from the owner's screenshots of it, 2026-10-22): slate-blue ground, its
   // buildings a lighter slate, deep blue water, teal parks; the roads light lines further out and dark
@@ -214,9 +217,10 @@ const PALETTES: Record<Appearance, Palette> = {
       solidOpacity: 0.62,
       dashedOpacity: 0.48,
     },
-    route: { fill: '#3d8bff', casing: '#1b4a96' },
+    route: { fill: '#479bff', casing: '#103b85' },
     // Lighter than the ground (the old dark grey-blue vanished into the slate).
     offered: { fill: '#7f9bcb', casing: '#45608f' },
+    secret: { revealed: '#cbb58c', exploredFill: '#eab83e', exploredCasing: '#966b10' },
   },
 }
 
@@ -426,30 +430,14 @@ function buildingFlatLayer(palette: Palette): LayerSpecification {
   }
 }
 
-/** A surface's road colour by its class (the tiles' `class`), as `roadColor` by zoom where the palette has far colours. */
-function surfaceRoadColor(palette: Palette, part: 'fill' | 'casing'): string | ExpressionSpecification {
-  const by = (roads: Palette['roads']): ExpressionSpecification => [
-    'match',
-    ['get', 'class'],
-    'motorway',
-    roads.motorway[part],
-    'trunk',
-    roads.trunk[part],
-    'local',
-    roads.local[part],
-    roads.minor[part],
-  ]
-  if (!palette.roadsFar) return by(palette.roads)
-  return ['interpolate', ['linear'], ['zoom'], ROAD_NEAR_ZOOMS[0], by(palette.roadsFar), ROAD_NEAR_ZOOMS[1], by(palette.roads)]
-}
-
 /** Nothing of a road on the flat map once the road itself is drawn at its height (raisedRoads.ts). */
 const GONE_WHEN_RAISED: ExpressionSpecification = ['case', ['boolean', ['feature-state', 'raised'], false], 0, 1]
 
 /**
- * One level's surfaces: quiet ground; the roads' edges, then their fills over them, so roads and junction pieces join
- * with no seam. Above the ground a level has only what passes over something, and its edges are the tiles' own: a raised
- * stretch goes on as the same road where it's cut.
+ * One level's surfaces: quiet ground; the roads' edges, then their fills over them, ordered by road class
+ * (minor -> local -> trunk -> motorway) so minor/local white roads and casings never paint over trunk or
+ * motorway grey surfaces at junctions and interchanges. Above the ground a level has only what passes over
+ * something, and its edges are the tiles' own: a raised stretch goes on as the same road where it's cut.
  */
 function surfaceLayers(palette: Palette, level: number): LayerSpecification[] {
   const near: ExpressionSpecification = ['interpolate', ['linear'], ['zoom'], NEAR_ZOOM - NEAR_FADE, 0, NEAR_ZOOM, 1]
@@ -467,6 +455,14 @@ function surfaceLayers(palette: Palette, level: number): LayerSpecification[] {
       paint,
     }) as LayerSpecification
   const road = kind('road')
+  const roads = ROAD_CLASSES.filter((c): c is DrawnClass => c !== 'rail')
+  const roadClassFilter = (roadClass: DrawnClass): ExpressionSpecification => ['all', road, ['==', ['get', 'class'], roadClass]]
+  const classFills: LayerSpecification[] = roads.map((roadClass) =>
+    fill(`surface-road-${roadClass}`, roadClassFilter(roadClass), {
+      'fill-color': roadColor(palette, roadClass, 'fill'),
+      'fill-opacity': GONE_WHEN_RAISED,
+    }),
+  )
   if (level > 0) {
     return [
       fill('surface-quiet', kind('quiet'), { 'fill-color': palette.areas[0], 'fill-opacity': GONE_WHEN_RAISED }),
@@ -483,9 +479,18 @@ function surfaceLayers(palette: Palette, level: number): LayerSpecification[] {
           'line-opacity': GONE_WHEN_RAISED,
         },
       },
-      fill('surface-road', road, { 'fill-color': surfaceRoadColor(palette, 'fill'), 'fill-opacity': GONE_WHEN_RAISED }),
+      ...classFills,
     ]
   }
+  const classCasings: LayerSpecification[] = roads.map((roadClass) => ({
+    id: `surface-road-${roadClass}-casing`,
+    type: 'line',
+    source: SURFACE_SOURCE,
+    'source-layer': 'surface',
+    filter: roadClassFilter(roadClass),
+    layout: { 'line-join': 'round' },
+    paint: { 'line-color': roadColor(palette, roadClass, 'casing'), 'line-width': 2, 'line-opacity': GONE_WHEN_RAISED },
+  }))
   return [
     fill('surface-water', kind('water'), { 'fill-color': palette.water, 'fill-antialias': true }),
     fill('surface-quiet', kind('quiet'), { 'fill-color': palette.areas[0], 'fill-opacity': GONE_WHEN_RAISED }),
@@ -513,16 +518,8 @@ function surfaceLayers(palette: Palette, level: number): LayerSpecification[] {
         'line-opacity': GONE_WHEN_RAISED,
       },
     },
-    {
-      id: 'surface-road-casing',
-      type: 'line',
-      source: SURFACE_SOURCE,
-      'source-layer': 'surface',
-      filter: road,
-      layout: { 'line-join': 'round' },
-      paint: { 'line-color': surfaceRoadColor(palette, 'casing'), 'line-width': 2, 'line-opacity': GONE_WHEN_RAISED },
-    },
-    fill('surface-road', road, { 'fill-color': surfaceRoadColor(palette, 'fill'), 'fill-opacity': GONE_WHEN_RAISED }),
+    ...classCasings,
+    ...classFills,
   ]
 }
 
@@ -734,6 +731,65 @@ export const OFFERED_SOURCE = 'westplay-offered'
 export const TRAFFIC_SOURCE = 'westplay-traffic'
 /** TruckersMP's other players (truckersmp.ts): points. */
 export const PLAYERS_SOURCE = 'westplay-players'
+/** Discovered / revealed secret roads (secretRoads.ts): MultiLineString features with `status`. */
+export const SECRET_ROADS_SOURCE = 'westplay-secret-roads'
+
+/** Secret roads: dashed when revealed near an entrance, solid golden-amber once explored. */
+function secretRoadLayers(palette: Palette): LayerSpecification[] {
+  const width = (extra: number): ExpressionSpecification =>
+    [
+      'interpolate',
+      ['exponential', 2],
+      ['zoom'],
+      10,
+      1.5 + extra,
+      13,
+      2.6 + extra,
+      15,
+      4.5 + extra,
+      17,
+      8.5 + extra,
+      19,
+      16 + extra,
+    ] as ExpressionSpecification
+  return [
+    {
+      id: 'secret-roads-revealed',
+      type: 'line',
+      source: SECRET_ROADS_SOURCE,
+      filter: ['==', ['get', 'status'], 'revealed'],
+      layout: { 'line-cap': 'butt', 'line-join': 'round' },
+      paint: {
+        'line-color': palette.secret.revealed,
+        'line-width': width(0),
+        'line-dasharray': [2.4, 2.0],
+        'line-opacity': 0.92,
+      },
+    },
+    {
+      id: 'secret-roads-explored-casing',
+      type: 'line',
+      source: SECRET_ROADS_SOURCE,
+      filter: ['==', ['get', 'status'], 'explored'],
+      layout: { 'line-cap': 'round', 'line-join': 'round' },
+      paint: {
+        'line-color': palette.secret.exploredCasing,
+        'line-width': width(2.5),
+      },
+    },
+    {
+      id: 'secret-roads-explored',
+      type: 'line',
+      source: SECRET_ROADS_SOURCE,
+      filter: ['==', ['get', 'status'], 'explored'],
+      layout: { 'line-cap': 'round', 'line-join': 'round' },
+      paint: {
+        'line-color': palette.secret.exploredFill,
+        'line-width': width(0),
+      },
+    },
+  ]
+}
 
 /** The traffic over the route previewed: yellow where it's slow, red where it's jammed, as Apple's. The
  * same colours in light and dark. */
@@ -888,11 +944,32 @@ function routeLayers(palette: Palette): LayerSpecification[] {
     layout: { 'line-cap': 'round', 'line-join': 'round' },
     paint: { 'line-color': color, 'line-width': width(extra) },
   })
+  const arrowLayer = (id: string, source: string): LayerSpecification => ({
+    id,
+    type: 'symbol',
+    source,
+    minzoom: 14,
+    layout: {
+      'symbol-placement': 'line',
+      'symbol-spacing': 130,
+      'icon-image': ROUTE_ARROW_ICON,
+      'icon-size': ['interpolate', ['linear'], ['zoom'], 14, 0.55, 16, 0.78, 18, 1.05],
+      'icon-rotation-alignment': 'map',
+      'icon-pitch-alignment': 'map',
+      'icon-keep-upright': false,
+      'icon-allow-overlap': false,
+    },
+    paint: {
+      'icon-opacity': 0.92,
+    },
+  })
   return [
-    layer('route-casing', ROUTE_SOURCE, palette.route.casing, 4),
-    layer('route-head-casing', ROUTE_HEAD_SOURCE, palette.route.casing, 4),
+    layer('route-casing', ROUTE_SOURCE, palette.route.casing, 5),
+    layer('route-head-casing', ROUTE_HEAD_SOURCE, palette.route.casing, 5),
     layer('route', ROUTE_SOURCE, palette.route.fill, 0),
     layer('route-head', ROUTE_HEAD_SOURCE, palette.route.fill, 0),
+    arrowLayer('route-arrows', ROUTE_SOURCE),
+    arrowLayer('route-head-arrows', ROUTE_HEAD_SOURCE),
   ]
 }
 
@@ -995,6 +1072,7 @@ export function mapStyle(appearance: Appearance, data: MapData | null, surfaces 
           [OFFERED_SOURCE]: { type: 'geojson', data: NO_LINE },
           [TRAFFIC_SOURCE]: { type: 'geojson', data: NO_LINE },
           [PLAYERS_SOURCE]: { type: 'geojson', data: NO_LINE },
+          [SECRET_ROADS_SOURCE]: { type: 'geojson', data: NO_LINE },
         }
       : {},
     layers: [
@@ -1036,6 +1114,7 @@ export function mapStyle(appearance: Appearance, data: MapData | null, surfaces 
       // Over those: a flat road goes under what stands over it, and what stands under a road stops under it (raised.rs).
       buildingFlatLayer(palette),
       buildingLayer(palette),
+      ...(data ? secretRoadLayers(palette) : []),
       ...routeLayers(palette),
       ...(data ? [...offeredLayers(palette), ...trafficLayers(), ...playerLayers(appearance)] : []),
       noEntryLayer(),
@@ -1055,6 +1134,7 @@ export function paintFor(appearance: Appearance, surfaces = true): { layer: stri
     ...mapStyle(appearance, null, surfaces).layers,
     ...(surfaces ? Array.from({ length: ROAD_LEVELS }, (_, level) => surfaceLayers(palette, level)).flat() : []),
     ...offeredLayers(palette),
+    ...secretRoadLayers(palette),
     ...trafficLayers(),
     ...playerLayers(appearance),
   ]

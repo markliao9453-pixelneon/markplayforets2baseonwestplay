@@ -12,6 +12,8 @@ export interface Wallpaper {
   id: string
   name: string
   variants: Partial<Record<Appearance, string>>
+  /** Optional low-res preview thumbnails generated in the background for large wallpapers. */
+  thumbs?: Partial<Record<Appearance, string>>
 }
 
 /** A wallpaper of one colour, at the screen's size (a wallpaper's image declares its size: `prepareWallpaper`). */
@@ -41,9 +43,23 @@ export function findWallpaper(id: string, wallpapers: Wallpaper[]): Wallpaper {
 /** One of the player's wallpapers, its files at `base`. */
 export function customWallpaper(wallpaper: CustomWallpaper, base: string): Wallpaper {
   const variants: Wallpaper['variants'] = {}
+  const thumbs: Wallpaper['thumbs'] = {}
   if (wallpaper.dark) variants.dark = fileUrl(base, wallpaper.dark)
   if (wallpaper.light) variants.light = fileUrl(base, wallpaper.light)
-  return { id: wallpaper.id, name: wallpaper.name, variants }
+  if (wallpaper.darkThumb) thumbs.dark = fileUrl(base, wallpaper.darkThumb)
+  if (wallpaper.lightThumb) thumbs.light = fileUrl(base, wallpaper.lightThumb)
+  return {
+    id: wallpaper.id,
+    name: wallpaper.name,
+    variants,
+    ...(Object.keys(thumbs).length > 0 ? { thumbs } : {}),
+  }
+}
+
+/** The preview image URL for a wallpaper thumbnail (uses background thumbnail when available). */
+export function pickThumbnail(wallpaper: Wallpaper, appearance: Appearance): string {
+  const chosen = pickVariant(wallpaper, appearance)
+  return wallpaper.thumbs?.[chosen.appearance] ?? chosen.src
 }
 
 /** The variant to show for `appearance`, and the appearance the UI must then use on top of it. */

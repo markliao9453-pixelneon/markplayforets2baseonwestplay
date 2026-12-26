@@ -45,9 +45,8 @@ function instructionFor(step: Step, text: Strings): string {
   return turn === 'roundabout' ? text.roundabout(exit ?? 1) : text.turns[turn]
 }
 
-/** How long a change of step, the card's coming and the "then" row's opening take, ms (the spring the UI
- * opens apps with: `--motion-spring-duration`, shell/transitions.css), and its going. */
-const STEP_CHANGE_MS = 560
+/** How long a step swap takes, ms (snappy for back-to-back junctions), and how long the card takes to close. */
+const STEP_CHANGE_MS = 320
 const CLOSE_MS = 320
 
 /** A step as shown: what, how far, and the step after it. */

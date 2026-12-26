@@ -19,20 +19,20 @@
 //! it ends on, and never goes through one on its way ([`Stage`]).
 
 use std::cmp::Reverse;
-use std::collections::{BTreeMap, BinaryHeap, HashMap};
+use std::collections::{BTreeMap, BinaryHeap, HashMap, HashSet};
 use std::io::{self, Read, Write};
 
 use crate::files::{FileError, GameFiles};
 use crate::geometry;
 use crate::sector::ItemData;
 use crate::sii;
-use crate::token::string_to_token;
+use crate::token::{string_to_token, token_to_string};
 use crate::world::{Definitions, Map, Prefabs, RoadClass};
 
 /// The graph's file, beside the map's tiles.
 pub const FILE: &str = "route-graph.bin";
 const MAGIC: &[u8; 4] = b"WPRG";
-const VERSION: u32 = 1;
+const VERSION: u32 = 2;
 
 /// A place the graph's ways meet: a map node.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -68,6 +68,10 @@ pub struct Way {
     pub invisible: bool,
     /// A private road: only a route that starts or ends on it goes along it ([`Stage`]); a waypoint never goes on it.
     pub private: bool,
+    /// Prohibits trucks (e.g. car-only parkways, Yosemite CA-120, `no_trucks` traffic rule): avoided by routing.
+    pub no_trucks: bool,
+    /// Country/state truck speed limit for this road class, km/h (`0`: use road class default).
+    pub speed_kmh: u8,
 }
 
 pub struct Graph {
@@ -142,7 +146,7 @@ impl Graph {
     pub fn road_piece(&self, node: u32) -> bool {
         let piece = |&way: &u32| {
             let way = &self.ways[way as usize];
-            way.kind == Kind::Road && !way.invisible && !way.private
+            way.kind == Kind::Road && !way.invisible && !way.private && !way.no_trucks
         };
         let (leaving, arriving) = (self.leaving(node), self.arriving(node));
         !leaving.is_empty() && !arriving.is_empty() && leaving.iter().all(piece) && arriving.iter().all(piece)
@@ -185,6 +189,9 @@ pub fn build_telling(
     let mut ways: Vec<Way> = Vec::new();
     // Each junction model's lanes from end to end (its own node numbers), worked out once.
     let mut movements: HashMap<u64, Vec<(usize, usize, f32)>> = HashMap::new();
+    // Country/state truck speed limits (`def/country/*/speed_limits.sii`) and no-truck traffic rules.
+    let country_speeds = country_truck_speeds(files);
+    let forbidden_rules = no_truck_rules(files);
     // In token order: the file comes out the same each build.
     let mut ports: BTreeMap<u64, u32> = BTreeMap::new();
     let item_count = map.items.len();
@@ -198,7 +205,7 @@ pub fn build_telling(
         }
         let item_index = item_index as u32;
         match &item.data {
-            ItemData::Road { flags, look, start_node, end_node, .. } => {
+            ItemData::Road { flags, look, start_node, end_node, sides, .. } => {
                 if flags.secret {
                     continue;
                 }
@@ -212,6 +219,11 @@ pub fn build_telling(
                 }
                 let invisible = look.is_some_and(|look| look.invisible);
                 let private = look.is_some_and(|look| look.no_vehicles);
+                let no_trucks = look.is_some_and(|look| look.no_trucks) || has_no_truck_rule(sides, &forbidden_rules);
+                let country = road_country(start, end);
+                let speed_kmh = country
+                    .and_then(|id| country_speeds.get(&id))
+                    .map_or(0, |limits| limits[class_slot(class)]);
                 let (Some(a), Some(b)) = (node(*start_node), node(*end_node)) else { continue };
                 for (from, to) in [(a, b), (b, a)] {
                     ways.push(Way {
@@ -224,6 +236,8 @@ pub fn build_telling(
                         minutes: 0.0,
                         invisible,
                         private,
+                        no_trucks,
+                        speed_kmh,
                     });
                 }
             }
@@ -256,6 +270,8 @@ pub fn build_telling(
                         minutes: 0.0,
                         invisible: false,
                         private: false,
+                        no_trucks: false,
+                        speed_kmh: 0,
                     });
                 }
             }
@@ -296,6 +312,8 @@ pub fn build_telling(
                     minutes: 0.0,
                     invisible: true,
                     private: false,
+                    no_trucks: false,
+                    speed_kmh: 0,
                 });
             }
             item += 1;
@@ -315,6 +333,8 @@ pub fn build_telling(
                 minutes,
                 invisible: false,
                 private: false,
+                no_trucks: false,
+                speed_kmh: 0,
             });
         }
     }
@@ -372,6 +392,131 @@ fn line_length(points: &[[f32; 2]]) -> f32 {
     points.windows(2).map(|pair| (pair[1][0] - pair[0][0]).hypot(pair[1][1] - pair[0][1])).sum()
 }
 
+fn class_slot(class: RoadClass) -> usize {
+    match class {
+        RoadClass::Minor => 0,
+        RoadClass::Local => 1,
+        RoadClass::Trunk => 2,
+        RoadClass::Motorway => 3,
+        RoadClass::Rail => 0,
+    }
+}
+
+/// Country ID of a road from its start/end nodes' flags (`(flags >> 8) as u8`, `(flags >> 16) as u8`).
+fn road_country(start: &crate::sector::Node, end: &crate::sector::Node) -> Option<u8> {
+    [(start.flags >> 8) as u8, (start.flags >> 16) as u8, (end.flags >> 8) as u8, (end.flags >> 16) as u8]
+        .into_iter()
+        .find(|&id| id != 0)
+}
+
+/// Whether any of a road's side tokens names a truck-prohibited traffic rule.
+fn has_no_truck_rule(sides: &[u64; 8], forbidden_rules: &HashSet<u64>) -> bool {
+    sides.iter().copied().any(|token| {
+        if token == 0 {
+            return false;
+        }
+        if forbidden_rules.contains(&token) {
+            return true;
+        }
+        token_to_string(token).is_some_and(|name| {
+            let low = name.to_ascii_lowercase();
+            low.contains("no_truck") || low.contains("truck_ban") || low.contains("car_only")
+        })
+    })
+}
+
+/// Traffic rule tokens from `def/world/traffic_rules*.sii` that forbid trucks (`no_trucks` / `actor_access`).
+fn no_truck_rules(files: &GameFiles) -> HashSet<u64> {
+    let mut out = HashSet::new();
+    for unit in sii::read_family_or_note(files, "/def/world", "traffic_rules") {
+        if unit.class != "traffic_rule_data" {
+            continue;
+        }
+        let name_low = unit.name.to_ascii_lowercase();
+        let rule_low = unit.get("rule").unwrap_or("").to_ascii_lowercase();
+        let forbids_trucks = name_low.contains("no_truck")
+            || name_low.contains("truck_ban")
+            || name_low.contains("car_only")
+            || rule_low.contains("no_truck")
+            || (rule_low == "actor_access"
+                && unit.all("str_params").any(|p| p.eq_ignore_ascii_case("truck"))
+                && unit.all("num_params").any(|n| n.trim() == "0" || n.trim() == "0.0"));
+        if forbids_trucks
+            && let Some(suffix) = unit.name.strip_prefix("traffic_rule.")
+            && let Some(token) = string_to_token(suffix)
+        {
+            out.insert(token);
+        }
+    }
+    out
+}
+
+/// Per-country/state truck speed limits `[minor, local, trunk, motorway]` in km/h, parsed from
+/// `def/country/*.sui` (`country_id`) and `def/country/<country>/speed_limits.sii` (`vehicle_speed_class: truck`).
+fn country_truck_speeds(files: &GameFiles) -> HashMap<u8, [u8; 4]> {
+    let mut id_to_folder: HashMap<u8, String> = HashMap::new();
+    if let Ok(entries) = files.list("/def/country") {
+        for name in entries {
+            let Some(folder) = name.strip_suffix(".sui") else { continue };
+            let Ok(Some(bytes)) = files.read(&format!("/def/country/{name}")) else { continue };
+            let Ok(text) = crate::save::text(&bytes) else { continue };
+            let text = String::from_utf8_lossy(&text);
+            for unit in sii::parse(&text) {
+                if unit.class == "country_data"
+                    && let Some(id) = unit.get("country_id").and_then(|v| v.parse::<u8>().ok())
+                    && id != 0
+                {
+                    id_to_folder.insert(id, folder.to_owned());
+                }
+            }
+        }
+    }
+    let mut speeds = HashMap::new();
+    for (id, folder) in id_to_folder {
+        let path = format!("/def/country/{folder}/speed_limits.sii");
+        let Ok(units) = sii::read_units(files, &path) else { continue };
+        if let Some(limits) = parse_truck_speed_limits(&units) {
+            speeds.insert(id, limits);
+        }
+    }
+    speeds
+}
+
+/// Extracts `[minor, local, trunk, motorway]` truck speed limits (km/h) from `speed_limits.sii` units.
+fn parse_truck_speed_limits(units: &[sii::Unit]) -> Option<[u8; 4]> {
+    let unit = units.iter().find(|u| {
+        u.class == "country_speed_limits"
+            && u.get("vehicle_speed_class").is_some_and(|v| v.eq_ignore_ascii_case("truck"))
+    })?;
+    let classes: Vec<&str> = unit.all("lane_speed_class").collect();
+    let limits: Vec<u8> = unit
+        .all("limit")
+        .filter_map(|v| v.trim().parse::<f32>().ok())
+        .map(|kmh| kmh.round().clamp(15.0, 140.0) as u8)
+        .collect();
+    let mut out = [0u8; 4];
+    for (lane, kmh) in classes.into_iter().zip(limits) {
+        match lane.trim() {
+            "slow_road" => out[0] = kmh,
+            "local_road" => out[1] = kmh,
+            "divided_road" | "expressway" => out[2] = out[2].max(kmh),
+            "motorway" => out[3] = kmh,
+            _ => {}
+        }
+    }
+    // Fill missing slots conservatively from neighbouring classes so a partial table still works.
+    if out[3] == 0 {
+        out[3] = out[2];
+    }
+    if out[2] == 0 {
+        out[2] = out[1];
+    }
+    if out[0] == 0 {
+        out[0] = out[1].min(45);
+    }
+    out.iter().any(|&v| v > 0).then_some(out)
+}
+
 impl Graph {
     pub fn write(&self, out: &mut impl Write) -> io::Result<()> {
         out.write_all(MAGIC)?;
@@ -389,8 +534,15 @@ impl Graph {
             }
             out.write_all(&way.length.to_le_bytes())?;
             out.write_all(&way.minutes.to_le_bytes())?;
-            // A way the player doesn't see in the kind byte's top bit: a graph written before reads as all seen.
-            out.write_all(&[class_byte(way.class), kind_byte(way.kind) | (u8::from(way.private) << 6) | (u8::from(way.invisible) << 7)])?;
+            // Bits 5..7 of the kind byte: no_trucks (bit 5), private (bit 6), invisible (bit 7).
+            out.write_all(&[
+                class_byte(way.class),
+                kind_byte(way.kind)
+                    | (u8::from(way.no_trucks) << 5)
+                    | (u8::from(way.private) << 6)
+                    | (u8::from(way.invisible) << 7),
+                way.speed_kmh,
+            ])?;
         }
         Ok(())
     }
@@ -399,7 +551,8 @@ impl Graph {
         let bad = |what: &str| io::Error::new(io::ErrorKind::InvalidData, format!("route graph: {what}"));
         let mut magic = [0u8; 4];
         input.read_exact(&mut magic)?;
-        if &magic != MAGIC || read_u32(input)? != VERSION {
+        let version = read_u32(input)?;
+        if &magic != MAGIC || !(1..=VERSION).contains(&version) {
             return Err(bad("not one this WestPlay reads"));
         }
         let count = read_u32(input)? as usize;
@@ -416,6 +569,13 @@ impl Graph {
             let (length, minutes) = (read_f32(input)?, read_f32(input)?);
             let mut bytes = [0u8; 2];
             input.read_exact(&mut bytes)?;
+            let speed_kmh = if version >= 2 {
+                let mut speed = [0u8; 1];
+                input.read_exact(&mut speed)?;
+                speed[0]
+            } else {
+                0
+            };
             if from as usize >= nodes.len() || to as usize >= nodes.len() {
                 return Err(bad("a way to a node it doesn't have"));
             }
@@ -426,9 +586,11 @@ impl Graph {
                 length,
                 minutes,
                 class: byte_class(bytes[0]),
-                kind: byte_kind(bytes[1] & 0x7f),
+                kind: byte_kind(bytes[1] & 0x1f),
                 invisible: bytes[1] & 0x80 != 0,
                 private: bytes[1] & 0x40 != 0,
+                no_trucks: version >= 2 && (bytes[1] & 0x20 != 0),
+                speed_kmh,
             });
         }
         Ok(Self::new(nodes, ways))
@@ -503,15 +665,17 @@ pub struct Route {
     pub seconds: f32,
 }
 
-/// A road's usual speed, metres a second (on the map's ground: the game's own scale applies to both).
+/// A road's usual truck speed, metres a second (on the map's ground: the game's own scale applies to both).
+/// Uses the country/state truck speed limit when known, else the road class's default.
 fn speed(way: &Way) -> f32 {
     let kmh = match (way.kind, way.class) {
         (Kind::Junction, _) => 30.0,
+        (_, RoadClass::Rail) => 1.0,
+        _ if way.speed_kmh > 0 => f32::from(way.speed_kmh),
         (_, RoadClass::Motorway) => 85.0,
         (_, RoadClass::Trunk) => 75.0,
         (_, RoadClass::Local) => 55.0,
         (_, RoadClass::Minor) => 35.0,
-        (_, RoadClass::Rail) => 1.0,
     };
     kmh / 3.6
 }
@@ -548,6 +712,10 @@ impl Stage {
     fn after(self, way: &Way) -> Option<Self> {
         if way.kind == Kind::Junction {
             return Some(self);
+        }
+        // Truck-prohibited roads may only be exited if the truck already started on one, never entered.
+        if way.no_trucks {
+            return (self == Self::Leaving).then_some(Self::Leaving);
         }
         match (self, way.private) {
             (Self::Leaving, true) => Some(Self::Leaving),
@@ -586,12 +754,12 @@ impl Plan {
         }
     }
 
-    /// What a road can't cost less than a metre in a straight line: its length (no shorter than the line) at the top
-    /// speed.
-    fn least_by_road(self) -> f32 {
+    /// What a road can't cost less than a metre in a straight line: its length (no shorter than the line) at the
+    /// fastest road speed in the graph (`max_speed`, m/s).
+    fn least_by_road(self, max_speed: f32) -> f32 {
         match self {
             Plan::Shortest => 1.0,
-            Plan::Fastest | Plan::SmallRoads | Plan::Other => 1.0 / TOP_SPEED,
+            Plan::Fastest | Plan::SmallRoads | Plan::Other => 1.0 / max_speed,
         }
     }
 }
@@ -663,6 +831,12 @@ impl Graph {
     /// the first way to the goal the search takes is the best.)
     fn least_per_metre(&self, plan: Plan) -> f32 {
         let least = self.least.get_or_init(|| {
+            let max_speed = self
+                .ways
+                .iter()
+                .filter(|way| way.kind == Kind::Road)
+                .map(speed)
+                .fold(TOP_SPEED, f32::max);
             Plan::ALL.map(|plan| {
                 self.ways
                     .iter()
@@ -672,7 +846,7 @@ impl Graph {
                         let straight = (a.x - b.x).hypot(a.z - b.z);
                         (straight > 0.0).then(|| plan.cost(way, self.scale) / straight)
                     })
-                    .fold(plan.least_by_road(), f32::min)
+                    .fold(plan.least_by_road(max_speed), f32::min)
             })
         });
         least[plan.index()]
@@ -784,11 +958,11 @@ impl Graph {
 }
 
 impl Graph {
-    /// Where a route from `node` starts: on the open road if a road that's open is on it, else on private ground.
+    /// Where a route from `node` starts: on the open road if a road that's open is on it, else on private/restricted ground.
     fn stage_at(&self, node: u32) -> Stage {
         let open = |&way: &u32| {
             let way = &self.ways[way as usize];
-            way.kind != Kind::Junction && !way.private
+            way.kind != Kind::Junction && !way.private && !way.no_trucks
         };
         if self.leaving(node).iter().chain(self.arriving(node)).any(open) { Stage::Open } else { Stage::Leaving }
     }
@@ -857,7 +1031,7 @@ impl Graph {
                 };
                 *next += 1;
                 let way = &self.ways[way as usize];
-                if !way.private && !std::mem::replace(&mut seen[way.to as usize], true) {
+                if !way.private && !way.no_trucks && !std::mem::replace(&mut seen[way.to as usize], true) {
                     stack.push((way.to, 0));
                 }
             }
@@ -873,7 +1047,7 @@ impl Graph {
                 size += 1;
                 for &way in self.arriving(node) {
                     let way = &self.ways[way as usize];
-                    if !way.private && !std::mem::replace(&mut placed[way.from as usize], true) {
+                    if !way.private && !way.no_trucks && !std::mem::replace(&mut placed[way.from as usize], true) {
                         stack.push(way.from);
                     }
                 }
@@ -985,7 +1159,19 @@ ferry_connection : conn.dover.calais
     }
 
     fn road(from: u32, to: u32, item: u32, length: f32, class: RoadClass) -> [Way; 2] {
-        let way = |from, to| Way { from, to, item, length, class, kind: Kind::Road, minutes: 0.0, invisible: false, private: false };
+        let way = |from, to| Way {
+            from,
+            to,
+            item,
+            length,
+            class,
+            kind: Kind::Road,
+            minutes: 0.0,
+            invisible: false,
+            private: false,
+            no_trucks: false,
+            speed_kmh: 0,
+        };
         [way(from, to), way(to, from)]
     }
 
@@ -1000,6 +1186,8 @@ ferry_connection : conn.dover.calais
             minutes: 0.0,
             invisible: false,
             private: false,
+            no_trucks: false,
+            speed_kmh: 0,
         }
     }
 
@@ -1105,6 +1293,8 @@ ferry_connection : conn.dover.calais
             minutes: 90.0,
             invisible: false,
             private: false,
+            no_trucks: false,
+            speed_kmh: 0,
         });
         ways.extend(road(3, 2, 1, 1000.0, RoadClass::Local));
         let graph = Graph::new(nodes, ways);
@@ -1139,6 +1329,8 @@ ferry_connection : conn.dover.calais
             minutes: 10.0,
             invisible: false,
             private: false,
+            no_trucks: false,
+            speed_kmh: 0,
         });
         ways.extend(road(3, 1, 2, 1_000.0, RoadClass::Local));
         let graph = Graph::new(nodes, ways);
@@ -1306,5 +1498,70 @@ ferry_connection : conn.dover.calais
         // Beside an invisible road, either side: no; inside a junction: no.
         assert!(!graph.road_piece(7) && !graph.road_piece(8));
         assert!(!graph.road_piece(3));
+    }
+
+    #[test]
+    fn routes_by_country_truck_speed_limits_and_avoids_no_truck_roads() {
+        // Two routes from 0 to 2:
+        // - Direct 0-2: 10 km, truck speed limit 60 km/h (600 s)
+        // - Via 1 (0-1-2): 12 km total, truck speed limit 113 km/h (70 mph ATS state, ~382 s)
+        let nodes = vec![node(1, 0.0, 0.0), node(2, 6000.0, 2000.0), node(3, 10_000.0, 0.0)];
+        let fast = |from, to, item, length| {
+            road(from, to, item, length, RoadClass::Motorway).map(|w| Way { speed_kmh: 113, ..w })
+        };
+        let slow = |from, to, item, length| {
+            road(from, to, item, length, RoadClass::Motorway).map(|w| Way { speed_kmh: 60, ..w })
+        };
+        let mut ways = Vec::new();
+        ways.extend(fast(0, 1, 0, 6000.0));
+        ways.extend(fast(1, 2, 1, 6000.0));
+        ways.extend(slow(0, 2, 2, 10_000.0));
+        let graph = Graph::new(nodes.clone(), ways);
+        let route = graph.route(0, 2, Plan::Fastest, &HashMap::new()).unwrap();
+        let items: Vec<u32> = route.ways.iter().map(|&w| graph.ways[w as usize].item).collect();
+        assert_eq!(items, [0, 1], "picks the higher truck speed-limit corridor even when longer");
+
+        // Now mark a shorter direct highway as no_trucks (e.g. CA-120): must detour via 1 even for Shortest.
+        let mut restricted_ways = Vec::new();
+        restricted_ways.extend(fast(0, 1, 0, 6000.0));
+        restricted_ways.extend(fast(1, 2, 1, 6000.0));
+        restricted_ways.extend(
+            road(0, 2, 2, 10_000.0, RoadClass::Motorway).map(|w| Way { no_trucks: true, speed_kmh: 120, ..w }),
+        );
+        let restricted = Graph::new(nodes, restricted_ways);
+        let shortest = restricted.route(0, 2, Plan::Shortest, &HashMap::new()).unwrap();
+        let shortest_items: Vec<u32> = shortest.ways.iter().map(|&w| restricted.ways[w as usize].item).collect();
+        assert_eq!(shortest_items, [0, 1], "never routes through a no_trucks road");
+
+        // Round-trip v2 binary serialization preserves speed_kmh and no_trucks.
+        let mut bytes = Vec::new();
+        restricted.write(&mut bytes).unwrap();
+        let loaded = Graph::read(&mut bytes.as_slice()).unwrap();
+        assert_eq!(loaded.ways, restricted.ways);
+
+        // Parse truck speed limits from SCS `speed_limits.sii`.
+        let sii_text = r#"
+SiiNunit
+{
+country_speed_limits : .limits.car
+{
+    vehicle_speed_class: car
+    lane_speed_class[]: motorway
+    limit[]: 130
+}
+country_speed_limits : .limits.truck
+{
+    vehicle_speed_class: truck
+    lane_speed_class[]: local_road
+    lane_speed_class[]: expressway
+    lane_speed_class[]: motorway
+    limit[]: 88
+    limit[]: 105
+    limit[]: 113
+}
+}
+"#;
+        let units = sii::parse(sii_text);
+        assert_eq!(parse_truck_speed_limits(&units), Some([45, 88, 105, 113]));
     }
 }

@@ -67,7 +67,8 @@ use crate::profiles::{Mod, Profile};
 /// map from one build to the next. 46: clean clipped coastal/hole polygons (Project Japan sea/land tile fixes)
 /// and export road-warning hazards (`hazards.json`: speed cameras, weigh stations, toll gates, border crossings).
 /// 47: extract fixed speed-camera poles from `ROAD_SIDE` sign items into `hazards.json`.
-pub const BUILDER_VERSION: u32 = 47;
+/// 48: export secret roads (`secret_roads.json`), fix raised/junction surface overlap & truck speed-limit routing.
+pub const BUILDER_VERSION: u32 = 48;
 /// The builders whose change reached only maps that left a mod out (15: mods read that were left out before): a map that
 /// left none out, built by a builder since which there were only these, is as today's, and is kept (a mod's old prefabs
 /// it skipped are drawn once it's built again for another reason). Every other builder builds every map again. (Until

@@ -258,6 +258,35 @@ export function drawNoEntry(pixelRatio: number): { width: number; height: number
   return { width: side, height: side, data: new Uint8Array(pixels.data.buffer) }
 }
 
+/** The image name of the directional chevron drawn along the active GPS route (style.ts). */
+export const ROUTE_ARROW_ICON = 'route-arrow'
+const ROUTE_ARROW_SIZE = 24
+
+/** A crisp white directional chevron pointing right (+X, aligning with MapLibre's line placement), with a
+ * subtle dark edge so direction reads at a glance through roundabouts and complex junctions. */
+export function drawRouteArrow(pixelRatio: number): { width: number; height: number; data: Uint8Array } {
+  const side = Math.ceil(ROUTE_ARROW_SIZE * pixelRatio)
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = side
+  const context = canvas.getContext('2d')
+  if (!context) return { width: side, height: side, data: new Uint8Array(side * side * 4) }
+  context.scale(pixelRatio, pixelRatio)
+  context.lineCap = 'round'
+  context.lineJoin = 'round'
+  context.beginPath()
+  context.moveTo(7.5, 5.5)
+  context.lineTo(16.5, 12)
+  context.lineTo(7.5, 18.5)
+  context.strokeStyle = 'rgb(10 42 110 / 0.55)'
+  context.lineWidth = 5.4
+  context.stroke()
+  context.strokeStyle = '#ffffff'
+  context.lineWidth = 3.2
+  context.stroke()
+  const pixels = context.getImageData(0, 0, side, side)
+  return { width: side, height: side, data: new Uint8Array(pixels.data.buffer) }
+}
+
 function garageGlyph(context: CanvasRenderingContext2D) {
   context.fill(new Path2D('M3 11 12 4l9 7v9.5H3ZM7.5 12.5v8h9v-8Z'), 'evenodd')
   for (const y of [13.6, 15.8, 18]) context.fillRect(7.5, y, 9, 1.2)

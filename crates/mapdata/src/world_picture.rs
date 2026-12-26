@@ -60,31 +60,50 @@ impl std::fmt::Debug for WorldPicture {
 }
 
 impl WorldPicture {
-    /// The game's picture for the map `map`, placed (`None`: no placement known, or the game has no picture).
+    /// The game's picture for the map `map`, placed (`None`: no placement known, the game has no picture, or a
+    /// map mod replaced `/material/ui/map/map0..3` with a custom coloured/non-standard background image).
     pub fn read(files: &GameFiles, map: &str) -> Result<Option<Self>, FileError> {
         let Some(placement) = placement_of(map) else { return Ok(None) };
         let mut quarters = Vec::new();
         for i in 0..4 {
-            match files.read_texture(&format!("/material/ui/map/map{i}.tobj"))? {
-                Some(texture) => quarters.push(texture),
-                None => return Ok(None),
+            // Custom ATS background map mods (e.g. Reforma, satellite packs) may ship DDS formats or layouts
+            // outside the vanilla monochrome map0..3; skip gracefully instead of failing the map build.
+            match files.read_texture(&format!("/material/ui/map/map{i}.tobj")) {
+                Ok(Some(texture)) => quarters.push(texture),
+                Ok(None) | Err(_) => return Ok(None),
             }
         }
         let half = quarters[0].width as usize;
-        if quarters.iter().any(|q| q.width as usize != half || q.height as usize != half) {
+        if half == 0 || quarters.iter().any(|q| q.width as usize != half || q.height as usize != half) {
             return Ok(None);
         }
         let size = half * 2;
         let mut grey = vec![0u8; size * size];
+        let mut non_black = 0u64;
+        let mut coloured = 0u64;
         for (i, quarter) in quarters.iter().enumerate() {
             let (ox, oy) = ((i / 2) * half, (i % 2) * half);
             for y in 0..half {
                 for x in 0..half {
                     let p = (y * half + x) * 4;
-                    let sum = quarter.rgba[p] as u16 + quarter.rgba[p + 1] as u16 + quarter.rgba[p + 2] as u16;
+                    let (r, g, b) = (quarter.rgba[p], quarter.rgba[p + 1], quarter.rgba[p + 2]);
+                    let hi = r.max(g).max(b);
+                    let lo = r.min(g).min(b);
+                    if hi > 16 {
+                        non_black += 1;
+                        if hi - lo > 16 {
+                            coloured += 1;
+                        }
+                    }
+                    let sum = r as u16 + g as u16 + b as u16;
                     grey[(oy + y) * size + ox + x] = (sum / 3) as u8;
                 }
             }
+        }
+        // Vanilla ATS's map0..3 is monochrome greyscale; a coloured mod background (satellite/themed map)
+        // cannot be thresholded by `SEA_GREY` without turning deserts/coasts into sea.
+        if non_black > 0 && coloured * 100 / non_black > 15 {
+            return Ok(None);
         }
         Ok(Some(Self::from_grey(&grey, size, placement)))
     }

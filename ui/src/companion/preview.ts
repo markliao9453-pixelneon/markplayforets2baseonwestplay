@@ -259,7 +259,6 @@ const CHECK: GameCheck = {
       map: 'europe',
       mapMods: ['ProMods 2.80'],
       unreadable: 0,
-      hvtMap: false,
     },
     {
       name: 'Test drive',
@@ -267,7 +266,6 @@ const CHECK: GameCheck = {
       map: 'europe',
       mapMods: [],
       unreadable: 0,
-      hvtMap: false,
     },
   ],
   trucks: [
@@ -294,7 +292,7 @@ const ATS_CHECK: GameCheck = {
   dlcs: 51,
   mapDlcs: ['Nevada', 'Arizona', 'New Mexico', 'Oregon', 'Montana'],
   profiles: [
-    { name: 'The Western', dir: 'steam_profiles/546865', map: 'usa', mapMods: [], unreadable: 0, hvtMap: false },
+    { name: 'The Western', dir: 'steam_profiles/546865', map: 'usa', mapMods: [], unreadable: 0 },
   ],
   trucks: [
     { id: 'volvo-vnl-2025', name: 'Volvo VNL (2025)', fit: 'notYet', fromMod: false },

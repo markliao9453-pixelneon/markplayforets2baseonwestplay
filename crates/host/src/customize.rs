@@ -24,7 +24,14 @@ use serde::Serialize;
 /// The folder's name, in WestPlay's data folder.
 pub const FOLDER: &str = "customize";
 const WALLPAPERS: &str = "wallpapers";
+const THUMBS: &str = ".thumbs";
 const ICONS: &str = "icons";
+/// Static raster wallpaper extensions eligible for lightweight JPEG thumbnails.
+const THUMB_TYPES: [&str; 5] = ["jpg", "jpeg", "png", "webp", "bmp"];
+/// Wallpapers larger than this (bytes) get a background-generated thumbnail for smooth picker grids.
+const THUMB_MIN_BYTES: u64 = 256 * 1024;
+const THUMB_MAX_W: u32 = 640;
+const THUMB_MAX_H: u32 = 360;
 
 /// An icon's file name (without its extension), and the role the cabin page knows it by.
 pub const ICON_ROLES: [(&str, &str); 16] = [
@@ -74,6 +81,10 @@ pub struct Wallpaper {
     pub name: String,
     pub dark: Option<String>,
     pub light: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub dark_thumb: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub light_thumb: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -156,29 +167,58 @@ fn wallpapers(dir: &Path) -> Vec<Wallpaper> {
         let entry = found.entry(key).or_insert_with(|| (base.to_owned(), Default::default()));
         entry.1[slot] = Some((file, name));
     }
+    let thumbs_dir = dir.join(THUMBS);
+    let mut missing_thumbs: Vec<String> = Vec::new();
+    let thumb_of = |file: &(PathBuf, String), missing: &mut Vec<String>| -> Option<String> {
+        let (_, ext) = split_name(&file.1)?;
+        if !THUMB_TYPES.contains(&ext.as_str()) {
+            return None;
+        }
+        let thumb_name = format!("{}.jpg", file.1);
+        let thumb_path = thumbs_dir.join(&thumb_name);
+        if thumb_path.is_file() {
+            return Some(format!("{WALLPAPERS}/{THUMBS}/{thumb_name}"));
+        }
+        if std::fs::metadata(&file.0).is_ok_and(|m| m.len() >= THUMB_MIN_BYTES) {
+            missing.push(file.1.clone());
+        }
+        None
+    };
     let mut all: Vec<Wallpaper> = found
         .into_values()
         .filter_map(|(base, [both, light, dark])| {
             let path = |file: &(PathBuf, String)| format!("{WALLPAPERS}/{}", file.1);
             if light.is_none() && dark.is_none() {
                 // One picture: the same in Light and Dark mode (the screen's look follows the player's choice).
-                let (_, name) = both?;
-                let path = format!("{WALLPAPERS}/{name}");
+                let file = both?;
+                let thumb = thumb_of(&file, &mut missing_thumbs);
+                let path = format!("{WALLPAPERS}/{}", file.1);
                 return Some(Wallpaper {
-                    id: format!("custom:{name}"),
+                    id: format!("custom:{}", file.1),
                     name: base,
                     dark: Some(path.clone()),
                     light: Some(path),
+                    dark_thumb: thumb.clone(),
+                    light_thumb: thumb,
                 });
             }
+            let light_file = light.as_ref().or(both.as_ref());
+            let dark_file = dark.as_ref().or(both.as_ref());
+            let light_thumb = light_file.and_then(|f| thumb_of(f, &mut missing_thumbs));
+            let dark_thumb = dark_file.and_then(|f| thumb_of(f, &mut missing_thumbs));
             Some(Wallpaper {
                 id: format!("custom:{base}"),
-                light: light.as_ref().or(both.as_ref()).map(path),
-                dark: dark.as_ref().or(both.as_ref()).map(path),
+                light: light_file.map(path),
+                dark: dark_file.map(path),
+                light_thumb,
+                dark_thumb,
                 name: base,
             })
         })
         .collect();
+    if !missing_thumbs.is_empty() {
+        spawn_thumbnails(dir.to_path_buf(), missing_thumbs);
+    }
     all.sort_by_key(|wallpaper| wallpaper.name.to_lowercase());
     all
 }
@@ -274,13 +314,21 @@ pub fn add_wallpapers(dir: &Path, picked: &[PathBuf]) -> std::io::Result<Added> 
         }
         // One name for the whole wallpaper, so its looks stay together.
         let name = free_wallpaper_name(&folder, &plain_name(&base));
+        let mut to_thumb: Vec<String> = Vec::new();
         for (look, extension, bytes) in &checked {
             let suffix = match look {
                 Look::Both => "",
                 Look::Light => ".light",
                 Look::Dark => ".dark",
             };
-            write_new(&folder.join(format!("{name}{suffix}.{extension}")), bytes)?;
+            let file_name = format!("{name}{suffix}.{extension}");
+            write_new(&folder.join(&file_name), bytes)?;
+            if THUMB_TYPES.contains(&extension.as_str()) && bytes.len() as u64 >= THUMB_MIN_BYTES {
+                to_thumb.push(file_name);
+            }
+        }
+        if !to_thumb.is_empty() {
+            spawn_thumbnails(folder.clone(), to_thumb);
         }
         report.added.push(name);
     }
@@ -373,9 +421,17 @@ fn add_icon_set(
     }
     let sets = dir.join(ICONS);
     std::fs::create_dir_all(&sets)?;
-    let kept = free_name(&sets, &plain_name(name));
+    // Re-importing from the same folder or .zip overwrites the existing icon set directly
+    // instead of duplicating it as "Icons (2)".
+    let kept = plain_name(name);
     let folder = sets.join(&kept);
-    std::fs::create_dir(&folder)?;
+    if folder.is_dir() {
+        for (existing, _) in files(&folder) {
+            let _ = std::fs::remove_file(existing);
+        }
+    } else {
+        std::fs::create_dir(&folder)?;
+    }
     for (_, _, file, bytes) in icons {
         write_new(&folder.join(file), &bytes)?;
     }
@@ -383,7 +439,7 @@ fn add_icon_set(
     Ok(report)
 }
 
-/// Removes a wallpaper (both of a pair's images). `false`: there's no such wallpaper.
+/// Removes a wallpaper (both of a pair's images, plus any background-generated thumbnails). `false`: there's no such wallpaper.
 pub fn remove_wallpaper(dir: &Path, id: &str) -> std::io::Result<bool> {
     let Some(wallpaper) = wallpapers(&dir.join(WALLPAPERS)).into_iter().find(|wallpaper| wallpaper.id == id) else {
         return Ok(false);
@@ -392,7 +448,10 @@ pub fn remove_wallpaper(dir: &Path, id: &str) -> std::io::Result<bool> {
     // One picture for both looks: one file.
     paths.dedup();
     for path in paths {
-        std::fs::remove_file(dir.join(path))?;
+        std::fs::remove_file(dir.join(&path))?;
+        if let Some(name) = Path::new(&path).file_name().and_then(|n| n.to_str()) {
+            let _ = std::fs::remove_file(dir.join(WALLPAPERS).join(THUMBS).join(format!("{name}.jpg")));
+        }
     }
     Ok(true)
 }
@@ -498,18 +557,46 @@ fn plain_name(name: &str) -> String {
     if plain.is_empty() { "Icons".into() } else { plain.into() }
 }
 
-/// `name` in `folder`, or with a number added before its extension (and before `.dark`/`.light`) if it's
-/// taken: `Dusk (2).dark.jpg`.
-fn free_name(folder: &Path, name: &str) -> String {
-    let name = plain_name(name);
-    if !folder.join(&name).exists() {
-        return name;
+/// Generates lightweight JPEG thumbnails for large raster wallpapers on a single background worker thread
+/// so neither adding nor listing wallpapers stalls the companion or cabin UI.
+fn spawn_thumbnails(wallpapers_dir: PathBuf, file_names: Vec<String>) {
+    static RUNNING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    if RUNNING.swap(true, std::sync::atomic::Ordering::AcqRel) {
+        return;
     }
-    let (base, rest) = match name.split_once('.') {
-        Some((base, rest)) if !base.is_empty() => (base.to_owned(), format!(".{rest}")),
-        _ => (name.clone(), String::new()),
-    };
-    (2..).map(|n| format!("{base} ({n}){rest}")).find(|candidate| !folder.join(candidate).exists()).unwrap_or(name)
+    let _ = std::thread::Builder::new().name("westplay-thumbs".into()).spawn(move || {
+        struct Guard;
+        impl Drop for Guard {
+            fn drop(&mut self) {
+                RUNNING.store(false, std::sync::atomic::Ordering::Release);
+            }
+        }
+        let _guard = Guard;
+        let thumbs_dir = wallpapers_dir.join(THUMBS);
+        if std::fs::create_dir_all(&thumbs_dir).is_err() {
+            return;
+        }
+        for name in file_names {
+            let src = wallpapers_dir.join(&name);
+            let dst = thumbs_dir.join(format!("{name}.jpg"));
+            if !src.is_file() || dst.is_file() {
+                continue;
+            }
+            let _ = build_thumbnail(&src, &dst);
+        }
+    });
+}
+
+/// Decodes a large raster image at `src`, downscales it to fit within `THUMB_MAX_W × THUMB_MAX_H`, and
+/// writes a compact JPEG atomically to `dst`.
+fn build_thumbnail(src: &Path, dst: &Path) -> Result<(), String> {
+    let bytes = std::fs::read(src).map_err(|e| e.to_string())?;
+    let img = image::load_from_memory(&bytes).map_err(|e| e.to_string())?;
+    let thumb = img.thumbnail(THUMB_MAX_W, THUMB_MAX_H).to_rgb8();
+    let mut encoded = std::io::Cursor::new(Vec::new());
+    let mut encoder = image::codecs::jpeg::JpegEncoder::new_with_quality(&mut encoded, 82);
+    encoder.encode_image(&thumb).map_err(|e| e.to_string())?;
+    write_new(dst, &encoded.into_inner()).map_err(|e| e.to_string())
 }
 
 /// A wallpaper's name in `folder`, or with a number added if a wallpaper there has it (`Silk (2)`): any of its
@@ -803,5 +890,52 @@ mod tests {
         assert_eq!(check_image("fake.mp4", b"not a video".to_vec(), &WALLPAPER_TYPES, WALLPAPER_MAX), Err("notAnImage"));
         assert_eq!(check_image("maps.mp4", mp4, &ICON_TYPES, ICON_MAX), Err("notAnImage"));
         assert_eq!(check_image("maps.webm", webm, &ICON_TYPES, ICON_MAX), Err("notAnImage"));
+    }
+
+    #[test]
+    fn reimporting_an_icon_set_overwrites_instead_of_duplicating() {
+        let source = folder("overwrite-source").join("Minimal");
+        std::fs::create_dir_all(&source).unwrap();
+        std::fs::write(source.join("maps.png"), png(50)).unwrap();
+        std::fs::write(source.join("music.png"), png(60)).unwrap();
+        let dir = folder("overwrite");
+
+        let first = add_icon_set_from_folder(&dir, &source).unwrap();
+        assert_eq!(first.added, vec!["Minimal".to_owned()]);
+        assert_eq!(list(&dir).icon_sets.len(), 1);
+        assert_eq!(list(&dir).icon_sets[0].icons.len(), 2);
+
+        // Remove music.png and add weather.png, then re-import the same folder: should replace Minimal in-place.
+        std::fs::remove_file(source.join("music.png")).unwrap();
+        std::fs::write(source.join("weather.png"), png(90)).unwrap();
+        let second = add_icon_set_from_folder(&dir, &source).unwrap();
+        assert_eq!(second.added, vec!["Minimal".to_owned()]);
+        let sets = list(&dir).icon_sets;
+        assert_eq!(sets.len(), 1, "must overwrite rather than creating Minimal (2)");
+        let keys: Vec<&str> = sets[0].icons.keys().copied().collect();
+        assert_eq!(keys, vec!["maps", "weather"]);
+        let _ = std::fs::remove_dir_all(source.parent().unwrap());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn builds_and_lists_thumbnail_for_large_wallpaper() {
+        let dir = folder("thumb");
+        let wp_dir = dir.join(WALLPAPERS);
+        let thumbs_dir = wp_dir.join(THUMBS);
+        std::fs::create_dir_all(&thumbs_dir).unwrap();
+        let src = wp_dir.join("Hero.png");
+        let img = image::RgbImage::from_pixel(1280, 720, image::Rgb([30, 80, 140]));
+        img.save(&src).unwrap();
+        let dst = thumbs_dir.join("Hero.png.jpg");
+        build_thumbnail(&src, &dst).unwrap();
+        assert!(dst.is_file());
+        let decoded = image::open(&dst).unwrap();
+        assert!(decoded.width() <= THUMB_MAX_W && decoded.height() <= THUMB_MAX_H);
+        let listed = list(&dir).wallpapers;
+        assert_eq!(listed[0].dark_thumb.as_deref(), Some("wallpapers/.thumbs/Hero.png.jpg"));
+        assert!(remove_wallpaper(&dir, "custom:Hero.png").unwrap());
+        assert!(!dst.exists(), "removing wallpaper also cleans up its thumbnail");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

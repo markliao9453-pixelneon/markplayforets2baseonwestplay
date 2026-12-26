@@ -95,8 +95,6 @@ pub enum MapStatus {
         needed: u64,
         free: u64,
     },
-    /// A map WestPlay doesn't allow.
-    NotAllowed,
     Failed {
         error: String,
     },
@@ -490,9 +488,7 @@ fn watch(
             }
             drop(shared);
             if let Some(asked) = &asked {
-                again.extend(
-                    wants.iter().filter(|want| want.allowed && asked.has(&want.folder)).map(|want| want.folder.clone()),
-                );
+                again.extend(wants.iter().filter(|want| asked.has(&want.folder)).map(|want| want.folder.clone()));
             }
             let fast = settings.get().map.fast;
             let ended = &mut ended_by_game;
@@ -643,7 +639,6 @@ struct Want {
     folder: PathBuf,
     source: serde_json::Value,
     language: Option<String>,
-    allowed: bool,
     /// TruckersMP's map, not a profile's.
     truckersmp: bool,
     /// TruckersMP's ProMods servers' map.
@@ -683,7 +678,6 @@ fn wants(game: &Game, documents: &Path, userdata: Option<&Path>, basis: &Basis, 
             dirs: vec![profile.dir.clone()],
             game: game.clone(),
             source: map::source(game, &profile, language.as_deref()),
-            allowed: !profile.plays_hvt_map(),
             folder,
             profile,
             language: language.clone(),
@@ -703,7 +697,6 @@ fn wants(game: &Game, documents: &Path, userdata: Option<&Path>, basis: &Basis, 
                 dirs: vec![installation.clone()],
                 source: map::source(game, &profile, language.as_deref()),
                 folder: map::folder(maps, &profile),
-                allowed: true,
                 profile,
                 language: language.clone(),
                 truckersmp: true,
@@ -733,7 +726,6 @@ fn wants(game: &Game, documents: &Path, userdata: Option<&Path>, basis: &Basis, 
             dirs: vec![profile.dir.clone()],
             game: game.clone(),
             source: map::source(game, &profile, language.as_deref()),
-            allowed: true,
             folder,
             profile,
             language: language.clone(),
@@ -957,12 +949,9 @@ fn is_map_folder(folder: &Path) -> bool {
     named && (folder.join("map.json").is_file() || tiles())
 }
 
-/// A map's state without building it: not allowed, failed (and nothing it's built from changed since),
+/// A map's state without building it: failed (and nothing it's built from changed since),
 /// built, or to build (the player asked for it again, `again`).
 fn state_of(want: &Want, failed: &Failures, again: &HashSet<PathBuf>) -> MapStatus {
-    if !want.allowed {
-        return MapStatus::NotAllowed;
-    }
     if again.contains(&want.folder) {
         return MapStatus::Queued;
     }
@@ -1010,9 +999,7 @@ fn profile_maps(wants: &[Want], states: &[MapStatus], left_outs: &LeftOuts) -> V
             };
             let folder = want.folder.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default();
             // As setup's check names them (app/src/setup.rs `ProfileCheck`).
-            let hvt_map = want.profile.plays_hvt_map();
-            let map_mods: Vec<&profiles::Mod> =
-                want.profile.map_mods().filter(|m| !hvt_map && !m.is_hvt_map()).collect();
+            let map_mods: Vec<&profiles::Mod> = want.profile.map_mods().collect();
             let unreadable = map_mods.iter().filter(|m| m.problem.is_some()).count();
             let map_mods: Vec<String> = map_mods.iter().map(|m| m.name.clone()).collect();
             let map = want.profile.map.clone();
@@ -1072,7 +1059,6 @@ fn carry_out(
     let update = |states: &[MapStatus]| {
         let (folder, built) = match states[0] {
             MapStatus::Ready => (name.clone(), built_at(&played.folder)),
-            MapStatus::NotAllowed => (None, None),
             _ => (older.clone(), built),
         };
         MapUpdate { folder, built, status: states[0].clone(), profiles: profile_maps(wants, states, left_outs) }
@@ -1090,6 +1076,34 @@ fn carry_out(
         return (update(&states), false);
     }
     let want = &wants[next];
+    // Diagnostic log: note why any profile mod is excluded or unreadable before starting the map build.
+    let mut non_map_mods = 0usize;
+    for m in &want.profile.mods {
+        if !m.affects_map(&want.profile.map) {
+            non_map_mods += 1;
+        } else if let Some(problem) = &m.problem {
+            log!(
+                "map {}: mod {:?} ({}) marked unreadable/excluded: {problem}",
+                want.folder.display(),
+                m.name,
+                m.package
+            );
+        } else if m.files.is_none() {
+            log!(
+                "map {}: mod {:?} ({}) skipped: archive/folder not found on disk",
+                want.folder.display(),
+                m.name,
+                m.package
+            );
+        }
+    }
+    if non_map_mods > 0 {
+        log!(
+            "map {}: {} active non-map mods culled from map mount (affecting other categories only)",
+            want.folder.display(),
+            non_map_mods
+        );
+    }
     let mut during = states.clone();
     let mut last_told = -1.0f32;
     let mut last_stage = None;
@@ -1503,7 +1517,7 @@ mod tests {
         assert_eq!(set_up.state().asked_again, 4);
     }
 
-    fn a_want(dirs: &[&str], folder: &str, allowed: bool) -> Want {
+    fn a_want(dirs: &[&str], folder: &str) -> Want {
         Want {
             game: Game {
                 kind: Kind::Ets2,
@@ -1517,7 +1531,6 @@ mod tests {
             folder: PathBuf::from(folder),
             source: serde_json::json!({ "mods": [] }),
             language: None,
-            allowed,
             truckersmp: false,
             promods: false,
         }
@@ -1541,14 +1554,14 @@ mod tests {
             },
             problem: problem.map(str::to_owned),
         };
-        let mut with_mod = a_want(&["profiles/57"], "maps/europe-a", true);
+        let mut with_mod = a_want(&["profiles/57"], "maps/europe-a");
         with_mod.profile.map = "europe".into();
         with_mod.profile.mods = vec![
             a_mod("Grand Utopia", &["grandutopia"], true, None),
             a_mod("A truck", &[], false, None),
             a_mod("Broken roads", &["europe"], false, Some("unreadable")),
         ];
-        let plain = a_want(&["profiles/58"], "maps/europe-b", true);
+        let plain = a_want(&["profiles/58"], "maps/europe-b");
         let told = profile_maps(&[with_mod, plain], &[MapStatus::Queued, MapStatus::Queued], &LeftOuts::default());
         assert_eq!(told[0].map, "europe");
         assert_eq!(told[0].map_mods, ["Grand Utopia", "Broken roads"]);
@@ -1582,11 +1595,11 @@ mod tests {
         std::fs::create_dir_all(leaving.join("tiles-3")).unwrap();
         std::fs::write(maps.join(truckersmp_record(Kind::Ets2, false)), "[]").unwrap();
         let wants = [
-            a_want(&["profiles/57"], played.to_str().unwrap(), true),
-            a_want(&["TruckersMP"], truckersmp.to_str().unwrap(), true),
+            a_want(&["profiles/57"], played.to_str().unwrap()),
+            a_want(&["TruckersMP"], truckersmp.to_str().unwrap()),
         ];
         // No profile found yet (a new player's map only): nothing removed.
-        let new_player = [a_want(&[""], played.to_str().unwrap(), true)];
+        let new_player = [a_want(&[""], played.to_str().unwrap())];
         remove_unused(&maps, &new_player, &mut HashSet::new());
         assert!(old.is_dir());
         remove_unused(&maps, &wants, &mut HashSet::new());
@@ -1602,9 +1615,9 @@ mod tests {
     fn every_profile_has_its_maps_state() {
         // The played profile's map, one two profiles share, and a new player's (no profile folder).
         // And an ATS profile's, after ETS2's.
-        let mut ats = a_want(&["ats/d"], "maps/usa-1", true);
+        let mut ats = a_want(&["ats/d"], "maps/usa-1");
         ats.game.kind = Kind::Ats;
-        let wants = [a_want(&["p/a"], "maps/europe-1", true), a_want(&["p/b", "p/c"], "maps/europe-2", true), ats];
+        let wants = [a_want(&["p/a"], "maps/europe-1"), a_want(&["p/b", "p/c"], "maps/europe-2"), ats];
         let states = [MapStatus::Ready, MapStatus::Queued, MapStatus::Queued];
         let listed: Vec<(Kind, String, MapStatus)> =
             profile_maps(&wants, &states, &LeftOuts::default())
@@ -1620,7 +1633,7 @@ mod tests {
                 (Kind::Ats, "ats/d".to_owned(), MapStatus::Queued),
             ]
         );
-        let none = profile_maps(&[a_want(&[""], "maps/europe-1", true)], &[MapStatus::Ready], &LeftOuts::default());
+        let none = profile_maps(&[a_want(&[""], "maps/europe-1")], &[MapStatus::Ready], &LeftOuts::default());
         assert!(none.is_empty());
     }
 
@@ -1668,7 +1681,7 @@ mod tests {
 
     #[test]
     fn a_failed_map_is_tried_again_only_once_what_its_built_from_changes() {
-        let mut want = a_want(&["p/a"], "maps-that-are-not-here/europe-1", true);
+        let mut want = a_want(&["p/a"], "maps-that-are-not-here/europe-1");
         let mut failed = Failures::new();
         let none = HashSet::new();
         assert_eq!(state_of(&want, &failed, &none), MapStatus::Queued);
@@ -1684,9 +1697,6 @@ mod tests {
         // A mod updated: built again.
         want.source = serde_json::json!({ "mods": ["updated"] });
         assert_eq!(state_of(&want, &failed, &none), MapStatus::Queued);
-        // HVT's: never, even asked for again.
-        let hvt = a_want(&["p/h"], "maps/hvtmap-1", false);
-        assert_eq!(state_of(&hvt, &failed, &HashSet::from([hvt.folder.clone()])), MapStatus::NotAllowed);
     }
 
     #[test]

@@ -71,45 +71,53 @@ button {
   top: 12px;
   right: 14px;
   z-index: 95;
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 0;
+  border: 1px solid rgb(255 255 255 / 0.12);
+  border-radius: 10px;
+  background: rgb(255 255 255 / 0.06);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+  overflow: hidden;
   -webkit-app-region: no-drag;
+}
+
+.cp-win-divider {
+  width: 1px;
+  height: 14px;
+  background: rgb(255 255 255 / 0.12);
+  pointer-events: none;
 }
 
 .cp-win-btn {
   display: grid;
   place-items: center;
-  width: 30px;
+  width: 32px;
   height: 28px;
   padding: 0;
-  border: 1px solid rgb(255 255 255 / 0.1);
-  border-radius: 9px;
-  background: rgb(255 255 255 / 0.06);
+  border: 0;
+  border-radius: 0;
+  background: transparent;
   color: rgb(245 245 250 / 0.78);
   cursor: pointer;
-  -webkit-backdrop-filter: blur(16px);
-  backdrop-filter: blur(16px);
   transition:
     background 160ms ease,
-    border-color 160ms ease,
     color 160ms ease,
     transform 120ms ease;
 }
 
 .cp-win-btn:hover {
   background: rgb(255 255 255 / 0.14);
-  border-color: rgb(255 255 255 / 0.2);
   color: #fff;
 }
 
-.cp-win-btn:active {
-  transform: scale(0.94);
+.cp-win-btn:active svg {
+  transform: scale(0.9);
 }
 
 .cp-win-btn.close:hover {
-  background: rgb(255 69 58 / 0.78);
-  border-color: rgb(255 105 97 / 0.85);
+  background: rgb(255 69 58 / 0.8);
   color: #fff;
 }
 

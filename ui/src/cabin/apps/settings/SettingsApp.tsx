@@ -3,7 +3,7 @@ import { NoteGlyph, PauseGlyph, PlayGlyph } from '../music/glyphs'
 import { useNowPlayingTrack } from '../../dashboard/useNowPlaying'
 import { smoothThrough } from './curve'
 import { useWallpapers } from '../../state/looks'
-import { isVideoWallpaper, pickVariant, prepareWallpaper } from '../../wallpapers'
+import { isVideoWallpaper, pickThumbnail, prepareWallpaper } from '../../wallpapers'
 import { type Appearance, resolveAppearance } from '../../state/appearance'
 import { useAppIcon, useLook, useScreenProfile } from '../../state/hooks'
 import { engineName, SEARCH_ENGINES } from '../safari/address'
@@ -505,7 +505,7 @@ function WallpaperPage() {
               aria-pressed={wallpaper.id === wallpaperId}
               onClick={() => setWallpaper(wallpaper.id)}
             >
-              <WallpaperThumbnail src={pickVariant(wallpaper, appearance).src} />
+              <WallpaperThumbnail src={pickThumbnail(wallpaper, appearance)} />
               <span className="wallpaper-name">{wallpaper.name}</span>
             </button>
           ))}

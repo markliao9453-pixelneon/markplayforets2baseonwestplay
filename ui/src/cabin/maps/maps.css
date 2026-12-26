@@ -242,7 +242,7 @@
 .guidance {
   /* Tinted glass (Liquid Glass's tint, for the one element that leads), over the map and as a Dashboard widget:
      the same blue, its rim lit and not shaded. */
-  --glass: rgb(10 112 235 / 0.78);
+  --glass: rgb(8 102 228 / 0.86);
   --lg-rim-shade: 0;
   color: #fff;
   animation: guidance-open var(--motion-spring-duration) var(--motion-ease) both;
@@ -281,11 +281,11 @@
 }
 
 .guidance-step.entering {
-  animation: guidance-step-in var(--motion-spring-duration) var(--motion-ease) both;
+  animation: guidance-step-in 320ms var(--motion-ease) both;
 }
 
 .guidance-step.leaving {
-  animation: guidance-step-out var(--motion-spring-duration) var(--motion-ease) both;
+  animation: guidance-step-out 320ms var(--motion-ease) both;
 }
 
 @keyframes guidance-step-in {
@@ -536,6 +536,7 @@
 
 /* Destinations (Destinations.tsx), under the field: scrolls with the wheel. */
 .destinations {
+  flex: 1;
   min-height: 0;
   overflow-y: auto;
   scrollbar-width: none;
@@ -695,6 +696,7 @@
 }
 
 .map-tile .destinations-back {
+  flex: none;
   align-self: flex-start;
   display: flex;
   align-items: center;
@@ -936,9 +938,38 @@
 }
 
 .destinations-view {
+  flex: none;
   display: flex;
   flex-direction: column;
   gap: 14px;
+}
+
+/* Selection highlight ring over a map icon tapped directly for navigation (liveMap.ts). */
+.map-picked-ring {
+  pointer-events: none;
+  width: 62px;
+  height: 62px;
+  border-radius: 50%;
+  border: 4px solid #0a84ff;
+  background: rgb(10 132 255 / 0.16);
+  box-shadow:
+    0 0 0 8px rgb(10 132 255 / 0.24),
+    0 4px 16px rgb(0 0 0 / 0.35);
+  animation: map-picked-pulse 1.8s ease-in-out infinite;
+}
+
+@keyframes map-picked-pulse {
+  0%,
+  100% {
+    box-shadow:
+      0 0 0 6px rgb(10 132 255 / 0.28),
+      0 4px 16px rgb(0 0 0 / 0.35);
+  }
+  50% {
+    box-shadow:
+      0 0 0 13px rgb(10 132 255 / 0.08),
+      0 4px 16px rgb(0 0 0 / 0.35);
+  }
 }
 
 .destinations-view.forward {

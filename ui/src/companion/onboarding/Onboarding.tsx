@@ -1,5 +1,4 @@
 import { type ReactNode, useContext, useEffect, useRef, useState } from 'react'
-import { hvtMapMessage } from '../../cabin/maps/blockedMap'
 import {
   checkGame,
   defaultMapAddress,
@@ -784,13 +783,9 @@ function MapStep({ status, next, back }: { status: HostStatus | null; next(): vo
   // Seen building on this visit: once it's ready, its stages stay up, all ticked.
   const [watched, setWatched] = useState(false)
   if (building && !watched) setWatched(true)
-  const settled = map.state === 'ready' || map.state === 'notAllowed' || map.state === 'failed'
+  const settled = map.state === 'ready' || map.state === 'failed'
   const { words, code } = useContext(WordsContext)
   const w = words.map
-  // The HVT message, its two sentences as the banner's title and line.
-  const [hvtTitle, hvtText] = [
-    ...new Intl.Segmenter(words.locale, { granularity: 'sentence' }).segment(hvtMapMessage(code)),
-  ].map((part) => part.segment.trim())
   useScreenAt(
     'maps',
     GLOW.maps,
@@ -806,11 +801,9 @@ function MapStep({ status, next, back }: { status: HostStatus | null; next(): vo
           ? banner(w.banners.waiting)
           : map.state === 'waitingForMemory'
             ? banner(companionWords(code).map.memory.banner)
-            : map.state === 'notAllowed'
-              ? { title: hvtTitle, detail: hvtText }
-              : map.state === 'failed'
-                ? banner(w.banners.failed)
-                : { title: w.banners.getting, busy: true },
+            : map.state === 'failed'
+              ? banner(w.banners.failed)
+              : { title: w.banners.getting, busy: true },
   )
 
   useTour(

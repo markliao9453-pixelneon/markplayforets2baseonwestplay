@@ -22,14 +22,57 @@ use crate::game::Kind;
 use crate::places;
 use crate::profiles::{self, Profile};
 
-/// TruckersMP's installation (`%APPDATA%\TruckersMP\installation`), if it's installed.
+/// TruckersMP's installation (`%APPDATA%\TruckersMP\installation`), if both its data folder AND the
+/// TruckersMP Launcher are still installed (avoiding false positives from leftover `installation\data` after
+/// TruckersMP has been uninstalled).
 pub fn installation() -> Option<PathBuf> {
-    installation_in(&places::roaming()?)
+    let roaming = places::roaming()?;
+    installation_in(&roaming, launcher_installed(&roaming))
 }
 
-fn installation_in(roaming: &Path) -> Option<PathBuf> {
+fn installation_in(roaming: &Path, launcher_exists: bool) -> Option<PathBuf> {
+    if !launcher_exists {
+        return None;
+    }
     let dir = roaming.join("TruckersMP").join("installation");
     dir.join("data").is_dir().then_some(dir)
+}
+
+/// Whether TruckersMP Launcher is still installed on this PC (checking standard install folders and
+/// Squirrel `app-*` subdirectories under LocalAppData / Program Files / Roaming).
+fn launcher_installed(roaming: &Path) -> bool {
+    let mut roots = vec![roaming.join("TruckersMP")];
+    for var in ["LOCALAPPDATA", "ProgramFiles", "ProgramFiles(x86)"] {
+        if let Some(dir) = std::env::var_os(var) {
+            let base = PathBuf::from(dir);
+            roots.push(base.join("TruckersMP"));
+            roots.push(base.join("TruckersMP Launcher"));
+            roots.push(base.join("Programs").join("TruckersMP"));
+            roots.push(base.join("Programs").join("TruckersMP Launcher"));
+        }
+    }
+    launcher_in_roots(&roots)
+}
+
+fn launcher_in_roots(roots: &[PathBuf]) -> bool {
+    const NAMES: [&str; 2] = ["TruckersMP-Launcher.exe", "Launcher.exe"];
+    for root in roots {
+        if NAMES.iter().any(|exe| root.join(exe).is_file()) {
+            return true;
+        }
+        // Squirrel/Electron installs place the executable under `app-<version>\TruckersMP-Launcher.exe`.
+        let Ok(entries) = std::fs::read_dir(root) else { continue };
+        for entry in entries.flatten() {
+            let name = entry.file_name().to_string_lossy().to_lowercase();
+            if name.starts_with("app-")
+                && entry.path().is_dir()
+                && NAMES.iter().any(|exe| entry.path().join(exe).is_file())
+            {
+                return true;
+            }
+        }
+    }
+    false
 }
 
 /// The packs TruckersMP has for the game `kind` (its own and those the two games share), sorted: the shared
@@ -194,7 +237,16 @@ mod tests {
             std::fs::create_dir_all(data.join(folder).join("mods")).unwrap();
             std::fs::write(data.join(folder).join("mods").join(file), b"").unwrap();
         }
-        let installation = installation_in(&roaming).unwrap();
+        // Without the TruckersMP Launcher present (e.g. uninstalled leaving leftover `installation\data`),
+        // must NOT report TruckersMP as installed.
+        assert_eq!(installation_in(&roaming, false), None);
+        // With the launcher present (directly or in an `app-*` folder), reports the installation.
+        let launcher_root = roaming.join("TruckersMP");
+        assert!(!launcher_in_roots(&[launcher_root.clone()]));
+        std::fs::create_dir_all(launcher_root.join("app-1.2.3")).unwrap();
+        std::fs::write(launcher_root.join("app-1.2.3").join("TruckersMP-Launcher.exe"), b"").unwrap();
+        assert!(launcher_in_roots(&[launcher_root.clone()]));
+        let installation = installation_in(&roaming, true).unwrap();
         let names: Vec<String> = packs(&installation, Kind::Ets2)
             .iter()
             .map(|p| p.file_name().unwrap().to_string_lossy().into_owned())
@@ -216,7 +268,7 @@ mod tests {
         std::fs::remove_file(&session[0]).unwrap();
         assert_eq!(remembered(&record), Some(vec![session[1].clone()]));
         std::fs::remove_dir_all(&roaming).unwrap();
-        assert_eq!(installation_in(&roaming), None);
+        assert_eq!(installation_in(&roaming, true), None);
     }
 
     #[test]

@@ -62,4 +62,19 @@ describe('the map style', () => {
       [1.2, 1.7],
     ])
   })
+
+  it('orders surface road casings before fills and draws trunk/motorway over minor/local', () => {
+    const style = mapStyle('light', data)
+    const ids = style.layers.map((layer) => layer.id)
+    expect(ids.indexOf('surface-road-minor-casing')).toBeLessThan(ids.indexOf('surface-road-minor'))
+    expect(ids.indexOf('surface-road-motorway-casing')).toBeLessThan(ids.indexOf('surface-road-minor'))
+    expect(ids.indexOf('surface-road-minor')).toBeLessThan(ids.indexOf('surface-road-local'))
+    expect(ids.indexOf('surface-road-local')).toBeLessThan(ids.indexOf('surface-road-trunk'))
+    expect(ids.indexOf('surface-road-trunk')).toBeLessThan(ids.indexOf('surface-road-motorway'))
+    // Secret roads and route direction arrows exist and pass MapLibre style validation.
+    expect(ids).toContain('secret-roads-revealed')
+    expect(ids).toContain('secret-roads-explored')
+    expect(ids).toContain('route-arrows')
+    expect(ids).toContain('route-head-arrows')
+  })
 })

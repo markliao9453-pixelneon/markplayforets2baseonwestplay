@@ -277,8 +277,6 @@ pub struct ProfileCheck {
     map_mods: Vec<String>,
     /// Map mods WestPlay couldn't read (a format it doesn't know): their roads are left out of its map.
     unreadable: usize,
-    /// It plays HVT's map, which WestPlay doesn't allow (no map for it; nothing of it named).
-    hvt_map: bool,
 }
 
 #[tauri::command]
@@ -300,15 +298,13 @@ pub async fn check_game(dir: PathBuf, store: State<'_, SetupStore>) -> Result<Ga
         let profiles = all_profiles
             .iter()
             .map(|profile| {
-                let hvt_map = profile.plays_hvt_map();
-                let map_mods: Vec<_> = profile.map_mods().filter(|m| !hvt_map && !m.is_hvt_map()).collect();
+                let map_mods: Vec<_> = profile.map_mods().collect();
                 ProfileCheck {
                     name: profile.name.clone(),
                     dir: profile.dir.to_string_lossy().into_owned(),
                     map: profile.map.clone(),
                     unreadable: map_mods.iter().filter(|m| m.problem.is_some()).count(),
                     map_mods: map_mods.iter().map(|m| m.name.clone()).collect(),
-                    hvt_map,
                 }
             })
             .collect();
@@ -847,6 +843,7 @@ pub async fn remove_data(keep: bool, app: AppHandle, store: State<'_, SetupStore
     let data = app.path().app_local_data_dir().map_err(|e| e.to_string())?;
     blocking(move || {
         crate::stop_host(&app);
+        westplay_host::wait_for_browsers(std::time::Duration::from_secs(5));
         let until = std::time::Instant::now() + IN_USE_FOR;
         let kept = |path: &Path| {
             path.file_name().is_some_and(|name| {

@@ -1,5 +1,4 @@
 import { type CSSProperties, type PointerEvent, type ReactNode, useContext } from 'react'
-import { hvtMapMessage } from '../../cabin/maps/blockedMap'
 import { count, fill, list, percent, type Words } from '../onboarding/words'
 import type { ProfileCheck } from '../setup'
 import type { MapStage, MapStatus } from '../useHostStatus'
@@ -306,11 +305,8 @@ export function ProfileRow({
   map?: MapStatus
   leftOut?: string[]
 }) {
-  const { words, code } = useContext(WordsContext)
+  const { words } = useContext(WordsContext)
   const w = words.check
-  if (profile.hvtMap || state?.state === 'notAllowed') {
-    return <Row title={profile.name} detail={hvtMapMessage(code)} accessory={<Cross />} />
-  }
   if (state?.state === 'failed') {
     return <Row title={profile.name} detail={state.error} accessory={<Cross />} />
   }

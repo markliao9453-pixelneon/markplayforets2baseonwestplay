@@ -37,6 +37,7 @@ pub mod routing;
 pub mod same_map;
 pub mod save;
 pub mod sea;
+pub mod secret_roads;
 pub mod sector;
 pub mod signs;
 pub mod surface;

@@ -17,7 +17,7 @@ export interface TruckSample {
 }
 
 /** How far behind the latest sample the camera runs, so it always has two samples to move between. */
-export const FOLLOW_DELAY_MS = 70
+export const FOLLOW_DELAY_MS = 45
 
 /** The truck's compass bearing in degrees (clockwise from north, as MapLibre's), from its heading. */
 export function bearingOf(heading: number): number {

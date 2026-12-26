@@ -529,9 +529,8 @@ export interface LiveState {
    * save). */
   ownedGarages: string[]
   headquarters: string | null
-  /** The player plays on a map by HVT, which WestPlay doesn't allow: the game's language to say so in.
-   * `null`: not (or not known yet). */
-  hvtMap: { language: string | null } | null
+  /** Secret road/prefab UIDs already discovered in the game's save (`discovered_items`). */
+  secretDiscovered: string[]
   /** The game's language (its `g_lang_init`, e.g. `tr_tr`; `null` until the host has read it). */
   gameLanguage: string | null
   /** The language the player chose in the companion, over the game's (a game code); `null`: the game's. */
@@ -608,7 +607,7 @@ export const useLive = create<LiveState>()(() => ({
   autoPageHeight: null,
   ownedGarages: [],
   headquarters: null,
-  hvtMap: null,
+  secretDiscovered: [],
   gameLanguage: null,
   chosenLanguage: null,
   timeZones: false,
@@ -701,6 +700,9 @@ function receiveHostMessage(now: () => number): (message: HostMessage) => void {
       case 'garages':
         useLive.setState({ ownedGarages: message.owned, headquarters: message.headquarters })
         break
+      case 'secretDiscovered':
+        useLive.setState({ secretDiscovered: message.uids })
+        break
       case 'routeAnswer':
         receiveRouteAnswer(message.id, message.answer)
         break
@@ -727,11 +729,8 @@ function receiveHostMessage(now: () => number): (message: HostMessage) => void {
       case 'typingState':
         useKeyboard.setState({ physical: message.state })
         break
-      case 'mapBlock':
-        useLive.setState({
-          hvtMap: message.hvt ? { language: message.language } : null,
-          gameLanguage: message.language,
-        })
+      case 'gameLanguage':
+        useLive.setState({ gameLanguage: message.language })
         break
       case 'timeZones':
         useLive.setState({ timeZones: message.on })

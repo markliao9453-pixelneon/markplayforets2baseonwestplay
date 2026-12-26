@@ -1,6 +1,5 @@
 import { useShallow } from 'zustand/react/shallow'
 import { formatGameTime, formatTripDistance, formatTripTime, roadSpeed } from '../../shared/format'
-import { hvtMapMessage } from '../maps/blockedMap'
 import { GuidanceCard } from '../maps/GuidanceCard'
 import { DashboardMapControls, MapControls } from '../maps/MapControls'
 import { MapSearch } from '../maps/MapSearch'
@@ -26,21 +25,7 @@ export function MapView({ interactive = false }: { interactive?: boolean }) {
   const speed = useLive((state) => (state.telemetry ? roadSpeed(state.telemetry.speed, state.mph) : 0))
   const limit = useLive((state) => (state.telemetry ? roadSpeed(state.telemetry.navigationSpeedLimit, state.mph) : 0))
   const data = useMapData()
-  const hvtMap = useLive((state) => state.hvtMap)
-  const chosen = useLive((state) => state.chosenLanguage)
   const text = useText()
-
-  if (hvtMap) {
-    return (
-      <div className="map-tile map-blocked">
-        <svg className="map-blocked-glyph" viewBox="0 0 24 24" aria-hidden>
-          <path d="M3.5 6.5 9 4l6 2.5L20.5 4v13.5L15 20l-6-2.5-5.5 2.5Z" />
-          <path d="M9 4v13.5M15 6.5V20M3 3l18 18" />
-        </svg>
-        <p>{hvtMapMessage(chosen ?? hvtMap.language)}</p>
-      </div>
-    )
-  }
 
   // Layered so the Dashboard's map grows and shrinks by transforms alone (dashboard.css): the tile and its clip
   // stand still, the window (the map's right edge, its zoom pair) slides, the content (the map, centred in what

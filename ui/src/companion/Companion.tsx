@@ -114,7 +114,7 @@ function WindowChrome() {
   return (
     <>
       <div className="cp-drag-strip" onMouseDown={startDrag} />
-      <div className="cp-win-controls">
+      <div className="cp-win-controls" role="group" aria-label="Window controls">
         <button
           type="button"
           className="cp-win-btn"
@@ -127,6 +127,7 @@ function WindowChrome() {
             <path d="M2 6h8" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
           </svg>
         </button>
+        <span className="cp-win-divider" aria-hidden="true" />
         <button
           type="button"
           className="cp-win-btn close"
@@ -595,7 +596,6 @@ function mapValue(status: HostStatus | null, progress: MapProgress, cw: Companio
     case 'waitingForMemory':
       return cw.values.waiting
     case 'failed':
-    case 'notAllowed':
       return cw.values.failed
     default:
       return ''

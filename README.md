@@ -32,6 +32,7 @@
     <img alt="Platform: Windows 10/11" src="https://img.shields.io/badge/Windows-10%20%7C%2011%20(x64)-0078D6?style=flat-square" />
     <img alt="Games: ETS2 & ATS" src="https://img.shields.io/badge/ETS2%20%26%20ATS-1.61%20%2F%201.62-0EA5E9?style=flat-square" />
     <a href="https://github.com/markliao9453-pixelneon/markplayforets2baseonwestplay/releases/latest"><img alt="Latest Release" src="https://img.shields.io/github/v/release/markliao9453-pixelneon/markplayforets2baseonwestplay?style=flat-square&color=10B981" /></a>
+    <a href="https://github.com/markliao9453-pixelneon/markplayforets2baseonwestplay/releases"><img alt="Total Downloads" src="https://img.shields.io/github/downloads/markliao9453-pixelneon/markplayforets2baseonwestplay/total?style=flat-square&color=F59E0B" /></a>
     <a href="LICENSE"><img alt="License: GPL-3.0-or-later" src="https://img.shields.io/badge/License-GPL--3.0--or--later-6366F1?style=flat-square" /></a>
   </p>
 
@@ -123,6 +124,11 @@ MarkPlay 介面與車機系統完整支援與 ETS2／ATS 同步的 **43 種語�
 ## 更新日誌
 
 > 完整歷史紀錄請見 [CHANGELOG.md](CHANGELOG.md) 或 [GitHub Releases](https://github.com/markliao9453-pixelneon/markplayforets2baseonwestplay/releases)。
+
+### v2.7.6（2026-12-27）
+- **地圖圖標直接點擊設為導航點 ＋ 搜尋分類捲動修正**：地圖 App 內可直接點擊加油站、維修站、停車場、公司、渡輪等圖標跳出卡片一鍵導航或新增中途點；修正點進「加油站」等分類時捲動停在中間的問題，並將「尋找附近／沿途」移至搜尋首頁最上方。
+- **秘密道路探索顯示、導航體驗與路線規劃升級**：新增秘密道路即時探索顯示（虛線揭露／駛過轉琥珀色實線並同步存檔）、路線方向箭頭、圓環圖示出口編號與更快轉彎切換；路線規劃自動避開禁卡車道路並套用各國／州卡車速限，同步放寬大型模組地圖邊界與加速地點搜尋。
+- **覆蓋層防閃退、插件安裝與桌布縮圖優化**：強化 DirectX 掛鉤防 TruckersMP／Discord／AMD 覆蓋層遞迴爆棧、改善鎖檔時 `westplay.dll` 置換、新增非 DX11 渲染器提示與精準 TruckersMP 偵測，並為大型自訂桌布背景產生縮圖。
 
 ### v2.7.5（2026-12-25）
 - **首頁儀表板動態歌詞（內嵌／分割＋獨立歌詞小卡）**：支援 Spotify／Apple Music 同步滾動歌詞與 YouTube Music 歌詞，`S`／`M` 卡片右上角一鍵切換、`L`／`XL` 雙欄分割顯示，獨立歌詞小卡預設啟用。

@@ -16,6 +16,9 @@ export interface CustomWallpaper {
   name: string
   dark: string | null
   light: string | null
+  /** Lightweight background-generated thumbnails for fast picker grids (falls back to `dark`/`light`). */
+  darkThumb?: string | null
+  lightThumb?: string | null
 }
 
 export interface IconSet {

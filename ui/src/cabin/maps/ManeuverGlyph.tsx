@@ -9,17 +9,17 @@ import type { Step } from './guidance'
 export function ManeuverGlyph({ step, size }: { step: Step; size: number }) {
   return (
     <svg viewBox="0 0 48 48" width={size} height={size} aria-hidden className="maneuver-glyph">
-      <g fill="none" stroke="currentColor" strokeWidth={5} strokeLinecap="round" strokeLinejoin="round">
+      <g fill="none" stroke="currentColor" strokeWidth={5.2} strokeLinecap="round" strokeLinejoin="round">
         {glyph(step)}
       </g>
     </svg>
   )
 }
 
-const FAINT = 0.35
+const FAINT = 0.32
 /** How far an arrowhead's tip reaches past its line's end, and the square's edges a tip stays inside (its
  * stroke reaching a little further). */
-const ARROW_TIP = 3
+const ARROW_TIP = 3.2
 const EDGE_NEAR = 2.5
 const EDGE_FAR = 45.5
 
@@ -90,19 +90,33 @@ function glyph(step: Step) {
       // Round anticlockwise from the bottom of the ring to the exit, then out along it. A way out (nearly)
       // back where it came from is drawn well clear of the way in.
       const out = angle > 145 || angle < -145 ? -145 : angle
-      const [cx, cy, r] = [24, 23, 8.5]
+      const [cx, cy, r] = [24, 23, 9.2]
       const [dx, dy] = along(out)
       const exitAt: [number, number] = [cx + r * dx, cy + r * dy]
       const large = out < 0 ? 1 : 0
       // As long as the arm can be with its arrowhead's tip still inside the square.
       const room = (from: number, d: number) =>
         d > 0 ? (EDGE_FAR - from) / d : d < 0 ? (EDGE_NEAR - from) / d : Infinity
-      const arm = Math.min(11, room(exitAt[0], dx) - ARROW_TIP, room(exitAt[1], dy) - ARROW_TIP)
+      const arm = Math.min(10.5, room(exitAt[0], dx) - ARROW_TIP, room(exitAt[1], dy) - ARROW_TIP)
       return (
         <>
           <circle cx={cx} cy={cy} r={r} opacity={FAINT} />
           <path d={`M24 44V${cy + r} A${r} ${r} 0 ${large} 0 ${exitAt[0]} ${exitAt[1]}`} />
           {arrow(exitAt, [exitAt[0] + dx * arm, exitAt[1] + dy * arm])}
+          {step.maneuver.exit !== null && (
+            <text
+              x={cx}
+              y={cy + 0.5}
+              textAnchor="middle"
+              dominantBaseline="central"
+              fill="currentColor"
+              stroke="none"
+              fontSize={11.5}
+              fontWeight={800}
+            >
+              {step.maneuver.exit}
+            </text>
+          )}
         </>
       )
     }

@@ -1,5 +1,4 @@
 import { useContext, useState } from 'react'
-import { hvtMapMessage } from '../../cabin/maps/blockedMap'
 import { Button, Checking, Group, MapProgress, mapOf, Note, Panel, ProfileRow, Row, Switch, Tick } from '../room/parts'
 import { GAME_NAMES, type ProfileCheck, prepareMapsAgain } from '../setup'
 import { banner, WordsContext } from '../room/room'
@@ -78,7 +77,7 @@ function mapDriveWords(locale: string) {
 export function MapPage(props: PageProps) {
   const { status, cw, checks, setup, mapProgress } = props
   const { settings, update } = props.settings
-  const { words, code } = useContext(WordsContext)
+  const { words } = useContext(WordsContext)
   const w = words.map
   const mw = mapDriveWords(words.locale)
   const map = status?.map ?? { state: 'unknown' as const }
@@ -89,9 +88,6 @@ export function MapPage(props: PageProps) {
   const [watched, setWatched] = useState(false)
   if (building && !watched) setWatched(true)
   const error = useGameCheck(props)
-  const [hvtTitle, hvtText] = [
-    ...new Intl.Segmenter(words.locale, { granularity: 'sentence' }).segment(hvtMapMessage(code)),
-  ].map((part) => part.segment.trim())
 
   useScreenAt(
     'maps',
@@ -106,11 +102,9 @@ export function MapPage(props: PageProps) {
         ? banner(w.banners.waiting)
         : map.state === 'waitingForMemory'
           ? banner(cw.map.memory.banner)
-          : map.state === 'notAllowed'
-            ? { title: hvtTitle, detail: hvtText }
-            : map.state === 'failed'
-              ? banner(w.banners.failed)
-              : null,
+          : map.state === 'failed'
+            ? banner(w.banners.failed)
+            : null,
   )
   useTour(
     map.state === 'ready'
@@ -130,7 +124,7 @@ export function MapPage(props: PageProps) {
       ? cw.map.titles.waiting
       : map.state === 'waitingForMemory'
         ? cw.map.memory.title
-        : map.state === 'failed' || map.state === 'notAllowed'
+        : map.state === 'failed'
           ? cw.map.titles.failed
           : map.state === 'noGame'
             ? cw.map.titles.noGame
@@ -151,7 +145,7 @@ export function MapPage(props: PageProps) {
   // when there's more than one (owner 2026-11-06); HVT's, never made, left out.
   const choices: (MapChoice & { names: string[] })[] = []
   for (const each of status?.profileMaps ?? []) {
-    if (!each.folder || each.status.state === 'notAllowed') continue
+    if (!each.folder) continue
     const game = setup.games.find((game) => game.kind === each.game)
     const profile = game ? checks[game.dir]?.profiles.find((profile) => profile.dir === each.dir) : undefined
     const isEvent = each.dir.startsWith('event:')
@@ -228,7 +222,6 @@ export function MapPage(props: PageProps) {
         </Note>
       )}
       {map.state === 'failed' && <Note tone="bad">{map.error}</Note>}
-      {map.state === 'notAllowed' && <Note tone="bad">{hvtMapMessage(code)}</Note>}
       {settings && (
         <Group place={4}>
           <Row
@@ -361,7 +354,6 @@ export function MapPage(props: PageProps) {
                           map: each.game === 'ats' ? 'usa' : 'europe',
                           mapMods: [],
                           unreadable: 0,
-                          hvtMap: false,
                         }}
                         map={each.status}
                         leftOut={each.leftOut}
@@ -378,7 +370,6 @@ export function MapPage(props: PageProps) {
                           map: each.map ?? 'event2023',
                           mapMods: [],
                           unreadable: 0,
-                          hvtMap: false,
                         }}
                         map={each.status}
                         leftOut={each.leftOut}

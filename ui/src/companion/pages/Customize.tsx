@@ -218,13 +218,14 @@ function WallpaperTile({
   remove?: () => void
 }) {
   const src = wallpaper.variants.dark ?? wallpaper.variants.light
+  const preview = wallpaper.thumbs?.dark ?? wallpaper.thumbs?.light ?? src
   return (
     <div className="cz-wallpaper" data-chosen={chosen || undefined}>
       <button type="button" className="cz-wallpaper-choose" aria-pressed={chosen} onClick={choose}>
         {src && isVideoWallpaper(src) ? (
           <video src={src} muted loop autoPlay playsInline preload="metadata" disablePictureInPicture />
         ) : (
-          <img src={src} alt="" loading="lazy" />
+          <img src={preview} alt="" loading="lazy" decoding="async" />
         )}
         <span className="cz-wallpaper-name">{wallpaper.name}</span>
         {pair && <span className="cz-wallpaper-pair">{cw.customize.pair}</span>}

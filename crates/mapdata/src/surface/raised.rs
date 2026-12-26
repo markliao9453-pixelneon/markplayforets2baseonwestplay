@@ -577,7 +577,27 @@ impl Mesh {
     }
 
     fn encode(mut self) -> Vec<u8> {
-        self.triangles.sort_by(|a, b| a.0.total_cmp(&b.0));
+        // Draw priority within each height bucket: lower elevation tier first, side walls before road decks,
+        // and road class ascending (rail < minor < local < trunk < motorway) so white slip-road polygons
+        // never bleed over grey trunk/motorway decks at equal elevation.
+        let class_priority = |kind: u8| -> u8 {
+            match kind {
+                4 => 0, // rail
+                0 => 1, // minor
+                1 => 2, // local
+                2 => 3, // trunk
+                3 => 4, // motorway
+                _ => 0,
+            }
+        };
+        let sort_key = |&(height, corners): &(f64, [[u8; Self::VERTEX]; 3])| {
+            let bucket = ((height / BUCKET) as usize).min(BUCKETS - 1);
+            let tier = (height * 4.0).round() as i32;
+            let is_top = (corners[0][9] & ON_SIDE) == 0;
+            let priority = class_priority(corners[0][8]);
+            (bucket, tier, is_top, priority)
+        };
+        self.triangles.sort_by(|a, b| sort_key(a).cmp(&sort_key(b)).then_with(|| a.0.total_cmp(&b.0)));
         let mut ends = [0u32; BUCKETS];
         for (height, _) in &self.triangles {
             ends[((height / BUCKET) as usize).min(BUCKETS - 1)] += 3;
@@ -1296,5 +1316,25 @@ mod tests {
         let triangles: Vec<&[u8]> = bytes[8 + 4 * BUCKETS..].chunks(3 * Mesh::VERTEX).collect();
         assert!(triangles.iter().any(|t| t[9] & OVER_WATER != 0));
         assert!(triangles.iter().any(|t| t[9] & OVER_WATER == 0));
+    }
+
+    #[test]
+    fn encodes_motorway_after_minor_and_sides_at_equal_elevation() {
+        let mut mesh = Mesh { tile: (0, 0), base: 0.0, triangles: Vec::new() };
+        let p = [0.0, 5.0, 0.0];
+        let minor = [mesh.vertex(p, 5.0, 0, 0); 3];
+        let motorway = [mesh.vertex(p, 5.0, 3, 0); 3];
+        let side = [mesh.side_vertex(p, 5.0, [1.0, 0.0], 3, ON_SIDE); 3];
+        // Insert in worst order: motorway first, then minor, then side.
+        mesh.triangles.push((5.0, motorway));
+        mesh.triangles.push((5.0, minor));
+        mesh.triangles.push((5.0, side));
+        let encoded = mesh.encode();
+        let kinds_and_flags: Vec<(u8, u8)> = encoded[8 + 4 * BUCKETS..]
+            .chunks(3 * Mesh::VERTEX)
+            .map(|t| (t[8], t[9]))
+            .collect();
+        // Side wall draws first, then minor ramp, then motorway deck on top.
+        assert_eq!(kinds_and_flags, vec![(3, ON_SIDE), (0, 0), (3, 0)]);
     }
 }

@@ -232,8 +232,8 @@ pub unsafe fn hook_over_jump(target: usize, detour: usize, original: &AtomicUsiz
 }
 
 /// Where another's hook on the function at `target` goes, if its code carries one: its first instruction a jump, plain
-/// (`jmp rel32`) or through an address (`jmp [rip+n]`), as hooking tools write them, followed past a relay to the
-/// code it lands in; `None` for a function as its module has it.
+/// (`jmp rel32`), through an address (`jmp [rip+n]`), or `mov rax, imm64; jmp rax` (`48 B8 <addr> FF E0`, as AMD /
+/// Discord / some overlays write), followed past a relay to the code it lands in; `None` for a function as its module has it.
 ///
 /// # Safety
 /// `target` is the start of a function in this process.
@@ -245,6 +245,15 @@ pub unsafe fn another_hook_at(target: usize) -> Option<usize> {
     }
     if bytes[0] == 0xFF && bytes[1] == 0x25 {
         return Some(jump_end(target));
+    }
+    // `mov rax, imm64; jmp rax` (48 B8 <u64> FF E0) — used by AMD Radeon / Discord / some DX hook DLLs.
+    if bytes[0] == 0x48 && bytes[1] == 0xB8 {
+        // SAFETY: reading the 12-byte mov+jmp sequence at `target` (caller's contract).
+        let seq = unsafe { std::ptr::read_unaligned(target as *const [u8; 12]) };
+        if seq[10] == 0xFF && seq[11] == 0xE0 {
+            let dest = usize::from_le_bytes(seq[2..10].try_into().unwrap());
+            return Some(dest);
+        }
     }
     None
 }
@@ -423,5 +432,19 @@ mod tests {
         let mut ran = false;
         guarded(|| ran = true);
         assert!(ran);
+    }
+
+    #[test]
+    fn detects_mov_rax_jmp_rax_overlay_hook_prologues() {
+        let dest: usize = 0x0000_7ff8_1234_5678;
+        let mut buf = [0u8; 16];
+        buf[0] = 0x48;
+        buf[1] = 0xB8;
+        buf[2..10].copy_from_slice(&dest.to_le_bytes());
+        buf[10] = 0xFF;
+        buf[11] = 0xE0;
+        // SAFETY: `buf` is a local 16-byte buffer valid for reading 12 bytes.
+        let found = unsafe { another_hook_at(buf.as_ptr() as usize) };
+        assert_eq!(found, Some(dest));
     }
 }

@@ -344,6 +344,8 @@ mod tests {
             minutes: 0.0,
             invisible: false,
             private: false,
+            no_trucks: false,
+            speed_kmh: 0,
         };
         let graph = Graph::new(nodes, vec![road(0, 1, 0), road(1, 0, 0), road(1, 2, 1), road(2, 1, 1)]);
         // East: heading 0.75 turns (0 north, counter-clockwise).
@@ -389,6 +391,8 @@ mod tests {
             minutes: 0.0,
             invisible: false,
             private: false,
+            no_trucks: false,
+            speed_kmh: 0,
         };
         let ways = vec![
             road(0, 1, 0, 400.0),

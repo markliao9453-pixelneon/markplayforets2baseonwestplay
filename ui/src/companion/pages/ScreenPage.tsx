@@ -1,10 +1,35 @@
+import { useContext } from 'react'
 import { GAME_KINDS, GAME_NAMES } from '../setup'
 import { setWestplayOpen } from '../useHostStatus'
 import { Group, Note, Panel, Row, Status, Switch, Tick } from '../room/parts'
-import { banner } from '../room/room'
+import { banner, WordsContext } from '../room/room'
 import { GLOW, useScreenAt } from '../room/screen'
 import { type PageProps, screenState } from './page'
 import type { CoachSpeakers } from '../useSettings'
+
+function rendererWarning(locale: string, renderer: 'opengl' | 'dx12'): { badge: string; title: string; text: string } {
+  const name = renderer === 'opengl' ? 'OpenGL' : 'DirectX 12'
+  const lower = locale.toLowerCase()
+  if (lower.startsWith('zh-tw') || lower.startsWith('zh-hk') || lower.startsWith('zh-hant')) {
+    return {
+      badge: `${name}（不支援）`,
+      title: `偵測到遊戲以 ${name} 啟動`,
+      text: 'MarkPlay 目前僅支援 DirectX 11。請於 Steam 啟動選項改選「使用 DirectX 11 進行遊戲」，移除啟動參數中的 -rdevice gl／-rdevice dx12，或將 config.cfg 中的 uset r_device 改為 "dx11" 後重新啟動遊戲。',
+    }
+  }
+  if (lower.startsWith('zh')) {
+    return {
+      badge: `${name}（不支持）`,
+      title: `检测到游戏以 ${name} 启动`,
+      text: 'MarkPlay 目前仅支持 DirectX 11。请在 Steam 启动选项中改选「使用 DirectX 11 运行」，移除启动参数中的 -rdevice gl／-rdevice dx12，或将 config.cfg 中的 uset r_device 改为 "dx11" 后重启游戏。',
+    }
+  }
+  return {
+    badge: `${name} (unsupported)`,
+    title: `Game launched with ${name}`,
+    text: 'MarkPlay currently supports DirectX 11 only. In Steam launch options choose "Play with DirectX 11", remove -rdevice gl / -rdevice dx12 from launch arguments, or set uset r_device "dx11" in config.cfg and restart the game.',
+  }
+}
 
 /**
  * The truck's screen: where WestPlay is now (its headline), WestPlay on it or the truck's own, and the
@@ -13,7 +38,12 @@ import type { CoachSpeakers } from '../useSettings'
  */
 export function ScreenPage({ status, settings, setup, cw }: PageProps) {
   const w = cw.screen
+  const { words } = useContext(WordsContext)
   const state = screenState(status)
+  const unsupportedRenderer =
+    status?.gameRenderer === 'opengl' || status?.gameRenderer === 'dx12'
+      ? rendererWarning(words.locale, status.gameRenderer)
+      : null
   // Known once the cabin page has said (it owns the state): the switch waits for it.
   const open = status?.westplayOpen ?? null
   useScreenAt(
@@ -60,12 +90,13 @@ export function ScreenPage({ status, settings, setup, cw }: PageProps) {
         />
         {kinds.map((kind) => {
           const connected = Boolean(status?.gameConnected && (!status?.game || status.game === kind))
+          const showRenderer = Boolean(unsupportedRenderer && (!status?.game || status.game === kind))
           return (
             <Row
               key={kind}
               title={GAME_NAMES[kind]}
-              value={connected ? w.gameConnected : w.gameNotRunning}
-              accessory={<Status tone={connected ? 'good' : 'idle'} />}
+              value={showRenderer ? unsupportedRenderer!.badge : connected ? w.gameConnected : w.gameNotRunning}
+              accessory={<Status tone={showRenderer ? 'bad' : connected ? 'good' : 'idle'} />}
             />
           )
         })}
@@ -93,6 +124,11 @@ export function ScreenPage({ status, settings, setup, cw }: PageProps) {
           }
         />
       </Group>
+      {unsupportedRenderer && (
+        <Note tone="bad">
+          <b>{unsupportedRenderer.title}</b> {unsupportedRenderer.text}
+        </Note>
+      )}
       {status?.gameElevated && (
         <Note tone="bad">
           <b>{w.elevated.title}</b> {w.elevated.text}

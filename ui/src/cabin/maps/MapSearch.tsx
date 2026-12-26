@@ -6,6 +6,7 @@ import { useLive } from '../state/store'
 import { useText } from '../state/text'
 import { Destinations } from './Destinations'
 import { guidanceOf } from './guidance'
+import { clearMapSelection, useMapSelection } from './liveMap'
 
 /** How long the word that the game took a change stays over the map, ms. */
 const CONFIRMATION_MS = 2500
@@ -27,12 +28,30 @@ export function MapSearch() {
   const [query, setQuery] = useState('')
   const [confirmation, setConfirmation] = useState<{ text: string; id: number } | null>(null)
   const typing = useKeyboard((state) => state.field?.id === FIELD)
+  const pickedPlace = useMapSelection((state) => state.place)
+  const pickedSeq = useMapSelection((state) => state.seq)
   const guided = useLive(({ route, routeNext, telemetry }) => {
     return (
       route !== null &&
       guidanceOf(route.distances, route.maneuvers, routeNext, telemetry?.navigationDistance ?? 0) !== null
     )
   })
+
+  // Grows from where its button is: the map's top left, or top right beside the turn-by-turn banner. Open, it
+  // stays on that side: Go hands the route to the game, whose route comes, goes and comes back as it takes it
+  // (the hand-over), and the panel jumped from side to side with it (owner 2026-10-21).
+  const [openedRight, setOpenedRight] = useState(false)
+
+  // Tapping a place icon directly on the map opens the search panel right onto that place's card.
+  useEffect(() => {
+    if (!pickedPlace || pickedSeq === 0) return
+    useKeyboard.getState().detach(FIELD)
+    setQuery('')
+    if (phase !== 'open') setOpenedRight(guided)
+    setPhase('open')
+    // Only open when a new map tap arrives (`pickedSeq` increments).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pickedSeq])
 
   useEffect(() => {
     if (!confirmation) return
@@ -51,12 +70,9 @@ export function MapSearch() {
 
   const close = () => {
     useKeyboard.getState().detach(FIELD)
+    clearMapSelection()
     setPhase('closing')
   }
-  // Grows from where its button is: the map's top left, or top right beside the turn-by-turn banner. Open, it
-  // stays on that side: Go hands the route to the game, whose route comes, goes and comes back as it takes it
-  // (the hand-over), and the panel jumped from side to side with it (owner 2026-10-21).
-  const [openedRight, setOpenedRight] = useState(false)
   const side = openedRight ? ' right' : ''
 
   return (
@@ -83,6 +99,9 @@ export function MapSearch() {
             <Destinations
               query={query}
               field={FIELD}
+              pickedPlace={pickedPlace}
+              pickedSeq={pickedSeq}
+              onClearPicked={clearMapSelection}
               onDone={(message) => {
                 close()
                 setConfirmation({ text: message, id: Date.now() })

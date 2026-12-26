@@ -67,6 +67,8 @@ pub struct RoadLook {
     /// are. Drawn; routes only go along it to reach what's on it, or to leave it (owner 2026-10-22: WestPlay's routes went
     /// through where the game's GPS never goes).
     pub no_vehicles: bool,
+    /// Prohibits trucks on all lanes (e.g. car-only lanes / `no_trucks` road looks).
+    pub no_trucks: bool,
 }
 
 /// Width of one lane on the map (overview rendering), metres.
@@ -400,6 +402,11 @@ fn road_look(unit: &sii::Unit) -> RoadLook {
     let class = lanes.iter().map(|lane| lane_class(lane)).max();
     let invisible = unit.get("invisible") == Some("true");
     let no_vehicles = !lanes.is_empty() && lanes.iter().all(|lane| lane.starts_with("traffic_lane.no_vehicles"));
+    let no_trucks = !lanes.is_empty()
+        && lanes.iter().all(|lane| {
+            let l = lane.to_ascii_lowercase();
+            l.contains("no_truck") || l.contains("car_only") || l.contains("cars_only")
+        });
     match class {
         Some(class) => {
             let lanes_left = left_lanes.iter().filter(|lane| lane_class(lane) == class).count() as u32;
@@ -412,6 +419,7 @@ fn road_look(unit: &sii::Unit) -> RoadLook {
                 offset: unit.number("road_offset").unwrap_or(0.0),
                 invisible,
                 no_vehicles,
+                no_trucks,
             }
         }
         // Older looks give their size instead of lanes: one lane per 4.5 m on each side.
@@ -428,6 +436,7 @@ fn road_look(unit: &sii::Unit) -> RoadLook {
                 offset: unit.number("road_offset").unwrap_or(0.0),
                 invisible,
                 no_vehicles,
+                no_trucks,
             }
         }
     }

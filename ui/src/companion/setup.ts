@@ -97,8 +97,6 @@ export interface ProfileCheck {
   mapMods: string[]
   /** Map mods WestPlay couldn't read. */
   unreadable: number
-  /** It plays HVT's map, which WestPlay doesn't allow. */
-  hvtMap: boolean
 }
 
 /** Mirrors the app's `setup::PluginOutcome`. */

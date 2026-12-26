@@ -25,6 +25,8 @@ export interface HostStatus {
   coachSpeakers: number | null
   /** Whether the game runs as administrator: WestPlay can't read its route, guidance or weather then. */
   gameElevated: boolean
+  /** Detected graphics backend while the game is running (`'dx11'`, `'dx12'`, `'opengl'`). */
+  gameRenderer?: 'dx11' | 'dx12' | 'opengl' | null
   /** Whether WestPlay is open on the truck's screen (otherwise the truck's original screen shows), as the
    * cabin page last said; `null` until it has. */
   westplayOpen: boolean | null
@@ -97,8 +99,6 @@ export type MapStatus =
   | { state: 'waitingForGame'; stopped?: boolean }
   /** To build once the PC has `needed` bytes of memory free (it has `free` now). */
   | { state: 'waitingForMemory'; needed: number; free: number }
-  /** Road to Heavy: no map for it. */
-  | { state: 'notAllowed' }
   | { state: 'failed'; error: string }
   /** Another profile's map, to make after the maps before it. */
   | { state: 'queued' }

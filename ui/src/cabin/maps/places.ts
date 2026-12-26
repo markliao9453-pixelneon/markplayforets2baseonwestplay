@@ -43,12 +43,55 @@ export interface Destination {
 
 const loading = new Map<string, Promise<Destination[] | null>>()
 
-/** The places of a map (its `places` file), each loaded once. */
+interface PlaceIndexEntry {
+  own: string[]
+  city: string[]
+  names: string[]
+}
+
+const searchIndex = new WeakMap<readonly Destination[], PlaceIndexEntry[]>()
+const INDEX_CHUNK = 400
+
+function entryOf(place: Destination): PlaceIndexEntry {
+  const own = words(`${place.name ?? ''} ${place.localized ?? ''}`)
+  const city = words(place.city ?? '')
+  const names = [place.name, place.localized].filter((name): name is string => !!name).map(fold)
+  return { own, city, names }
+}
+
+/** Builds the folded search index incrementally in small chunks so loading tens of thousands of places
+ * on large map combos never blocks cabin or companion rendering frames. */
+function preindexPlaces(places: Destination[]): void {
+  if (places.length === 0 || searchIndex.has(places)) return
+  const entries = new Array<PlaceIndexEntry>(places.length)
+  let offset = 0
+  const step = () => {
+    const end = Math.min(offset + INDEX_CHUNK, places.length)
+    for (; offset < end; offset++) entries[offset] = entryOf(places[offset])
+    if (offset < places.length) {
+      setTimeout(step, 0)
+    } else {
+      searchIndex.set(places, entries)
+    }
+  }
+  if (typeof window === 'undefined') {
+    for (let i = 0; i < places.length; i++) entries[i] = entryOf(places[i])
+    searchIndex.set(places, entries)
+  } else {
+    setTimeout(step, 0)
+  }
+}
+
+/** The places of a map (its `places` file), each loaded once, with background chunked search pre-indexing. */
 export function loadPlaces(url: string): Promise<Destination[] | null> {
   let places = loading.get(url)
   if (!places) {
     places = fetch(url)
       .then((response) => (response.ok ? (response.json() as Promise<Destination[]>) : null))
+      .then((list) => {
+        if (list) preindexPlaces(list)
+        return list
+      })
       .catch(() => null)
     loading.set(url, places)
   }
@@ -119,12 +162,27 @@ export function searchPlaces(
   const asked = words(query)
   if (asked.length === 0) return []
   const whole = fold(query.trim())
+  const indexed = searchIndex.get(places)
+  const kindWordCache = {} as Record<DestinationKind, string[]>
+  for (const [k, v] of Object.entries(kindNames) as [DestinationKind, string][]) {
+    kindWordCache[k] = words(v)
+  }
   const found: { place: Destination; group: number; distance: number }[] = []
-  for (const place of places) {
-    const own = words(`${place.name ?? ''} ${place.localized ?? ''}`)
-    const all = [...own, ...words(place.city ?? ''), ...words(kindNames[place.kind])]
-    if (!asked.every((word) => all.some((there) => there.startsWith(word)))) continue
-    const names = [place.name, place.localized].filter((name): name is string => !!name).map(fold)
+  for (let i = 0; i < places.length; i++) {
+    const place = places[i]
+    const entry = indexed ? indexed[i] : entryOf(place)
+    const { own, city, names } = entry
+    const kindW = kindWordCache[place.kind]
+    if (
+      !asked.every(
+        (word) =>
+          own.some((t) => t.startsWith(word)) ||
+          city.some((t) => t.startsWith(word)) ||
+          kindW.some((t) => t.startsWith(word)),
+      )
+    ) {
+      continue
+    }
     const group = names.some((name) => name.startsWith(whole))
       ? place.kind === 'city'
         ? 0

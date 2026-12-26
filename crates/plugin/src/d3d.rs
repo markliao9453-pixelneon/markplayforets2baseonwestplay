@@ -152,12 +152,16 @@ pub unsafe fn install() -> Result<(), String> {
             }
         };
 
-        hook(
+        // Diagnostic-only texture inventory: never abort all hooks if another DX hook DLL (e.g. winmm.dll)
+        // already patched CreateTexture2D incompatibly.
+        if let Err(e) = hook(
             functions.create_texture2d,
             create_texture2d_hook as *mut c_void,
             &ORIG_CREATE_TEXTURE2D,
             "CreateTexture2D",
-        )?;
+        ) {
+            log!("CreateTexture2D hook skipped ({e}); continuing without texture diagnostics");
+        }
         hook(
             functions.create_shader_resource_view,
             create_shader_resource_view_hook as *mut c_void,
@@ -189,14 +193,16 @@ pub unsafe fn install() -> Result<(), String> {
                 [&ORIG_PRESENT, &ORIG_PRESENT_CODE],
                 "Present",
             )?;
-            hook_in_vtable_and_code(
+            if let Err(e) = hook_in_vtable_and_code(
                 functions.swapchain_vtable,
                 VTBL_SWAPCHAIN1_PRESENT1,
                 functions.present1,
                 [present1_hook as *mut c_void, present1_code_hook as *mut c_void],
                 [&ORIG_PRESENT1, &ORIG_PRESENT1_CODE],
                 "Present1",
-            )?;
+            ) {
+                log!("Present1 hook skipped ({e}); Present remains active");
+            }
             let mut code = PRESENT_CODE.lock().unwrap_or_else(|e| e.into_inner());
             for (target, detour, original, name) in [
                 (functions.present, present_code_hook as *const () as usize, &ORIG_PRESENT_CODE, "Present (its code)"),
@@ -215,7 +221,9 @@ pub unsafe fn install() -> Result<(), String> {
                 functions.swapchain_vtable
             );
             hook(functions.present, present_hook as *mut c_void, &ORIG_PRESENT, "Present")?;
-            hook(functions.present1, present1_hook as *mut c_void, &ORIG_PRESENT1, "Present1")?;
+            if let Err(e) = hook(functions.present1, present1_hook as *mut c_void, &ORIG_PRESENT1, "Present1") {
+                log!("Present1 hook skipped ({e}); Present remains active");
+            }
         }
         hook(
             functions.om_set_render_targets,
@@ -260,16 +268,40 @@ unsafe fn hook_in_vtable_and_code(
     let (points_at, other) =
         unsafe { (std::ptr::read_volatile(entry as *const usize), crate::hooks::another_hook_at(code)) };
     match other {
-        Some(other) if points_at == code => log!(
-            "{name}'s code carries another's hook (in {}), made before ours: hooked in its code alone, its vtable \
-             entry left pointing at it",
-            crate::hooks::module_of(other)
-        ),
-        // SAFETY: the caller's contract.
-        _ => unsafe { crate::hooks::hook_vtable(vtable, slot, detours[0], originals[0], name) }?,
+        Some(other) if points_at == code => {
+            log!(
+                "{name}'s code carries another's hook (in {}), made before ours: hooked in its code alone, its vtable \
+                 entry left pointing at it",
+                crate::hooks::module_of(other)
+            );
+            // SAFETY: the caller's contract.
+            unsafe { hook(code, detours[1], originals[1], &format!("{name} (its code)")) }
+        }
+        Some(other) => {
+            // Both the vtable entry (e.g. TruckersMP / winmm.dll / overlay wrapper) and the underlying code
+            // (e.g. Discord / AMD / Steam overlay) are already hooked: hooking both at once can form a
+            // cross-module Present cycle (Stack Overflow). Hook the code alone so every wrapper still funnels
+            // through it once cleanly.
+            log!(
+                "{name} already wrapped in vtable ({}) and hooked in code ({}): hooking code alone to avoid overlay \
+                 recursion",
+                crate::hooks::module_of(points_at),
+                crate::hooks::module_of(other)
+            );
+            // SAFETY: the caller's contract.
+            unsafe { hook(code, detours[1], originals[1], &format!("{name} (its code)")) }
+        }
+        None => {
+            // SAFETY: the caller's contract.
+            unsafe { crate::hooks::hook_vtable(vtable, slot, detours[0], originals[0], name) }?;
+            // SAFETY: as above; if another DX hook DLL (e.g. winmm.dll) patched the prologue incompatibly,
+            // keep the vtable hook active instead of failing Present entirely.
+            if let Err(why) = unsafe { hook(code, detours[1], originals[1], &format!("{name} (its code)")) } {
+                log!("{name} code hook skipped ({why}); vtable hook remains active");
+            }
+            Ok(())
+        }
     }
-    // SAFETY: as above.
-    unsafe { hook(code, detours[1], originals[1], &format!("{name} (its code)")) }
 }
 
 /// Notes `Present`'s and `Present1`'s first bytes as the hooks left them, once switched on.
@@ -630,8 +662,14 @@ const PRESENT_DEPTH_SAID_MOST: u32 = 8;
 /// the function's code), or a layer over `Present` (an upscaler's or a frame generator's) calling back. A new depth
 /// is said once, past the vtable's and the code's two: two players' games (2026-11-07: an upscaler's `d3d12.dll`
 /// loaded, the swap chain smaller than the screen) crashed with their stack used up on entering it.
+/// Hard recursion ceiling on `Present` / `Present1` to break TruckersMP + Discord/AMD overlay hook cycles
+/// before Windows terminates the game with `STATUS_STACK_OVERFLOW`.
+const PRESENT_MAX_DEPTH: u32 = 6;
+static PRESENT_CYCLE_LOGGED: AtomicBool = AtomicBool::new(false);
+
 struct PresentDepth {
     outermost: bool,
+    depth: u32,
 }
 
 impl PresentDepth {
@@ -650,7 +688,7 @@ impl PresentDepth {
                 )
             });
         }
-        PresentDepth { outermost: depth == 1 }
+        PresentDepth { outermost: depth == 1, depth }
     }
 }
 
@@ -661,17 +699,39 @@ impl Drop for PresentDepth {
 }
 
 /// `Present` through a hook: the frame handled if it's the outermost on this thread, then on to `original`.
+/// Breaks runaway re-entry cycles (`depth > PRESENT_MAX_DEPTH`) caused by competing overlays/TruckersMP.
 ///
 /// # Safety
 /// `this` and the arguments are the game's call's; `original` holds a function of `Present`'s signature, stored
 /// before the hooks were switched on.
-unsafe fn present_through(this: *mut c_void, sync_interval: u32, flags: u32, original: &AtomicUsize) -> HRESULT {
+unsafe fn present_through(
+    this: *mut c_void,
+    sync_interval: u32,
+    flags: u32,
+    original: &AtomicUsize,
+    fallback_code: Option<&AtomicUsize>,
+) -> HRESULT {
     let depth = PresentDepth::enter("Present");
     // SAFETY: the game's swap chain, alive through its call; then the original function (the caller's contract),
     // called with the game's arguments as they came.
     unsafe {
         if depth.outermost {
             guarded(|| on_present(this));
+        }
+        if depth.depth > PRESENT_MAX_DEPTH {
+            if !PRESENT_CYCLE_LOGGED.swap(true, Ordering::AcqRel) {
+                guarded(|| {
+                    log!("Present recursion cycle detected (depth {}); breaking chain to prevent stack overflow", depth.depth);
+                });
+            }
+            if let Some(code_orig) = fallback_code {
+                let addr = code_orig.load(Ordering::Acquire);
+                if addr != 0 && addr != original.load(Ordering::Acquire) {
+                    let direct: PresentFn = std::mem::transmute(addr);
+                    return direct(this, sync_interval, flags);
+                }
+            }
+            return HRESULT(0);
         }
         let original: PresentFn = std::mem::transmute(original.load(Ordering::Acquire));
         original(this, sync_interval, flags)
@@ -688,12 +748,28 @@ unsafe fn present1_through(
     flags: u32,
     params: *const DXGI_PRESENT_PARAMETERS,
     original: &AtomicUsize,
+    fallback_code: Option<&AtomicUsize>,
 ) -> HRESULT {
     let depth = PresentDepth::enter("Present1");
     // SAFETY: as `present_through`.
     unsafe {
         if depth.outermost {
             guarded(|| on_present(this));
+        }
+        if depth.depth > PRESENT_MAX_DEPTH {
+            if !PRESENT_CYCLE_LOGGED.swap(true, Ordering::AcqRel) {
+                guarded(|| {
+                    log!("Present1 recursion cycle detected (depth {}); breaking chain to prevent stack overflow", depth.depth);
+                });
+            }
+            if let Some(code_orig) = fallback_code {
+                let addr = code_orig.load(Ordering::Acquire);
+                if addr != 0 && addr != original.load(Ordering::Acquire) {
+                    let direct: Present1Fn = std::mem::transmute(addr);
+                    return direct(this, sync_interval, flags, params);
+                }
+            }
+            return HRESULT(0);
         }
         let original: Present1Fn = std::mem::transmute(original.load(Ordering::Acquire));
         original(this, sync_interval, flags, params)
@@ -704,14 +780,14 @@ unsafe fn present1_through(
 /// Called in place of `IDXGISwapChain::Present` (its vtable's entry, or its code without one), with its arguments.
 unsafe extern "system" fn present_hook(this: *mut c_void, sync_interval: u32, flags: u32) -> HRESULT {
     // SAFETY: the game's call; its original stored before the hooks were switched on (`install`, `enable_all`).
-    unsafe { present_through(this, sync_interval, flags, &ORIG_PRESENT) }
+    unsafe { present_through(this, sync_interval, flags, &ORIG_PRESENT, Some(&ORIG_PRESENT_CODE)) }
 }
 
 /// # Safety
 /// Called in place of `IDXGISwapChain::Present`'s code (beside its vtable's entry), with its arguments.
 unsafe extern "system" fn present_code_hook(this: *mut c_void, sync_interval: u32, flags: u32) -> HRESULT {
     // SAFETY: as `present_hook`, its trampoline.
-    unsafe { present_through(this, sync_interval, flags, &ORIG_PRESENT_CODE) }
+    unsafe { present_through(this, sync_interval, flags, &ORIG_PRESENT_CODE, None) }
 }
 
 /// # Safety
@@ -724,7 +800,7 @@ unsafe extern "system" fn present1_hook(
     params: *const DXGI_PRESENT_PARAMETERS,
 ) -> HRESULT {
     // SAFETY: as `present_hook`.
-    unsafe { present1_through(this, sync_interval, flags, params, &ORIG_PRESENT1) }
+    unsafe { present1_through(this, sync_interval, flags, params, &ORIG_PRESENT1, Some(&ORIG_PRESENT1_CODE)) }
 }
 
 /// # Safety
@@ -736,7 +812,7 @@ unsafe extern "system" fn present1_code_hook(
     params: *const DXGI_PRESENT_PARAMETERS,
 ) -> HRESULT {
     // SAFETY: as `present_hook`, its trampoline.
-    unsafe { present1_through(this, sync_interval, flags, params, &ORIG_PRESENT1_CODE) }
+    unsafe { present1_through(this, sync_interval, flags, params, &ORIG_PRESENT1_CODE, None) }
 }
 
 fn record_texture(desc: &D3D11_TEXTURE2D_DESC, initial_data: bool) {

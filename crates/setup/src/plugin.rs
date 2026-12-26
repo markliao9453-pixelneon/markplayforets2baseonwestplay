@@ -26,9 +26,10 @@ const COPY_ARGUMENT: &str = "--westplay-install-plugin";
 /// The same, to remove it and nothing else (uninstalling).
 const REMOVE_ARGUMENT: &str = "--westplay-remove-plugin";
 
-/// Windows' errors for a file another program holds open (the game, its plugin loaded).
+/// Windows' errors for a file another program holds open (the game, AMD Radeon Software, or an overlay).
 const ERROR_SHARING_VIOLATION: i32 = 32;
 const ERROR_LOCK_VIOLATION: i32 = 33;
+const ERROR_ACCESS_DENIED: i32 = 5;
 /// Exit codes of the copy run as administrator.
 const EXIT_COPIED: u32 = 0;
 const EXIT_IN_USE: u32 = 2;
@@ -142,10 +143,13 @@ pub fn uninstall(game: &Game) -> Result<(), InstallError> {
 }
 
 fn remove_from(plugins: &Path) -> Result<(), InstallError> {
+    cleanup_stale(plugins);
     let target = plugins.join(FILE_NAME);
-    // The game holding it (running) told apart from a folder needing rights, as when installing.
-    if target.exists() {
-        std::fs::OpenOptions::new().write(true).open(&target)?;
+    if target.exists() && crate::game::running() {
+        // The game itself is running and holding the plugin: tell the player to close it first.
+        if let Err(err) = std::fs::OpenOptions::new().write(true).open(&target) {
+            return Err(classify_file_error(&target, err));
+        }
     }
     for file in [
         target,
@@ -153,25 +157,22 @@ fn remove_from(plugins: &Path) -> Result<(), InstallError> {
         plugins.join(PROBE),
         plugins.join(format!("{PROBE}.partial")),
     ] {
-        match std::fs::remove_file(&file) {
-            Ok(()) => {}
-            Err(error) if error.kind() == io::ErrorKind::NotFound => {}
-            Err(error) => return Err(error.into()),
-        }
+        remove_or_rename_aside(&file)?;
     }
     Ok(())
 }
 
 fn copy_into(ours: &Path, plugins: &Path) -> Result<PathBuf, InstallError> {
     let target = plugins.join(FILE_NAME);
-    // The game holds the plugin it loaded: tell that apart from a folder needing rights (moving over a
-    // loaded file is refused as "access denied" too). Opening it to write, as nobody may while it's loaded,
-    // says "in use"; it's closed again untouched. (Append alone isn't enough: Windows lets a loaded DLL be
-    // opened for that.)
-    if target.exists() {
-        std::fs::OpenOptions::new().write(true).open(&target)?;
+    if target.exists() && crate::game::running() {
+        // When ETS2/ATS itself is actively running, tell the player to close it rather than
+        // swapping the DLL underneath a live game process.
+        if let Err(err) = std::fs::OpenOptions::new().write(true).open(&target) {
+            return Err(classify_file_error(&target, err));
+        }
     }
-    std::fs::create_dir_all(plugins)?;
+    std::fs::create_dir_all(plugins).map_err(|e| classify_file_error(plugins, e))?;
+    cleanup_stale(plugins);
     // The probe first, so a plugin that runs it finds it there.
     let our_probe = probe_beside(ours);
     if our_probe.is_file() {
@@ -181,17 +182,122 @@ fn copy_into(ours: &Path, plugins: &Path) -> Result<PathBuf, InstallError> {
     Ok(target)
 }
 
-/// `from` copied over `target`: written beside it, then moved over it, so nothing finds half a file.
+/// Removes stale `.old*` and `.partial` remnants left by earlier rename-aside replacements.
+fn cleanup_stale(plugins: &Path) {
+    let Ok(entries) = std::fs::read_dir(plugins) else { return };
+    for entry in entries.flatten() {
+        let name = entry.file_name().to_string_lossy().to_lowercase();
+        let ours = name.starts_with(&format!("{FILE_NAME}.old"))
+            || name.starts_with(&format!("{PROBE}.old"))
+            || name == format!("{FILE_NAME}.partial")
+            || name == format!("{PROBE}.partial");
+        if ours {
+            let _ = std::fs::remove_file(entry.path());
+        }
+    }
+}
+
+/// Removes `file`; if an overlay or driver (e.g. AMD Radeon Software) holds a read/mapped handle on it,
+/// renames it aside (`*.old.<pid>`) so the original path is immediately freed, then best-effort deletes it.
+fn remove_or_rename_aside(file: &Path) -> Result<(), InstallError> {
+    match std::fs::remove_file(file) {
+        Ok(()) => Ok(()),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
+        Err(error) if is_lock_error(&error) => {
+            if let Some(moved) = rename_aside(file) {
+                let _ = std::fs::remove_file(moved);
+                Ok(())
+            } else {
+                Err(classify_file_error(file, error))
+            }
+        }
+        Err(error) => Err(classify_file_error(file, error)),
+    }
+}
+
+/// `from` copied over `target`: written beside it, then moved over it so nothing finds half a file.
+/// If AMD Radeon Software or a third-party overlay holds a lock on `target` that blocks direct overwrite,
+/// renames `target` aside first (`target.old.<pid>.<n>`), moves the new file into place, and cleans up the old one.
 fn replace(from: &Path, target: &Path) -> Result<(), InstallError> {
     let mut partial = target.as_os_str().to_owned();
     partial.push(".partial");
     let partial = PathBuf::from(partial);
-    std::fs::copy(from, &partial)?;
-    if let Err(error) = std::fs::rename(&partial, target) {
-        let _ = std::fs::remove_file(&partial);
-        return Err(error.into());
+    std::fs::copy(from, &partial).map_err(|e| classify_file_error(&partial, e))?;
+    match std::fs::rename(&partial, target) {
+        Ok(()) => Ok(()),
+        Err(first_error) if is_lock_error(&first_error) => {
+            // Rename-aside strategy: Windows allows renaming a mapped/read-locked DLL on NTFS even
+            // when overwriting it directly fails with ERROR_SHARING_VIOLATION / ERROR_ACCESS_DENIED.
+            let Some(moved) = rename_aside(target) else {
+                let _ = std::fs::remove_file(&partial);
+                return Err(classify_file_error(target, first_error));
+            };
+            if let Err(rename_err) = std::fs::rename(&partial, target) {
+                let _ = std::fs::rename(&moved, target);
+                let _ = std::fs::remove_file(&partial);
+                return Err(classify_file_error(target, rename_err));
+            }
+            // Best-effort cleanup now; if still held by an overlay, `cleanup_stale` removes it next run.
+            let _ = std::fs::remove_file(&moved);
+            Ok(())
+        }
+        Err(error) => {
+            let _ = std::fs::remove_file(&partial);
+            Err(classify_file_error(target, error))
+        }
     }
-    Ok(())
+}
+
+fn is_lock_error(error: &io::Error) -> bool {
+    matches!(
+        error.raw_os_error(),
+        Some(ERROR_SHARING_VIOLATION | ERROR_LOCK_VIOLATION | ERROR_ACCESS_DENIED)
+    ) || error.kind() == io::ErrorKind::PermissionDenied
+}
+
+fn rename_aside(target: &Path) -> Option<PathBuf> {
+    if !target.exists() {
+        return None;
+    }
+    let pid = std::process::id();
+    for attempt in 0..8u32 {
+        let mut candidate = target.as_os_str().to_owned();
+        candidate.push(format!(".old.{pid}.{attempt}"));
+        let candidate = PathBuf::from(candidate);
+        if candidate.exists() {
+            let _ = std::fs::remove_file(&candidate);
+        }
+        if std::fs::rename(target, &candidate).is_ok() {
+            return Some(candidate);
+        }
+    }
+    None
+}
+
+/// Formats an I/O failure with the specific file name and Windows error code/reason, distinguishing
+/// admin-required directories from locked files.
+fn classify_file_error(path: &Path, error: io::Error) -> InstallError {
+    let raw = error.raw_os_error();
+    if matches!(raw, Some(ERROR_SHARING_VIOLATION | ERROR_LOCK_VIOLATION)) {
+        if crate::game::running() {
+            return InstallError::InUse;
+        }
+        let name = path.file_name().map(|n| n.to_string_lossy()).unwrap_or_else(|| path.to_string_lossy());
+        let code = raw.unwrap_or_default();
+        return InstallError::Io(io::Error::new(
+            error.kind(),
+            format!("{name} is locked by another process (Windows error {code}: {error})"),
+        ));
+    }
+    if error.kind() == io::ErrorKind::PermissionDenied {
+        return InstallError::NeedsAdministrator;
+    }
+    let name = path.file_name().map(|n| n.to_string_lossy()).unwrap_or_else(|| path.to_string_lossy());
+    let detail = match raw {
+        Some(code) => format!("{name} (Windows error {code}: {error})"),
+        None => format!("{name}: {error}"),
+    };
+    InstallError::Io(io::Error::new(error.kind(), detail))
 }
 
 /// Installs the plugin with administrator rights: WestPlay starts itself again with them (Windows asks the
@@ -328,23 +434,33 @@ mod tests {
     }
 
     #[test]
-    fn says_so_while_the_game_holds_the_plugin() {
+    fn renames_aside_when_an_overlay_holds_the_plugin_and_cleans_up_later() {
         use windows::Win32::Foundation::FreeLibrary;
         use windows::Win32::System::LibraryLoader::LoadLibraryW;
         let (game, ours, root) = setup("in-use");
-        // Loaded as the game loads a plugin (a real DLL: Windows' own small version.dll, copied in under the
-        // plugin's name), which no file lock stands in for: Windows lets a loaded DLL be opened to append.
+        // Loaded as an overlay / AMD Radeon Software maps a DLL: direct overwrite fails, so
+        // `install` renames the locked DLL aside and installs the fresh copy cleanly.
         let installed = game.plugins_dir().join(FILE_NAME);
         std::fs::create_dir_all(game.plugins_dir()).unwrap();
         std::fs::copy(r"C:\Windows\System32\version.dll", &installed).unwrap();
         // SAFETY: a copy of a system DLL, loaded only to hold the file open, and freed below.
         let module = unsafe { LoadLibraryW(&HSTRING::from(installed.as_os_str())) }.unwrap();
-        assert!(matches!(install(&game, &ours), Err(InstallError::InUse)));
-        assert!(matches!(uninstall(&game), Err(InstallError::InUse) | Err(InstallError::NeedsAdministrator)));
+        install(&game, &ours).expect("rename-aside installs new plugin even when old DLL is mapped");
+        assert_eq!(state(&game, &ours).unwrap(), State::Current);
         // SAFETY: the module was loaded above and is freed once.
         unsafe { FreeLibrary(module) }.unwrap();
-        install(&game, &ours).unwrap();
-        assert_eq!(state(&game, &ours).unwrap(), State::Current);
+        // A subsequent install/cleanup removes the stale `.old.*` file once unlocked.
+        cleanup_stale(&game.plugins_dir());
+        let remnants: Vec<_> = std::fs::read_dir(game.plugins_dir())
+            .unwrap()
+            .flatten()
+            .filter(|e| e.file_name().to_string_lossy().contains(".old."))
+            .collect();
+        assert!(remnants.is_empty(), "stale .old remnants cleaned up");
+        // Verify error classification includes exact filename and Windows error code on lock failure.
+        let err = classify_file_error(&installed, io::Error::from_raw_os_error(ERROR_SHARING_VIOLATION));
+        let msg = err.to_string();
+        assert!(msg.contains(FILE_NAME) && msg.contains("32"), "unexpected error message: {msg}");
         let _ = std::fs::remove_dir_all(root);
     }
 

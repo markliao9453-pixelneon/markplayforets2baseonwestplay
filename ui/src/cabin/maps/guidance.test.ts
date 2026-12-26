@@ -13,10 +13,24 @@ describe('guidanceOf', () => {
     expect(guidance?.then).toBeNull()
   })
 
-  it('keeps a turn next while the truck is in its junction, as now', () => {
+  it('keeps a turn next while entering its junction, then advances once cleared', () => {
     const guidance = guidanceOf(distances, [turn(2), turn(4)], 3, 2950)
     expect(guidance?.step).toEqual({ kind: 'turn', maneuver: turn(2) })
     expect(guidance?.distance).toBe(0)
+    // Past the midpoint of the junction span (3000 -> 2000): advances immediately instead of lingering.
+    const cleared = guidanceOf(distances, [turn(2), turn(4, 'left')], 3, 2450)
+    expect(cleared?.step).toEqual({ kind: 'turn', maneuver: turn(4, 'left') })
+    expect(cleared?.distance).toBe(1450)
+    // Roundabouts stay visible deeper into the ring (until 75% through) so the driver still sees the exit.
+    const roundabout: Maneuver = { node: 2, turn: 'roundabout', angle: 90, exit: 2 }
+    expect(guidanceOf(distances, [roundabout, turn(4)], 3, 2400)?.step).toEqual({
+      kind: 'turn',
+      maneuver: roundabout,
+    })
+    expect(guidanceOf(distances, [roundabout, turn(4, 'left')], 3, 2200)?.step).toEqual({
+      kind: 'turn',
+      maneuver: turn(4, 'left'),
+    })
   })
 
   it('moves on once the truck is through it', () => {
@@ -25,7 +39,7 @@ describe('guidanceOf', () => {
   })
 
   it('shows what comes right after a turn with it', () => {
-    const close = [5000, 4000, 3000, 2800, 1000, 0]
+    const close = [5000, 4000, 3000, 2400, 1000, 0]
     expect(guidanceOf(close, [turn(2), turn(3, 'left')], 1, 4000)?.then).toEqual({
       kind: 'turn',
       maneuver: turn(3, 'left'),

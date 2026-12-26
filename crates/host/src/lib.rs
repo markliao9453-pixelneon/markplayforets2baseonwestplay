@@ -111,6 +111,9 @@ pub struct Status {
     /// Whether the game runs as administrator: WestPlay can't read its route, guidance or weather then
     /// ([`is_elevated`]), and the player is told to start it normally.
     pub game_elevated: bool,
+    /// Detected rendering backend when the game is running (`"dx11"`, `"dx12"`, `"opengl"`); `None` when idle.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub game_renderer: Option<String>,
     /// Whether WestPlay is open on the truck's screen (otherwise the truck's original screen shows, with
     /// WestPlay's button to come back), as the cabin page last said; `None` until it has.
     pub westplay_open: Option<bool>,
@@ -264,6 +267,7 @@ pub fn run(mut config: Config, stop: Arc<AtomicBool>) -> Result<(), Error> {
     // The GPU the cab is drawn on (graphics.rs): the player's choice, the game's if it's running, or Windows'
     // high-performance one. Every WebView of this run draws on it.
     let mut adapters = graphics::adapters();
+    graphics::log_memory_summary(&adapters);
     let mut chosen_gpu = config.settings.get().graphics.gpu;
     let cab_gpu = graphics::choose(chosen_gpu.as_deref(), game_adapter(&bridge), None, &adapters);
     webview::draw_on(cab_gpu.map(graphics::browser_argument));
@@ -388,6 +392,9 @@ pub fn run(mut config: Config, stop: Arc<AtomicBool>) -> Result<(), Error> {
     // Generic symmetric 2-way front stage for unlisted/mod trucks (e.g. Fuso, ATS), built from `truck.head`.
     let mut generic_speakers: Option<Vec<speakers::Speaker>> = None;
     let mut player_messages: Vec<String> = Vec::new();
+    let mut latest_discovered: std::collections::HashSet<u64> = std::collections::HashSet::new();
+    let mut map_secret_uids: std::collections::HashSet<u64> = std::collections::HashSet::new();
+    let mut secret_discovered_msg: Option<String> = None;
     // The game's GPS route, and the truck's progress along it, kept to send again when the page reloads.
     let route_watch = RouteWatch::start(bridge.clone(), map_watch.played.clone());
     // The host's number for the route shown (`route::RouteUpdate::Route`).
@@ -407,6 +414,9 @@ pub fn run(mut config: Config, stop: Arc<AtomicBool>) -> Result<(), Error> {
     let mut game_running = false;
     // Whether the game runs as administrator (`is_elevated`), looked at once for each game (its pid).
     let (mut elevated_pid, mut game_elevated) = (0, false);
+    let mut renderer_checked = Instant::now() - Duration::from_secs(10);
+    let mut detected_renderer: Option<&'static str> = None;
+    let mut audio_route_logged: Option<(String, usize, bool)> = None;
     // Whether the game runs under TruckersMP (its client's module loaded in it), as last told the page, and
     // when that was last looked for (every few seconds while the game runs and it isn't found).
     let mut truckersmp = false;
@@ -740,6 +750,24 @@ pub fn run(mut config: Config, stop: Arc<AtomicBool>) -> Result<(), Error> {
                     .filter(|_| status.game_connected)
                     .map(|(_, passengers)| passengers.len() as u32);
                 status.game_elevated = status.game_connected && game_elevated;
+                if status.screen_drawing {
+                    detected_renderer = Some("dx11");
+                } else if !westplay_setup::game::running() {
+                    detected_renderer = None;
+                } else if renderer_checked.elapsed() >= Duration::from_secs(3) {
+                    renderer_checked = Instant::now();
+                    let next_renderer = detect_game_renderer(status.game);
+                    if next_renderer != detected_renderer {
+                        if matches!(next_renderer, Some("opengl" | "dx12")) {
+                            log!(
+                                "renderer: detected unsupported game backend {:?} (MarkPlay requires DirectX 11)",
+                                next_renderer.unwrap_or("")
+                            );
+                        }
+                        detected_renderer = next_renderer;
+                    }
+                }
+                status.game_renderer = detected_renderer.map(str::to_owned);
                 let mut profiles = vec![(performance::Profile::Cab, webview.environment())];
                 if let Some(spotify) = &spotify {
                     profiles.push((performance::Profile::Spotify, spotify.view().environment()));
@@ -921,6 +949,16 @@ pub fn run(mut config: Config, stop: Arc<AtomicBool>) -> Result<(), Error> {
                 if map_shown != active {
                     map_shown = active;
                     let _ = webview.post_json(&maps::map_message(map_shown.0.as_deref(), map_shown.1));
+                    map_secret_uids = map_shown
+                        .0
+                        .as_deref()
+                        .map(|f| read_secret_uids(&maps_dir, f))
+                        .unwrap_or_default();
+                    let next_secret = secret_discovered_message(&latest_discovered, &map_secret_uids);
+                    if secret_discovered_msg.as_ref() != Some(&next_secret) {
+                        let _ = webview.post_json(&next_secret);
+                        secret_discovered_msg = Some(next_secret);
+                    }
                     (status.map_folder, status.map_built) = map_shown.clone();
                     (config.on_status)(&status);
                 }
@@ -934,6 +972,12 @@ pub fn run(mut config: Config, stop: Arc<AtomicBool>) -> Result<(), Error> {
 
         while let Ok(player) = player_watch.updates.try_recv() {
             mail_watch.set_game_mails(player.mails.clone());
+            latest_discovered = player.discovered_items.clone();
+            let next_secret = secret_discovered_message(&latest_discovered, &map_secret_uids);
+            if secret_discovered_msg.as_ref() != Some(&next_secret) {
+                let _ = webview.post_json(&next_secret);
+                secret_discovered_msg = Some(next_secret);
+            }
             player_messages = player_messages_for(&player);
             for message in &player_messages {
                 let _ = webview.post_json(message);
@@ -1031,8 +1075,13 @@ pub fn run(mut config: Config, stop: Arc<AtomicBool>) -> Result<(), Error> {
                     }
                     let youtube = youtube_message.iter().chain(&youtube_account_message);
                     let twitch_saved = twitch_message.iter().chain(&twitch_account_message);
-                    let all =
-                        player_messages.iter().chain(route).chain(&weather_message).chain(youtube).chain(twitch_saved);
+                    let all = player_messages
+                        .iter()
+                        .chain(&secret_discovered_msg)
+                        .chain(route)
+                        .chain(&weather_message)
+                        .chain(youtube)
+                        .chain(twitch_saved);
                     for message in all {
                         let _ = webview.post_json(message);
                     }
@@ -1990,6 +2039,16 @@ pub fn run(mut config: Config, stop: Arc<AtomicBool>) -> Result<(), Error> {
                     log!("maps: switching active map {:?} -> {:?}", map_shown.0, active.0);
                     map_shown = active;
                     let _ = webview.post_json(&maps::map_message(map_shown.0.as_deref(), map_shown.1));
+                    map_secret_uids = map_shown
+                        .0
+                        .as_deref()
+                        .map(|f| read_secret_uids(&maps_dir, f))
+                        .unwrap_or_default();
+                    let next_secret = secret_discovered_message(&latest_discovered, &map_secret_uids);
+                    if secret_discovered_msg.as_ref() != Some(&next_secret) {
+                        let _ = webview.post_json(&next_secret);
+                        secret_discovered_msg = Some(next_secret);
+                    }
                     (status.map_folder, status.map_built) = map_shown.clone();
                     (config.on_status)(&status);
                 }
@@ -2016,17 +2075,35 @@ pub fn run(mut config: Config, stop: Arc<AtomicBool>) -> Result<(), Error> {
             let head = speakers::Head::of(telemetry).turned(turn);
             // The truck's speakers: a coach's driver's or its passengers' as the companion's setting chooses; its
             // parts' for a truck whose speakers come with them, its stock layout, or a generic 2-way stage.
-            let truck_speakers = match (&coach_sets, &part_speakers) {
-                (Some((driver, passengers)), _) => Some(match config.settings.get().sound.coach {
-                    settings::CoachSpeakers::Driver => driver.as_slice(),
-                    settings::CoachSpeakers::Passengers => passengers.as_slice(),
-                }),
-                (None, Some(found)) if found.truck == *truck => {
-                    found.speakers.as_deref().or(generic_speakers.as_deref())
-                }
-                _ if speakers::by_parts(truck.id.as_str()) => generic_speakers.as_deref(),
-                _ => speakers::in_truck(truck.id.as_str()).or(generic_speakers.as_deref()),
+            let (route_label, truck_speakers) = match (&coach_sets, &part_speakers) {
+                (Some((driver, passengers)), _) => match config.settings.get().sound.coach {
+                    settings::CoachSpeakers::Driver => ("coach-driver", Some(driver.as_slice())),
+                    settings::CoachSpeakers::Passengers => ("coach-passengers", Some(passengers.as_slice())),
+                },
+                (None, Some(found)) if found.truck == *truck => match found.speakers.as_deref() {
+                    Some(sp) => ("fitted-parts", Some(sp)),
+                    None => ("generic-fallback", generic_speakers.as_deref()),
+                },
+                _ if speakers::by_parts(truck.id.as_str()) => ("generic-pending-parts", generic_speakers.as_deref()),
+                _ => match speakers::in_truck(truck.id.as_str()) {
+                    Some(sp) => ("stock-truck", Some(sp)),
+                    None => ("generic-fallback", generic_speakers.as_deref()),
+                },
             };
+            let route_sig = (
+                format!("{}:{}", truck.id.as_str(), route_label),
+                truck_speakers.map_or(0, |s| s.len()),
+                equalizer != speakers::Equalizer::default(),
+            );
+            if audio_route_logged.as_ref() != Some(&route_sig) {
+                log!(
+                    "audio: routing via {} ({} speakers, eq={})",
+                    route_sig.0,
+                    route_sig.1,
+                    if route_sig.2 { "custom" } else { "flat" }
+                );
+                audio_route_logged = Some(route_sig);
+            }
             if let Some(player) = &youtube {
                 let _ = player.cab(truck_speakers, head, outside, distance, equalizer, spectrum);
             }
@@ -2995,12 +3072,81 @@ fn parse_page_message(message: &str) -> Option<PageMessage> {
     serde_json::from_str(message).ok()
 }
 
+/// Detects the active game's graphics backend (`"dx11"`, `"dx12"`, or `"opengl"`) from the newest
+/// `game.log.txt` when the game is running without drawing D3D11 frames.
+fn detect_game_renderer(kind: Option<westplay_setup::game::Kind>) -> Option<&'static str> {
+    let kinds: &[westplay_setup::game::Kind] = match kind {
+        Some(westplay_setup::game::Kind::Ets2) => &[westplay_setup::game::Kind::Ets2],
+        Some(westplay_setup::game::Kind::Ats) => &[westplay_setup::game::Kind::Ats],
+        None => &westplay_setup::game::Kind::ALL,
+    };
+    let mut newest: Option<(std::time::SystemTime, PathBuf)> = None;
+    for &k in kinds {
+        let Some(docs) = westplay_setup::places::game_documents(k) else { continue };
+        let log_path = docs.join("game.log.txt");
+        let Ok(modified) = std::fs::metadata(&log_path).and_then(|m| m.modified()) else { continue };
+        if newest.as_ref().is_none_or(|(at, _)| modified > *at) {
+            newest = Some((modified, log_path));
+        }
+    }
+    let (_, path) = newest?;
+    let text = std::fs::read_to_string(path).ok()?;
+    parse_game_renderer(&text)
+}
+
+/// Parses `[gfx] Selected rendering device: <dev>` from ETS2/ATS `game.log.txt`.
+fn parse_game_renderer(log_text: &str) -> Option<&'static str> {
+    let mut found = None;
+    for line in log_text.lines() {
+        let Some((_, rest)) = line.split_once("Selected rendering device:") else { continue };
+        let dev = rest.trim().to_ascii_lowercase();
+        found = if dev.starts_with("gl") || dev.contains("opengl") {
+            Some("opengl")
+        } else if dev.starts_with("dx12") || dev.contains("d3d12") {
+            Some("dx12")
+        } else if dev.starts_with("dx11") || dev.contains("d3d11") {
+            Some("dx11")
+        } else {
+            None
+        };
+    }
+    found
+}
+
+/// Reads the exported secret-road UID set for `folder` inside `maps_dir` (empty if absent or older map).
+fn read_secret_uids(maps_dir: &std::path::Path, folder: &str) -> std::collections::HashSet<u64> {
+    let dir = maps_dir.join(folder);
+    let Ok(bytes) = std::fs::read(dir.join("map.json")) else {
+        return std::collections::HashSet::new();
+    };
+    let Ok(manifest) = serde_json::from_slice::<serde_json::Value>(&bytes) else {
+        return std::collections::HashSet::new();
+    };
+    let Some(rel) = manifest["secretRoads"].as_str() else {
+        return std::collections::HashSet::new();
+    };
+    westplay_mapdata::secret_roads::read_uids(&dir.join(rel))
+}
+
+/// Filters `discovered` (`game.sii` `discovered_items`) down to secret road UIDs present on the active map.
+fn secret_discovered_message(
+    discovered: &std::collections::HashSet<u64>,
+    secret_uids: &std::collections::HashSet<u64>,
+) -> String {
+    let mut matched: Vec<String> = discovered
+        .iter()
+        .filter(|uid| secret_uids.contains(uid))
+        .map(|uid| format!("{uid:x}"))
+        .collect();
+    matched.sort();
+    serde_json::json!({ "type": "secretDiscovered", "uids": matched }).to_string()
+}
+
 /// What the player's latest save says, for the page: `{"type":"garages","owned":["calais",...],
 /// "headquarters":"calais"}` (the cities whose garages they own, and their headquarters', `null` if none),
-/// `{"type":"mapBlock","hvt":true,"language":"tr_tr"}` (they play on a map by HVT, which WestPlay
-/// doesn't allow, and the game's language to say so in), `{"type":"timeZones","on":true}` (their profile has
-/// the game's time zones on: the clock is the time where the truck is), and `{"type":"units","mph":true}` (its
-/// units are miles and mph; `null`: its options don't say).
+/// `{"type":"gameLanguage","language":"tr_tr"}` (the game's language), `{"type":"timeZones","on":true}`
+/// (their profile has the game's time zones on: the clock is the time where the truck is), and
+/// `{"type":"units","mph":true}` (its units are miles and mph; `null`: its options don't say).
 fn player_messages_for(player: &Player) -> Vec<String> {
     let garages = &player.garages;
     let mut units = serde_json::Map::new();
@@ -3018,7 +3164,7 @@ fn player_messages_for(player: &Player) -> Vec<String> {
     vec![
         serde_json::json!({ "type": "garages", "owned": garages.owned, "headquarters": garages.headquarters })
             .to_string(),
-        serde_json::json!({ "type": "mapBlock", "hvt": player.hvt_map, "language": player.language }).to_string(),
+        serde_json::json!({ "type": "gameLanguage", "language": player.language }).to_string(),
         serde_json::json!({ "type": "timeZones", "on": player.time_zones }).to_string(),
         units.to_string(),
     ]
@@ -3464,6 +3610,8 @@ mod tests {
                 name: "Dusk".into(),
                 dark: Some("wallpapers/Dusk.dark.jpg".into()),
                 light: None,
+                dark_thumb: None,
+                light_thumb: None,
             }],
             icon_sets: vec![crate::customize::IconSet {
                 name: "Retro".into(),
@@ -3486,25 +3634,25 @@ mod tests {
     }
 
     #[test]
-    fn player_messages_list_the_owned_garages_and_a_blocked_map() {
+    fn player_messages_list_the_owned_garages_and_game_language() {
         let player = crate::player::Player {
             garages: westplay_mapdata::save::Garages {
                 owned: ["calais".to_owned(), "dover".to_owned()].into(),
                 headquarters: Some("calais".into()),
             },
-            hvt_map: true,
             language: Some("tr_tr".into()),
             time_zones: true,
             mph: Some(true),
             currency: None,
             currency_info: None,
             mails: Vec::new(),
+            discovered_items: std::collections::HashSet::new(),
         };
         assert_eq!(
             super::player_messages_for(&player),
             [
                 r#"{"headquarters":"calais","owned":["calais","dover"],"type":"garages"}"#,
-                r#"{"hvt":true,"language":"tr_tr","type":"mapBlock"}"#,
+                r#"{"language":"tr_tr","type":"gameLanguage"}"#,
                 r#"{"on":true,"type":"timeZones"}"#,
                 r#"{"mph":true,"type":"units"}"#
             ]
@@ -3527,6 +3675,27 @@ mod tests {
             serde_json::from_str(&super::weather_message_for(Some(Weather::sky(Sky::Rain, Sky::Rain)))).unwrap();
         assert_eq!(unknown["weather"]["changeIn"], serde_json::Value::Null);
         assert_eq!(super::weather_message_for(None), r#"{"type":"weather","weather":null}"#);
+    }
+
+    #[test]
+    fn parses_game_renderer_from_game_log() {
+        let gl = "00:00:01.100 : [gfx] Selected rendering device: gl\n";
+        assert_eq!(super::parse_game_renderer(gl), Some("opengl"));
+        let dx12 = "00:00:01.100 : [gfx] Selected rendering device: dx12\n";
+        assert_eq!(super::parse_game_renderer(dx12), Some("dx12"));
+        let dx11 = "00:00:01.100 : [gfx] Selected rendering device: dx11\n";
+        assert_eq!(super::parse_game_renderer(dx11), Some("dx11"));
+        assert_eq!(super::parse_game_renderer("nothing here"), None);
+    }
+
+    #[test]
+    fn filters_discovered_items_to_secret_uids() {
+        let discovered: std::collections::HashSet<u64> = [0x100, 0xabc1, 0xdef2].into_iter().collect();
+        let secrets: std::collections::HashSet<u64> = [0xabc1, 0x9999].into_iter().collect();
+        assert_eq!(
+            super::secret_discovered_message(&discovered, &secrets),
+            r#"{"type":"secretDiscovered","uids":["abc1"]}"#
+        );
     }
 
     #[test]

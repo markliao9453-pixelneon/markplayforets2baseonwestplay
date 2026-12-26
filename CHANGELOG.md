@@ -3,6 +3,51 @@
 What changed in each release of MarkPlay. The newest release's notes are what the app shows when it offers the
 update.
 
+## 2.7.6 (2026-12-27)
+### [zh-TW] 繁體中文
+- **地圖圖標直接點擊設為導航點 ＋ 搜尋分類捲動修正**：
+  - 在地圖 App 中可直接點擊加油站、維修站、停車場、公司、旅館、渡輪等圖標，立即跳出地點卡片並一鍵「開始導航」或「新增中途點」（搭配藍色選取光圈標示）。
+  - 修正進入「加油站」等分類頁面時捲動位置停在中間的問題（切換視圖一律自動回到最頂部），並將「尋找附近／沿途」移至搜尋首頁最上方，不必再捲過大量車庫。
+- **秘密道路探索顯示、導航體驗與路線規劃升級**：
+  - 新增秘密道路（Secret Roads）即時探索顯示（接近入口虛線揭露、駛過轉為琥珀色已探索路線並同步存檔），支援路線方向箭頭與道路分級繪製（主幹道不再被小路蓋過）。
+  - 優化轉彎與圓環指引（圓環圖示中央直接顯示出口編號、提早切換下一路口並加快轉向跟隨）；路線規劃器升級自動避開禁卡車道路並套用各國／州卡車速限，同時放寬大型模組地圖邊界與加速地點搜尋。
+- **覆蓋層防閃退、插件安裝與桌布縮圖優化**：
+  - 強化 DirectX 掛鉤遞迴保護，避免與 TruckersMP、Discord／AMD 覆蓋層衝突爆棧；改善被覆蓋層鎖檔時的插件置換流程，並新增非 DirectX 11 渲染器提示與更精準的 TruckersMP 啟動器偵測。
+  - 較大的自訂靜態桌布改於背景自動產生縮圖，提升桌布選單滑動流暢度。
+
+### [zh-CN] 简体中文
+- **地图图标直接点击设为导航点 ＋ 搜索分类滚动修复**：
+  - 在地图 App 中可直接点击加油站、维修站、停车场、公司、旅馆、渡轮等图标，立即弹出地点卡片并一键「开始导航」或「添加途经点」（附蓝色选中光圈提示）。
+  - 修复进入「加油站」等分类页面时滚动位置停在中间的问题（切换视图自动回到顶部），并将「查找附近／沿途」移至搜索首页最上方，无需再滚过大量车库。
+- **秘密道路探索显示、导航体验与路线规划升级**：
+  - 新增秘密道路（Secret Roads）实时探索显示（接近入口虚线提示、驶过转为琥珀色已探索路线并同步存档），支持路线方向箭头与道路分级绘制（主干道不再被小路遮盖）。
+  - 优化转向与环岛指引（环岛图标中央直接显示出口编号、提前切换下一路口并加快转向跟随）；路线规划器升级自动避开禁货车道路并应用各国／州货车限速，同时放宽大型模组地图边界并加速地点搜索。
+- **覆盖层防闪退、插件安装与壁纸缩略图优化**：
+  - 强化 DirectX 挂钩递归保护，避免与 TruckersMP、Discord／AMD 覆盖层冲突崩溃；改善被覆盖层锁文件时的插件替换流程，并新增非 DirectX 11 渲染器提示与更精准的 TruckersMP 启动器检测。
+  - 较大的自定义静态壁纸改为后台自动生成缩略图，提升壁纸列表滑动流畅度。
+
+### [ja] 日本語
+- **マップアイコンの直接タップで目的地設定 ＋ 検索カテゴリスクロール修正**：
+  - マップアプリ上でガソリンスタンド・整備工場・駐車場・配送先・休憩所・フェリーなどのアイコンを直接タップし、カードからそのまま「ナビ開始」または「経由地を追加」できるようになりました（選択リング表示付き）。
+  - 「ガソリンスタンド」などのカテゴリを開いた際にリスト途中へスクロールしたままになる不具合を修正（画面切替時に必ず先頭へ戻す）し、「周辺／ルート上を検索」をガレージ一覧より上に配置しました。
+- **シークレットロード表示・案内精度・ルート探索を強化**：
+  - シークレットロード（隠し道路）のリアルタイム発見表示に対応（入口付近で破線表示、走行後にアンバー実線化しセーブと同期）。ルート方向矢印と道路クラス順描画（幹線道路が細道に覆われない描画）を追加しました。
+  - ラウンドアバウト中央に出口番号を表示し、交差点通過後の案内切替とカメラ追従を高速化。ルート探索はトラック進入禁止道路を回避し、国／州別トラック制限速度を反映するとともに、大型マップ Mod でのカメラ境界制限緩和・検索高速化を実施しました。
+- **オーバーレイ衝突クラッシュ防止・プラグイン導入改善・壁紙サムネイル**：
+  - TruckersMP や Discord／AMD オーバーレイとの DirectX フック再帰クラッシュを防ぐ保護を追加し、ファイルロック時のプラグイン差し替え、非 DX11 レンダラー検出、TruckersMP ランチャー判定精度を改善しました。
+  - 大容量のカスタム静止画壁紙にバックグラウンドで軽量サムネイルを生成し、一覧スクロールを滑らかにしました。
+
+### [en] English
+- **Tap Map Icons Directly to Navigate + Search Category Scroll Fix**:
+  - Tap fuel stations, service shops, rest stops, depots, hotels, ferries, and other map icons directly inside the Maps app to highlight the place and immediately open its navigation card (Go or Add stop).
+  - Fixed category pages (such as Fuel) opening scrolled partway down by always resetting scroll position to the top on view changes, and moved Find nearby / Along route to the top of Search Home above owned garages.
+- **Secret Roads Discovery, Turn Guidance & Truck-Aware Routing**:
+  - Added live Secret Roads discovery on the map (dashed when approaching an entrance, amber solid once driven, synced with save progress), along with route direction arrows and road-class layer ordering so minor roads never paint over highways.
+  - Added roundabout exit numbers inside maneuver icons, snappier junction transitions and camera bearing follow, truck-prohibited road avoidance and country/state truck speed limits in route planning, expanded camera bounds for large map mods, and chunked background search indexing.
+- **Overlay Crash Protection, Locked-DLL Install & Wallpaper Thumbnails**:
+  - Hardened DirectX hook chaining against TruckersMP / Discord / AMD overlay recursion crashes, added rename-aside plugin replacement when overlays lock `westplay.dll`, detected non-DirectX 11 renderers, and fixed TruckersMP Launcher detection after uninstall.
+  - Automatically generates lightweight background thumbnails for large custom static wallpapers for smoother picker scrolling.
+
 ## 2.7.5 (2026-12-25)
 ### [zh-TW] 繁體中文
 - **首頁儀表板動態歌詞（正在播放內嵌／分割歌詞＋獨立歌詞小卡）**：

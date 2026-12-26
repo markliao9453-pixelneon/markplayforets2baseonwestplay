@@ -1,4 +1,4 @@
-import { type CSSProperties, useEffect, useMemo, useState } from 'react'
+import { type CSSProperties, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { formatTripDistance, formatTripTime } from '../../shared/format'
 import type { PlannedRoute, RouteAction, RouteAnswer } from '../../shared/host'
@@ -56,20 +56,27 @@ interface DestinationsProps {
   query: string
   /** The search field's id, to put the keyboard away when a list or a place is chosen. */
   field: string
+  /** A place tapped directly on the map, opened straight into its PlaceCard. */
+  pickedPlace?: Destination | null
+  /** Monotonic tap counter so tapping a new map icon (or re-tapping) always focuses its card. */
+  pickedSeq?: number
+  /** Clears the map icon highlight when navigating away from a map-picked place. */
+  onClearPicked?: () => void
   /** A route change the game made: what to tell the player (the panel closes). */
   onDone(message: string): void
 }
 
 /**
- * Destinations, under the search field (MapSearch.tsx): with nothing typed, the player's favourites (their
- * headquarters' garage, their other garages), Find nearby, and recent places; as they type, the places
- * matching. A place opens its card, whose button changes the game's own route (routeChange.ts): Go, or on a
- * route Add stop (a job's destination stays the job's).
+ * Destinations, under the search field (MapSearch.tsx): with nothing typed, Find nearby / Along route,
+ * the player's favourites (their headquarters' garage, their other garages), and recent places; as they
+ * type, the places matching. A place opens its card, whose button changes the game's own route
+ * (routeChange.ts): Go, or on a route Add stop (a job's destination stays the job's).
  */
-export function Destinations({ query, field, onDone }: DestinationsProps) {
+export function Destinations({ query, field, pickedPlace = null, pickedSeq = 0, onClearPicked, onDone }: DestinationsProps) {
   const text = useText()
   const places = usePlaces()
   const from = useTruckAt()
+  const viewRef = useRef<HTMLDivElement>(null)
   // On a route, the stops it offers are along the rest of it, nearest along it first: never behind the truck
   // (PLAN.md: Navigation plan, A). Worked out again as the truck moves (`from` changes).
   const onRoute = useLive((state) => state.route !== null)
@@ -77,7 +84,25 @@ export function Destinations({ query, field, onDone }: DestinationsProps) {
   const ahead = live && places ? placesAhead(places, live.spans, live.progress) : null
   const along = ahead ? new Map(ahead.map(({ place, along }) => [place, along])) : undefined
   const [kind, setKind] = useState<DestinationKind | null>(null)
-  const [chosen, setChosen] = useState<Destination | null>(null)
+  const [chosen, setChosen] = useState<Destination | null>(pickedPlace)
+  const lastPickedSeq = useRef(pickedSeq)
+  const lastQuery = useRef(query)
+  useEffect(() => {
+    if (pickedSeq === lastPickedSeq.current) return
+    lastPickedSeq.current = pickedSeq
+    if (!pickedPlace) return
+    useKeyboard.getState().detach(field)
+    setKind(null)
+    setChosen(pickedPlace)
+  }, [pickedPlace, pickedSeq, field])
+  useEffect(() => {
+    if (query === lastQuery.current) return
+    lastQuery.current = query
+    if (query.trim()) {
+      setChosen(null)
+      onClearPicked?.()
+    }
+  }, [query, onClearPicked])
   // Choosing a list or a place puts the keyboard away, as on the iPhone: what's chosen has the room.
   const choose = (place: Destination) => {
     useKeyboard.getState().detach(field)
@@ -85,6 +110,7 @@ export function Destinations({ query, field, onDone }: DestinationsProps) {
   }
   const open = (kind: DestinationKind) => {
     useKeyboard.getState().detach(field)
+    onClearPicked?.()
     setKind(kind)
   }
 
@@ -98,10 +124,26 @@ export function Destinations({ query, field, onDone }: DestinationsProps) {
     setShown({ view, depth, direction })
   }
 
+  // Always reset the scroll container to the very top whenever switching views (e.g. entering Fuel from Home
+  // or returning back) so category pages never open scrolled in the middle.
+  useLayoutEffect(() => {
+    const scroller = viewRef.current?.closest('.destinations')
+    if (scroller) scroller.scrollTop = 0
+  }, [view])
+
   let content
   if (chosen) {
     content = (
-      <PlaceCard place={chosen} from={from} along={along?.get(chosen)} onBack={() => setChosen(null)} onDone={onDone} />
+      <PlaceCard
+        place={chosen}
+        from={from}
+        along={along?.get(chosen)}
+        onBack={() => {
+          setChosen(null)
+          onClearPicked?.()
+        }}
+        onDone={onDone}
+      />
     )
   } else if (places === undefined) {
     content = <p className="destinations-note">{text.destinations.loading}</p>
@@ -143,7 +185,7 @@ export function Destinations({ query, field, onDone }: DestinationsProps) {
     content = <Home places={places} from={from} onKind={open} onChoose={choose} onDone={onDone} />
   }
   return (
-    <div key={view} className={`destinations-view ${shown.direction}`}>
+    <div ref={viewRef} key={view} className={`destinations-view ${shown.direction}`}>
       {content}
     </div>
   )
@@ -186,6 +228,19 @@ function Home({
         </button>
       )}
       {ending && <p className="destinations-note error">{ending}</p>}
+      <section>
+        <h3>{route ? text.destinations.alongRoute : text.destinations.findNearby}</h3>
+        <div className="destinations-nearby">
+          {NEARBY.map((kind) => (
+            <button key={kind} type="button" onClick={() => onKind(kind)}>
+              <PlaceBadge kind={kind} />
+              <span style={{ '--longest': longestWord(text.destinations.nearby[kind] ?? '') } as CSSProperties}>
+                {text.destinations.nearby[kind]}
+              </span>
+            </button>
+          ))}
+        </div>
+      </section>
       {garages.length > 0 && (
         <section>
           <h3>{text.destinations.favourites}</h3>
@@ -200,19 +255,6 @@ function Home({
           ))}
         </section>
       )}
-      <section>
-        <h3>{route ? text.destinations.alongRoute : text.destinations.findNearby}</h3>
-        <div className="destinations-nearby">
-          {NEARBY.map((kind) => (
-            <button key={kind} type="button" onClick={() => onKind(kind)}>
-              <PlaceBadge kind={kind} />
-              <span style={{ '--longest': longestWord(text.destinations.nearby[kind] ?? '') } as CSSProperties}>
-                {text.destinations.nearby[kind]}
-              </span>
-            </button>
-          ))}
-        </div>
-      </section>
       {recents.length > 0 && (
         <section>
           <h3>{text.destinations.recents}</h3>

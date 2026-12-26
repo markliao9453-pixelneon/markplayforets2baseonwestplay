@@ -45,14 +45,31 @@ export interface Guidance {
 }
 
 /** A second step this close behind the first (metres, as the game counts them) is shown with it. */
-export const THEN_WITHIN = 400
+export const THEN_WITHIN = 750
+
+/** Within this distance (game-scaled metres) of a junction's exit node, the turn is treated as cleared so
+ * guidance advances immediately to the next maneuver instead of lingering on "now". */
+const EXIT_ADVANCE_MARGIN = 25
 
 const ARRIVE: Step = { kind: 'arrive' }
+
+/** Whether the truck has already cleared a maneuver it just entered (`maneuver.node === next - 1`). */
+function clearedTurn(distances: readonly number[], maneuver: Maneuver, distanceLeft: number): boolean {
+  const entry = distances[maneuver.node]
+  if (entry === undefined) return false
+  const passed = entry - distanceLeft
+  if (passed <= 0) return false
+  const exit = distances[maneuver.node + 1]
+  if (exit === undefined || entry <= exit) return passed > 30
+  const span = entry - exit
+  const progressThreshold = maneuver.turn === 'roundabout' ? 0.75 : 0.5
+  return passed >= span * progressThreshold || (span > 40 && distanceLeft <= exit + EXIT_ADVANCE_MARGIN)
+}
 
 /**
  * The guidance along a route (`distances`: each node's distance left to the destination; `maneuvers` in
  * route order) for a truck before its node `next`, with `distanceLeft` to go; `null` without a route. A
- * turn stays next until the truck is through its junction (it's "now" while inside).
+ * turn stays next while entering its junction, then advances promptly as the truck clears the turn.
  */
 export function guidanceOf(
   distances: readonly number[],
@@ -61,7 +78,11 @@ export function guidanceOf(
   distanceLeft: number,
 ): Guidance | null {
   if (distanceLeft <= 0 || distances.length === 0) return null
-  const ahead = maneuvers.filter((maneuver) => maneuver.node >= next - 1)
+  const ahead = maneuvers.filter((maneuver) => {
+    if (maneuver.node >= next) return true
+    if (maneuver.node === next - 1) return !clearedTurn(distances, maneuver, distanceLeft)
+    return false
+  })
   const to = (maneuver: Maneuver) => Math.max(0, distanceLeft - (distances[maneuver.node] ?? 0))
   const [first, second] = ahead
   if (!first) return { step: ARRIVE, distance: distanceLeft, then: null }

@@ -79,20 +79,30 @@ pub fn draw_on(argument: Option<String>) {
 }
 
 /// Waits, up to `timeout`, for the WebView2 browsers this process started to exit, once their WebViews are
-/// gone: a browser still running with other arguments refuses a new WebView in its profile.
+/// gone: a browser still running with other arguments refuses a new WebView in its profile, and a lingering
+/// browser keeps profile files locked during updates or uninstalls. If a browser fails to exit in time, it
+/// is terminated cleanly so no stale process or file lock remains.
 pub fn wait_for_browsers(timeout: Duration) {
     use windows::Win32::Foundation::{CloseHandle, WAIT_TIMEOUT};
-    use windows::Win32::System::Threading::{OpenProcess, PROCESS_SYNCHRONIZE, WaitForSingleObject};
+    use windows::Win32::System::Threading::{
+        OpenProcess, PROCESS_SYNCHRONIZE, PROCESS_TERMINATE, TerminateProcess, WaitForSingleObject,
+    };
 
     let started = Instant::now();
     let browsers = std::mem::take(&mut *BROWSERS.lock().unwrap_or_else(|e| e.into_inner()));
     for pid in browsers {
-        // SAFETY: a handle to wait on, closed once after.
+        // SAFETY: handles to processes this app launched, waited on and closed once after.
         unsafe {
-            let Ok(process) = OpenProcess(PROCESS_SYNCHRONIZE, false, pid) else { continue };
+            let Ok(process) = OpenProcess(PROCESS_SYNCHRONIZE | PROCESS_TERMINATE, false, pid)
+                .or_else(|_| OpenProcess(PROCESS_SYNCHRONIZE, false, pid))
+            else {
+                continue;
+            };
             let left = timeout.saturating_sub(started.elapsed()).as_millis() as u32;
             if WaitForSingleObject(process, left) == WAIT_TIMEOUT {
-                log!("WebView2's browser {pid} hasn't exited");
+                log!("WebView2's browser {pid} hasn't exited in time; terminating lingering process");
+                let _ = TerminateProcess(process, 0);
+                let _ = WaitForSingleObject(process, 2000);
             }
             let _ = CloseHandle(process);
         }

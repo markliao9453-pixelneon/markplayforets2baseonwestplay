@@ -20,7 +20,7 @@ use westplay_mapdata::locale;
 use westplay_mapdata::save::{self, Garages};
 use westplay_mapdata::sii::{self, Unit};
 use westplay_setup::game::Kind;
-use westplay_setup::profiles::{self, find_mod, is_hvt_map};
+use westplay_setup::profiles::{self, find_mod};
 use westplay_setup::{game, places};
 use westplay_shared::{BridgeMapping, TruckInfo};
 
@@ -58,8 +58,6 @@ enum CurrencySpec {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Player {
     pub garages: Garages,
-    /// The player's profile plays on a map by HVT (Heavy Vehicles Turkey), which WestPlay doesn't allow.
-    pub hvt_map: bool,
     /// The game's language (`tr_tr`…), from its config.
     pub language: Option<String>,
     /// The profile has the game's time zones on (Options › Gameplay › Time zones: "Only time" or "Full
@@ -74,6 +72,8 @@ pub struct Player {
     pub currency_info: Option<GameCurrency>,
     /// In-game emails extracted from the save's `mail_ctrl` / `mail_def` units.
     pub mails: Vec<crate::mail::MailItem>,
+    /// Explored road and prefab item UIDs from the save's `economy.discovered_items[]`.
+    pub discovered_items: HashSet<u64>,
 }
 
 /// The speakers of the parts of the truck the SDK names (`None`: not found in the save, or no part with any).
@@ -171,9 +171,6 @@ impl PlayerWatch {
                             let mod_dir = documents.as_deref().map(|dir| dir.join("mod")).unwrap_or_default();
                             let found: Vec<_> =
                                 mods.iter().map(|listed| find_mod(kind, listed, game.as_ref(), &mod_dir)).collect();
-                            // HVT's maps by their name, or (any name) by what's in them and who made them.
-                            let hvt_map =
-                                mods.iter().zip(&found).any(|(listed, m)| is_hvt_map(listed) || m.is_hvt_map());
                             saved = fitted::saved_trucks(&units);
                             mod_files = found.into_iter().filter_map(|m| m.files).collect();
                             let config_texts: Vec<String> = options_stamp
@@ -256,7 +253,6 @@ impl PlayerWatch {
                             };
                             let player = Player {
                                 garages: save::garages(&units),
-                                hvt_map,
                                 language,
                                 time_zones: config_texts
                                     .iter()
@@ -266,6 +262,7 @@ impl PlayerWatch {
                                 currency: currency_idx,
                                 currency_info,
                                 mails,
+                                discovered_items: save::discovered_items(&units),
                             };
                             if sender.send(player).is_err() {
                                 return;
