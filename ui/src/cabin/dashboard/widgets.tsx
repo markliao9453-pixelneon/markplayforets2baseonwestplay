@@ -337,62 +337,9 @@ function MusicWidget({
       </div>
       {showingLyrics && (
         <div className="np-lyrics-pane">
-          <DashboardLyricsBody state={lyricsState} compact={!splitSize} />
+          <DashboardLyricsBody state={lyricsState} compact={size === 'S' || size === 'M'} />
         </div>
       )}
-    </article>
-  )
-}
-
-/**
- * Dedicated standalone Dashboard Lyrics card: displays live synced lyrics (Spotify / Apple Music) or plain lyrics
- * (YouTube Music) alongside the map. Automatically stays hidden for YouTube Video and local Player.
- */
-export function LyricsWidget({ size = 'L' }: WidgetProps) {
-  const lyricsState = useDashboardLyrics(true)
-  const albumArt = useCabin((state) => state.albumArt)
-  const text = useText()
-  const cover = albumArt ? lyricsState.artwork : null
-  const ink = useWordsOver(cover, useLook().appearance, WIDGET_BACKDROPS)
-
-  if (!lyricsState.available) return null
-
-  const colorStyle = lyricsColorStyle(lyricsState)
-  const hasSpotifyColors = Boolean(lyricsState.lyrics?.colors)
-  const classes = ['widget', 'glass', 'lg-system', 'lyrics-widget', wordsClass(ink)]
-  if (hasSpotifyColors) classes.push('has-lyrics-colors')
-
-  return (
-    <article
-      className={classes.join(' ')}
-      data-size={size}
-      style={colorStyle}
-      aria-label={text.appleMusic.lyrics}
-    >
-      {!hasSpotifyColors && (
-        <Crossfade value={cover} className="lw-tint" render={(url) => url && <img src={url} alt="" aria-hidden />} />
-      )}
-      <button type="button" className="lw-head" onClick={lyricsState.onOpenApp}>
-        <span className="lw-art">
-          {cover ? (
-            <img src={cover} alt="" />
-          ) : (
-            <span className="art-placeholder" aria-hidden>
-              <NoteGlyph size={18} />
-            </span>
-          )}
-        </span>
-        <span className="lw-meta">
-          <span className="lw-title">{lyricsState.title}</span>
-          {lyricsState.artist && <span className="lw-artist">{lyricsState.artist}</span>}
-        </span>
-        <span className="lw-badge" aria-hidden>
-          <LyricsGlyph size={16} />
-        </span>
-      </button>
-      <div className="lw-body">
-        <DashboardLyricsBody state={lyricsState} compact={size === 'S' || size === 'M'} />
-      </div>
     </article>
   )
 }

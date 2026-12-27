@@ -656,6 +656,16 @@
   transition: transform 150ms var(--motion-ease);
 }
 
+.radar-volume-pct {
+  flex: none;
+  min-width: 58px;
+  text-align: right;
+  font-size: 17px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--apple-label-secondary);
+}
+
 /* --- 6×4 Dashboard Grid Editor controls inside Settings › Dashboard ----------------------------- */
 .settings-grid-row,
 .settings-card-row {

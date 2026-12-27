@@ -3,6 +3,7 @@ import {
   DEFAULT_RADAR_CONFIG,
   forwardVector,
   radarAnnouncement,
+  radarVolumeScale,
   sanitizeRadarConfig,
   scanForwardAlert,
   type MapHazard,
@@ -64,6 +65,18 @@ describe('radar forward scanning', () => {
     expect(sanitizeRadarConfig({ mode: 'chime' }).voiceEnabled).toBe(false)
     expect(sanitizeRadarConfig({ mode: 'chime' }).chimeEnabled).toBe(true)
     expect(sanitizeRadarConfig({ distanceMetres: 9999 }).distanceMetres).toBe(500)
+    expect(DEFAULT_RADAR_CONFIG.volume).toBe(80)
+    expect(sanitizeRadarConfig({ enabled: true }).volume).toBe(80)
+    expect(sanitizeRadarConfig({ volume: 0 }).volume).toBe(0)
+    expect(sanitizeRadarConfig({ volume: -25 }).volume).toBe(0)
+    expect(sanitizeRadarConfig({ volume: 150 }).volume).toBe(100)
+    expect(sanitizeRadarConfig({ volume: 64.6 }).volume).toBe(65)
+    expect(radarVolumeScale(0)).toBe(0)
+    expect(radarVolumeScale(80)).toBeCloseTo(0.8, 5)
+    expect(radarVolumeScale(100)).toBe(1)
+    expect(radarVolumeScale(-10)).toBe(0)
+    expect(radarVolumeScale(200)).toBe(1)
+    expect(radarVolumeScale(Number.NaN)).toBeCloseTo(0.8, 5)
     const text = radarAnnouncement(
       { id: 'c', kind: 'camera', distanceMetres: 420, speedKmh: 80, limitKmh: 70, overspeed: true },
       'zh-Hant-TW',

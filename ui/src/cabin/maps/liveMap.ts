@@ -5,6 +5,7 @@ import { displayClock, mapFrameDue } from './frameCap'
 import { INITIAL_SMART_ZOOM_STATE, type PeerSample, type SmartZoomState, stepSmartZoom } from './autoZoom'
 import { guidanceOf } from './guidance'
 import { destinationFlagRole, findJobDropoffPlace, type DestinationFlagRole } from './jobFlags'
+import { activeJobSpot, jobSpotGeoJson, jobSpotKey } from './jobSpots'
 import { findNearestVisiblePlace, matchTappedFeature } from './mapPick'
 import { type Destination, loadPlaces } from './places'
 import { PLAYER_ICON_DARK, drawPlayerIcon, isPlayerIconId, playerIconId } from './playerIcons'
@@ -68,6 +69,7 @@ import {
 import {
   BUILDING_FLAT_LAYER,
   BUILDING_LAYER,
+  JOB_SPOTS_SOURCE,
   MAP_SOURCE,
   SURFACE_SOURCE,
   mapStyle,
@@ -159,6 +161,8 @@ interface LiveMap {
   /** Secondary red drop-off flag preview shown at the final destination company while driving to pick up cargo. */
   dropoffPreview: maplibregl.Marker
   dropoffPreviewKey: string
+  /** Last rendered pickup/delivery parking bay key (`null`: not synced to MapLibre source yet). */
+  jobSpotShown: string | null
   /** Selection highlight ring shown over a map icon tapped directly by the player. */
   selectedPlace: maplibregl.Marker
   /** Places loaded lazily from `data.places` for job drop-off preview matching and direct map icon picking. */
@@ -425,6 +429,7 @@ function create(data: MapData, appearance: Appearance): LiveMap {
     destinationRole: null,
     dropoffPreview,
     dropoffPreviewKey: '',
+    jobSpotShown: null,
     selectedPlace,
     places: null,
     placesLoading: false,
@@ -1053,6 +1058,7 @@ function place() {
       syncAppearance(current)
       syncGarages(current)
       syncSecretRoads(current, now)
+      syncJobSpots(current)
       syncPlayers(current, now)
       syncRouteTraffic(current, now)
       syncRoute(current, now)
@@ -1350,6 +1356,18 @@ function syncCanopies(target: LiveMap, now: number) {
   if (key === canopies.hidden) return
   canopies.hidden = key
   map.setFilter(BUILDING_LAYER, buildingFilter(hidden))
+}
+
+/** Draws the active job's exact pickup trailer bay (green) or selected delivery parking bay (red). */
+function syncJobSpots(target: LiveMap) {
+  const source = target.map.getSource<GeoJSONSource>(JOB_SPOTS_SOURCE)
+  if (!source) return
+  const { job, jobSpots } = useLive.getState()
+  const spot = activeJobSpot(job, jobSpots)
+  const key = jobSpotKey(spot)
+  if (target.jobSpotShown === key) return
+  target.jobSpotShown = key
+  source.setData(jobSpotGeoJson(spot))
 }
 
 /**

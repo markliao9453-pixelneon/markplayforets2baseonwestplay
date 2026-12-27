@@ -11,6 +11,7 @@
 pub mod cityhash;
 pub mod convoy;
 pub mod crash;
+pub mod job_spots;
 pub mod navigator;
 pub mod probe;
 
@@ -31,7 +32,7 @@ pub fn bridge_name() -> String {
     format!("Local\\MarkPlay.Bridge.v{BRIDGE_VERSION}")
 }
 pub const BRIDGE_MAGIC: u32 = u32::from_le_bytes(*b"WPB7");
-pub const BRIDGE_VERSION: u32 = 31;
+pub const BRIDGE_VERSION: u32 = 32;
 
 /// Size of the app's frames, and the base size of the screen textures in the mod (`westplay_setup::game_mod`
 /// builds them from these).
@@ -623,6 +624,8 @@ pub struct PluginBlock {
     pub truck: SeqLock<TruckInfo>,
     /// The player's job (`active` false when there is none).
     pub job: SeqLock<JobInfo>,
+    /// Live pickup trailer spot and selected delivery parking spot for the active job.
+    pub job_spots: SeqLock<JobSpots>,
     /// Mouse input for the WestPlay screen while the player holds the interaction key.
     pub pointer: PointerBlock,
     /// Under TruckersMP: the players around the player, from TruckersMP's SDK (the plugin's `truckersmp`).
@@ -1108,6 +1111,45 @@ pub struct JobInfo {
     pub market: FixedStr<32>,
 }
 
+/// A world-space pickup trailer or delivery parking spot decoded from Prism `placement_t`.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize))]
+#[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
+pub struct JobSpot {
+    pub valid: bool,
+    pub x: f64,
+    pub z: f64,
+    /// Heading in turns (`0..1`, counter-clockwise from north, matching [`Telemetry::heading`]).
+    pub heading: f32,
+}
+
+/// Live pickup trailer spot and currently selected delivery parking spot for the active job.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize))]
+#[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
+pub struct JobSpots {
+    pub active: bool,
+    pub trailer_loaded: bool,
+    /// Currently selected delivery parking difficulty (`-1`: none, `0`: easy, `1`: medium, `2`: hard, `3`: rigid).
+    pub selected_target: i32,
+    pub source: JobSpot,
+    pub target: JobSpot,
+}
+
+impl Default for JobSpots {
+    fn default() -> Self {
+        Self {
+            active: false,
+            trailer_loaded: false,
+            selected_target: -1,
+            source: JobSpot::default(),
+            target: JobSpot::default(),
+        }
+    }
+}
+
 /// A UTF-8 string stored inline in shared memory: NUL-padded, truncated at a character boundary.
 #[repr(C)]
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -1177,6 +1219,8 @@ unsafe impl Plain for Telemetry {}
 unsafe impl Plain for TruckInfo {}
 // SAFETY: byte strings, integers, floats and `bool`s only (see `Plain`).
 unsafe impl Plain for JobInfo {}
+// SAFETY: integers, floats and `bool`s only (see `Plain`).
+unsafe impl Plain for JobSpots {}
 // SAFETY: integers, floats and byte strings only (see `Plain`); a count read torn is bounded by `Nearby::players`.
 unsafe impl Plain for Nearby {}
 

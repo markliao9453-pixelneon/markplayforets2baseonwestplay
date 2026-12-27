@@ -14,9 +14,9 @@ export function lyricsSourceFor(showing: NowPlayingSource | null): LyricsSourceK
   return null
 }
 
-/** Whether Now Playing has enough room to show cover/controls alongside scrolling lyrics (LyricsFlow style). */
+/** Whether Now Playing has enough room to show cover/controls alongside scrolling lyrics in one card. */
 export function isSplitLyricsSize(size: WidgetSize): boolean {
-  return size === 'L' || size === 'XL'
+  return size === 'M' || size === 'L' || size === 'XL'
 }
 
 /** Converts YouTube Music's plain multiline lyrics text into the shared `Lyrics` structure (unsynced). */

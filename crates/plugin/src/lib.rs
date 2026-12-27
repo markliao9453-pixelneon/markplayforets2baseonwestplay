@@ -11,6 +11,7 @@ mod d3d;
 mod frame;
 mod hooks;
 mod input;
+mod job_spots;
 mod keybinds;
 mod keyboard;
 mod log;

@@ -641,6 +641,71 @@ function DashboardPage() {
   )
 }
 
+/** Independent touch-drag volume slider for the speed-alert system (silent while dragging; preview only via test button). */
+function RadarVolumeSlider({
+  label,
+  volume,
+  onChange,
+}: {
+  label: string
+  volume: number
+  onChange: (volume: number) => void
+}) {
+  const track = useRef<HTMLDivElement>(null)
+  const [held, setHeld] = useState(false)
+  const clamped = Math.max(0, Math.min(100, Math.round(volume)))
+  const follow = (event: PointerEvent) => {
+    const box = track.current?.getBoundingClientRect()
+    if (!box || box.width === 0) return
+    const next = Math.round(Math.max(0, Math.min(1, (event.clientX - box.left) / box.width)) * 100)
+    onChange(next)
+  }
+  const at = `${clamped}%`
+  return (
+    <div className="text-size-row radar-volume-row">
+      <span className="brightness-sun" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" fill="currentColor" stroke="none" />
+          {clamped === 0 ? (
+            <>
+              <line x1="22" y1="9" x2="16" y2="15" />
+              <line x1="16" y1="9" x2="22" y2="15" />
+            </>
+          ) : (
+            <>
+              <path d="M15.5 8.5a5 5 0 0 1 0 7" />
+              {clamped >= 50 && <path d="M18.8 5.2a9.5 9.5 0 0 1 0 13.6" />}
+            </>
+          )}
+        </svg>
+      </span>
+      <div
+        ref={track}
+        className={held ? 'text-size-track dragging' : 'text-size-track'}
+        data-own-drag
+        role="slider"
+        aria-label={label}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={clamped}
+        onPointerDown={(event) => {
+          event.currentTarget.setPointerCapture(event.pointerId)
+          setHeld(true)
+          follow(event)
+        }}
+        onPointerMove={(event) => held && follow(event)}
+        onPointerUp={() => setHeld(false)}
+        onPointerCancel={() => setHeld(false)}
+      >
+        <span className="text-size-line" />
+        <span className="brightness-fill" style={{ width: at }} />
+        <span className="text-size-thumb" style={{ left: at }} />
+      </div>
+      <span className="radar-volume-pct">{clamped}%</span>
+    </div>
+  )
+}
+
 /** Speed-camera & road-warning settings on its own clean sub-page. */
 function RadarPage() {
   const radar = useCabin((state) => state.radar)
@@ -651,7 +716,7 @@ function RadarPage() {
   const [radarTested, setRadarTested] = useState(false)
   const testRadar = () => {
     clearCustomVoiceCache()
-    if (radar.chimeEnabled) playApproach(radar.customVoicePack)
+    if (radar.chimeEnabled) playApproach(radar.customVoicePack, radar.volume)
     if (radar.voiceEnabled) {
       const sample = {
         id: 'test',
@@ -661,7 +726,13 @@ function RadarPage() {
         limitKmh: 80,
         overspeed: false,
       }
-      playVoiceAlert('camera', radarAnnouncement(sample, lang, imperial), radarText.speechLang, radar.customVoicePack)
+      playVoiceAlert(
+        'camera',
+        radarAnnouncement(sample, lang, imperial),
+        radarText.speechLang,
+        radar.customVoicePack,
+        radar.volume,
+      )
     }
     setRadarTested(true)
     window.setTimeout(() => setRadarTested(false), 1800)
@@ -674,6 +745,13 @@ function RadarPage() {
       </Group>
       {radar.enabled && (
         <>
+          <Group header={radarText.volume}>
+            <RadarVolumeSlider
+              label={radarText.volume}
+              volume={radar.volume}
+              onChange={(volume) => setRadar({ volume })}
+            />
+          </Group>
           <Group footer={radarText.customVoiceFooter}>
             <SwitchRow
               label={radarText.voiceEnabled}

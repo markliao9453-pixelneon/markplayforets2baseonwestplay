@@ -1,5 +1,5 @@
 import { isInHost } from '../../shared/host'
-import { radarAnnouncement, radarStrings, type AlertKind } from './radar'
+import { DEFAULT_RADAR_CONFIG, radarAnnouncement, radarStrings, radarVolumeScale, type AlertKind } from './radar'
 
 /**
  * Road-alert audio engine: supports optional custom voice packs in `Documents\WestPlay\voices\`
@@ -72,7 +72,9 @@ async function resolveCustomClip(name: string): Promise<string | null> {
   return null
 }
 
-async function playCustomClip(name: string): Promise<boolean> {
+async function playCustomClip(name: string, volume = DEFAULT_RADAR_CONFIG.volume): Promise<boolean> {
+  const scale = radarVolumeScale(volume)
+  if (scale <= 0) return false
   const url = await resolveCustomClip(name)
   if (!url || typeof Audio === 'undefined') return false
   try {
@@ -81,7 +83,7 @@ async function playCustomClip(name: string): Promise<boolean> {
       activeClip.currentTime = 0
     }
     const audio = new Audio(url)
-    audio.volume = 0.95
+    audio.volume = Math.min(1, 0.95 * scale)
     activeClip = audio
     await audio.play()
     return true
@@ -108,7 +110,16 @@ function audioContext(): AudioContext | null {
   return ctx
 }
 
-function tone(freq: number, startOffset: number, duration: number, gainPeak: number, type: OscillatorType = 'sine'): void {
+function tone(
+  freq: number,
+  startOffset: number,
+  duration: number,
+  gainPeak: number,
+  type: OscillatorType = 'sine',
+  scale = 1,
+): void {
+  const scaledPeak = gainPeak * scale
+  if (scaledPeak <= 0.0001) return
   const audio = audioContext()
   if (!audio) return
   const now = audio.currentTime + startOffset
@@ -117,7 +128,7 @@ function tone(freq: number, startOffset: number, duration: number, gainPeak: num
   osc.type = type
   osc.frequency.setValueAtTime(freq, now)
   gain.gain.setValueAtTime(0.0001, now)
-  gain.gain.exponentialRampToValueAtTime(gainPeak, now + 0.015)
+  gain.gain.exponentialRampToValueAtTime(scaledPeak, now + 0.015)
   gain.gain.exponentialRampToValueAtTime(0.0001, now + duration)
   osc.connect(gain)
   gain.connect(audio.destination)
@@ -126,25 +137,33 @@ function tone(freq: number, startOffset: number, duration: number, gainPeak: num
 }
 
 /** Pleasant two-tone "ding-dong" when entering a hazard alert zone within the speed limit. */
-export function playApproachChime(): void {
-  tone(880, 0, 0.18, 0.16, 'sine')
-  tone(659.25, 0.16, 0.28, 0.14, 'sine')
+export function playApproachChime(volume = DEFAULT_RADAR_CONFIG.volume): void {
+  const scale = radarVolumeScale(volume)
+  if (scale <= 0) return
+  tone(880, 0, 0.18, 0.16, 'sine', scale)
+  tone(659.25, 0.16, 0.28, 0.14, 'sine', scale)
 }
 
 /** Urgent double-beep when exceeding speed limit near a camera or while overspeeding. */
-export function playOverspeedBeep(): void {
-  tone(1318.5, 0, 0.09, 0.18, 'triangle')
-  tone(1318.5, 0.12, 0.09, 0.18, 'triangle')
+export function playOverspeedBeep(volume = DEFAULT_RADAR_CONFIG.volume): void {
+  const scale = radarVolumeScale(volume)
+  if (scale <= 0) return
+  tone(1318.5, 0, 0.09, 0.18, 'triangle', scale)
+  tone(1318.5, 0.12, 0.09, 0.18, 'triangle', scale)
 }
 
 /** Soft ascending release chime when passing cleanly out of a hazard zone. */
-export function playClearChime(): void {
-  tone(587.33, 0, 0.12, 0.11, 'sine')
-  tone(880, 0.11, 0.2, 0.12, 'sine')
+export function playClearChime(volume = DEFAULT_RADAR_CONFIG.volume): void {
+  const scale = radarVolumeScale(volume)
+  if (scale <= 0) return
+  tone(587.33, 0, 0.12, 0.11, 'sine', scale)
+  tone(880, 0.11, 0.2, 0.12, 'sine', scale)
 }
 
 /** Speaks a road alert via Web Speech API if available; silently no-ops when unsupported. */
-export function speakRadar(text: string, lang: string): void {
+export function speakRadar(text: string, lang: string, volume = DEFAULT_RADAR_CONFIG.volume): void {
+  const scale = radarVolumeScale(volume)
+  if (scale <= 0) return
   if (typeof window === 'undefined' || !('speechSynthesis' in window)) return
   try {
     const synth = window.speechSynthesis
@@ -152,50 +171,60 @@ export function speakRadar(text: string, lang: string): void {
     const utter = new SpeechSynthesisUtterance(text)
     utter.lang = lang
     utter.rate = 1.05
-    utter.volume = 0.9
+    utter.volume = Math.min(1, 0.9 * scale)
     synth.speak(utter)
   } catch {
     // Gracefully fall back to chime + visual banner when system TTS is unavailable.
   }
 }
 
-export function playApproach(customPack: boolean): void {
+export function playApproach(customPack: boolean, volume = DEFAULT_RADAR_CONFIG.volume): void {
+  if (radarVolumeScale(volume) <= 0) return
   if (!customPack) {
-    playApproachChime()
+    playApproachChime(volume)
     return
   }
-  void playCustomClip('approach').then((played) => {
-    if (!played) playApproachChime()
+  void playCustomClip('approach', volume).then((played) => {
+    if (!played) playApproachChime(volume)
   })
 }
 
-export function playOverspeed(customPack: boolean): void {
+export function playOverspeed(customPack: boolean, volume = DEFAULT_RADAR_CONFIG.volume): void {
+  if (radarVolumeScale(volume) <= 0) return
   if (!customPack) {
-    playOverspeedBeep()
+    playOverspeedBeep(volume)
     return
   }
-  void playCustomClip('beep').then((played) => {
-    if (!played) playOverspeedBeep()
+  void playCustomClip('beep', volume).then((played) => {
+    if (!played) playOverspeedBeep(volume)
   })
 }
 
-export function playClear(customPack: boolean): void {
+export function playClear(customPack: boolean, volume = DEFAULT_RADAR_CONFIG.volume): void {
+  if (radarVolumeScale(volume) <= 0) return
   if (!customPack) {
-    playClearChime()
+    playClearChime(volume)
     return
   }
-  void playCustomClip('clear').then((played) => {
-    if (!played) playClearChime()
+  void playCustomClip('clear', volume).then((played) => {
+    if (!played) playClearChime(volume)
   })
 }
 
-export function playVoiceAlert(kind: AlertKind, text: string, lang: string, customPack: boolean): void {
+export function playVoiceAlert(
+  kind: AlertKind,
+  text: string,
+  lang: string,
+  customPack: boolean,
+  volume = DEFAULT_RADAR_CONFIG.volume,
+): void {
+  if (radarVolumeScale(volume) <= 0) return
   if (!customPack) {
-    speakRadar(text, lang)
+    speakRadar(text, lang, volume)
     return
   }
-  void playCustomClip(kind).then((played) => {
-    if (!played) speakRadar(text, lang)
+  void playCustomClip(kind, volume).then((played) => {
+    if (!played) speakRadar(text, lang, volume)
   })
 }
 
@@ -208,21 +237,23 @@ export async function previewVoiceSlot(
   customPack: boolean,
   locale: string,
   imperial = false,
+  volume = DEFAULT_RADAR_CONFIG.volume,
 ): Promise<'custom' | 'builtin'> {
   clearCustomVoiceCache()
-  if (customPack && (await playCustomClip(slot))) {
+  if (radarVolumeScale(volume) <= 0) return 'builtin'
+  if (customPack && (await playCustomClip(slot, volume))) {
     return 'custom'
   }
   if (slot === 'approach') {
-    playApproachChime()
+    playApproachChime(volume)
     return 'builtin'
   }
   if (slot === 'beep') {
-    playOverspeedBeep()
+    playOverspeedBeep(volume)
     return 'builtin'
   }
   if (slot === 'clear') {
-    playClearChime()
+    playClearChime(volume)
     return 'builtin'
   }
   const strings = radarStrings(locale)
@@ -234,6 +265,6 @@ export async function previewVoiceSlot(
     limitKmh: 80,
     overspeed: slot === 'overspeed',
   }
-  speakRadar(radarAnnouncement(sample, locale, imperial), strings.speechLang)
+  speakRadar(radarAnnouncement(sample, locale, imperial), strings.speechLang, volume)
   return 'builtin'
 }

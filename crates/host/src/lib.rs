@@ -50,7 +50,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 use std::time::{Duration, Instant};
 
-use westplay_shared::{BridgeMapping, JobInfo, Keybind, Telemetry, TruckInfo};
+use westplay_shared::{BridgeMapping, JobInfo, JobSpots, Keybind, Telemetry, TruckInfo};
 use windows::Win32::Foundation::LUID;
 use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx};
 use windows::Win32::UI::WindowsAndMessaging::{DispatchMessageW, MSG, PM_REMOVE, PeekMessageW, TranslateMessage};
@@ -350,6 +350,7 @@ pub fn run(mut config: Config, stop: Arc<AtomicBool>) -> Result<(), Error> {
     let mut last_telemetry: Option<Telemetry> = None;
     let mut last_truck: Option<TruckInfo> = None;
     let mut last_job: Option<JobInfo> = None;
+    let mut last_job_spots: Option<JobSpots> = None;
     let mut last_layout: Option<u32> = None;
     // The game's menu gone while it's still paused (`camera::MenuGone`), and as last told to the page.
     let mut menu = camera::MenuGone::default();
@@ -1014,6 +1015,7 @@ pub fn run(mut config: Config, stop: Arc<AtomicBool>) -> Result<(), Error> {
                     last_telemetry = None;
                     last_truck = None;
                     last_job = None;
+                    last_job_spots = None;
                     last_layout = None;
                     typing_state = None;
                     let route = route_message
@@ -2214,6 +2216,13 @@ pub fn run(mut config: Config, stop: Arc<AtomicBool>) -> Result<(), Error> {
             {
                 last_job = Some(job);
                 let message = serde_json::json!({ "type": "job", "data": job });
+                let _ = webview.post_json(&message.to_string());
+            }
+            if let Some(spots) = plugin.job_spots.read()
+                && last_job_spots != Some(spots)
+            {
+                last_job_spots = Some(spots);
+                let message = serde_json::json!({ "type": "jobSpots", "data": spots });
                 let _ = webview.post_json(&message.to_string());
             }
             let layout = plugin.screen_layout.load(Ordering::Acquire);
@@ -3580,6 +3589,7 @@ mod tests {
                     "overspeed": false,
                     "distanceMetres": 500,
                     "toleranceKmh": 5,
+                    "volume": 80,
                 },
                 "language": null,
             })

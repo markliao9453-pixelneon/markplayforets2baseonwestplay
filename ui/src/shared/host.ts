@@ -150,6 +150,25 @@ export interface JobInfo {
   market?: string
 }
 
+/** A world-space pickup trailer or delivery parking spot (`westplay_shared::JobSpot`). */
+export interface JobSpot {
+  valid: boolean
+  x: number
+  z: number
+  /** Heading in turns (`0..1`, counter-clockwise from north, matching `Telemetry.heading`). */
+  heading: number
+}
+
+/** Live pickup trailer spot and selected delivery parking spot (`westplay_shared::JobSpots`). */
+export interface JobSpots {
+  active: boolean
+  trailerLoaded: boolean
+  /** `-1`: not selected yet, `0`: easy, `1`: medium, `2`: hard, `3`: rigid. */
+  selectedTarget: number
+  source: JobSpot
+  target: JobSpot
+}
+
 /** What a keybind does: the music's volume a step up or down, or it paused or played on; or, a volume key held
  * (two seconds: owner 2026-11-03), the next song or the one before (or the song's start, past its first seconds). */
 export type KeybindAction =
@@ -159,6 +178,7 @@ export type HostMessage =
   | { type: 'telemetry'; data: Telemetry }
   | { type: 'truck'; data: TruckInfo }
   | { type: 'job'; data: JobInfo }
+  | { type: 'jobSpots'; data: JobSpots }
   /** `null` until the game has drawn a WestPlay screen. Checked against the known ids on arrival. */
   | { type: 'screen'; layout: string | null; pageHeight?: number }
   /** The settings the page applies: whether the truck's own strip stays beside WestPlay

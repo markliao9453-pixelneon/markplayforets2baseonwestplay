@@ -3,6 +3,43 @@
 What changed in each release of MarkPlay. The newest release's notes are what the app shows when it offers the
 update.
 
+## 2.8.0-beta.1 (2026-12-27)
+### [zh-TW] 繁體中文
+- **Beta 測試版（接貨／卸貨停車格顯示、測速獨立音量與音樂歌詞整合小卡）**：本版為 Beta 測試版，僅推送給已開啟「接收 Beta 測試版更新」的使用者；更新後請先透過伴生視窗重新安裝 `westplay.dll` 插件再啟動遊戲。
+- **任務接貨拖車格 🟢 ＋ 卸貨停車格 🔴 精準顯示**：
+  - 接貨途中放大地圖時，於目標拖車位置精準繪製**綠色接貨拖車格框線與車頭方向箭頭**。
+  - 運送途中抵達公司選擇停車難度（簡單／標準／困難）後，即時於地圖繪製所選的**紅色卸貨停車格框線與車頭方向箭頭**；選擇前維持原本公司紅旗不誤標。
+  - 內建動態反射解析與完整安全防護，遇到不相容版本自動安全退回公司旗幟不影響遊戲穩定。
+- **測速系統獨立音量滑桿**：於車機「設定 › 測速系統」與伴生視窗「地圖 › 測速系統」新增雙向同步的 `0%`–`100%` 獨立音量滑桿（預設 `80%`，保留原各語音與提示音比例；`0%` 時靜音但保留上方警告浮窗；拖曳滑桿不自動發聲，按試聽鈕才播報）。
+- **音樂＋歌詞整合於同一張「正在播放」小卡**：移除獨立歌詞小卡，升級 `M` 尺寸為左右雙欄整合動態歌詞，確保關閉「正在播放：動態歌詞」設定後首頁完全隱藏歌詞。
+
+### [zh-CN] 简体中文
+- **Beta 测试版（接货／卸货停车格显示、测速独立音量与音乐歌词整合小卡）**：本版为 Beta 测试版，仅推送给已开启「接收 Beta 测试版更新」的用户；更新后请先通过伴生窗口重新安装 `westplay.dll` 插件再启动游戏。
+- **任务接货拖车格 🟢 ＋ 卸货停车格 🔴 精准显示**：
+  - 接货途中放大地图时，在目标拖车位置精准绘制**绿色接货拖车格框线与车头方向箭头**。
+  - 运送途中抵达公司选择停车难度（简单／标准／困难）后，实时在地图绘制所选的**红色卸货停车格框线与车头方向箭头**；选择前维持原有公司红旗不误标。
+  - 内置动态反射解析与完整安全防护，遇到不兼容版本自动安全回退公司旗帜不影响游戏稳定。
+- **测速系统独立音量滑块**：在车机「设置 › 测速系统」与伴生窗口「地图 › 测速系统」新增双向同步的 `0%`–`100%` 独立音量滑块（默认 `80%`，保留原有各语音与提示音比例；`0%` 时静音但保留顶部警告浮窗；拖动滑块不自动发声，按试听按钮才播报）。
+- **音乐＋歌词整合于同一张「正在播放」小卡**：移除独立歌词小卡，升级 `M` 尺寸为左右双栏整合动态歌词，确保关闭「正在播放：动态歌词」设置后首页完全隐藏歌词。
+
+### [ja] 日本語
+- **Beta 先行版（積込／荷降ろし駐車枠表示・警報音独立ボリューム・再生中カード統合歌詞）**：本版は「Beta 版アップデートを受け取る」を有効にしたユーザー向けの先行テスト版です。更新後はコンパニオンから `westplay.dll` プラグインを再導入してからゲームを起動してください。
+- **積込トレーラー枠 🟢 ＋ 荷降ろし駐車枠 🔴 のリアルタイム表示**：
+  - 積込へ向かう間、高ズーム時にトレーラー位置へ**緑色の積込枠と車頭方向矢印**を正確に描画します。
+  - 配送先で駐車難易度（イージー／スタンダード／ハード）を選ぶと、選択した位置へ**赤色の荷降ろし駐車枠と方向矢印**を即座に描画します（未選択時は従来どおり会社の赤旗を維持）。
+  - 動的リフレクション解析と多重安全チェックを備え、非対応バージョンでも安全に会社フラッグへフォールバックします。
+- **速度警報システム独立音量スライダー**：車載「設定 › オービス・速度警報システム」およびコンパニオン「マップ › 速度警報システム」に双方向同期の `0%`–`100%` 音量スライダーを追加（既定 `80%`、既存の音声・チャイム比率を維持、`0%` で無音・バナー表示維持、ドラッグ中は自動再生せずテストボタン押下時のみ試聴）。
+- **音楽＋歌詞を「再生中」カード 1 枚へ統合**：独立歌詞ウィジェットを廃止し、`M` サイズを左右 2 カラム歌詞表示へ刷新。「再生中：同期歌詞」をオフにするとホーム画面の歌詞を確実に非表示にします。
+
+### [en] English
+- **Beta Preview (Pickup/Delivery Parking Bays, Independent Speed-Alert Volume & Unified Now Playing Lyrics)**: Pre-release build for users opted into the Beta update channel. After updating, reinstall the `westplay.dll` plugin in the Companion app before launching ETS2/ATS.
+- **Live Pickup Trailer Bay 🟢 & Delivery Parking Bay 🔴 on the Map**:
+  - While driving to pick up cargo, high-zoom map views render the exact **green pickup trailer bay outline with a forward nose arrow**.
+  - While delivering, once you choose a parking difficulty (Easy / Medium / Hard) at the depot trigger, the map immediately draws the selected **red delivery parking bay outline and direction arrow** (staying on the standard red company flag before selection).
+  - Built with dynamic reflection parsing and strict fail-safe memory guards so incompatible builds fall back safely to standard flags without crashing.
+- **Independent Speed-Alert Volume Slider**: Added a synced `0%`–`100%` volume slider (default `80%`) in both cabin Settings › Speed Alert System and Companion Map › Speed Alert System—preserving existing relative voice/chime balance, muting audio at `0%` while keeping the top warning banner, and staying silent while dragging until you press Test.
+- **Unified Now Playing + Live Lyrics Card**: Removed the standalone Lyrics widget and upgraded the `M` Now Playing card to a side-by-side layout with synced lyrics; turning off "Now Playing: Live Lyrics" now hides all dashboard lyrics cleanly.
+
 ## 2.7.6 (2026-12-27)
 ### [zh-TW] 繁體中文
 - **地圖圖標直接點擊設為導航點 ＋ 搜尋分類捲動修正**：

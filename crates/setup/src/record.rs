@@ -21,6 +21,9 @@ pub struct Record {
     /// Cached Convoy executable healthcheck reports keyed by game folder and PE fingerprint.
     #[serde(default)]
     pub convoy_checks: Vec<ConvoyHealthCache>,
+    /// Cached job-spot executable healthcheck reports keyed by game folder and PE fingerprint.
+    #[serde(default)]
+    pub job_spots_checks: Vec<ConvoyHealthCache>,
     /// The record as WestPlay kept it before ATS (one game): read into `games`, never written.
     #[serde(skip_serializing)]
     game: Option<PathBuf>,
@@ -109,6 +112,17 @@ impl Record {
     pub fn set_convoy_health(&mut self, dir: &Path, report: westplay_shared::convoy::HealthReport) {
         self.convoy_checks.retain(|entry| entry.dir != dir);
         self.convoy_checks.push(ConvoyHealthCache { dir: dir.to_path_buf(), report });
+    }
+
+    /// Cached job-spot PE healthcheck report for `dir`, if one was recorded.
+    pub fn job_spots_health(&self, dir: &Path) -> Option<&westplay_shared::convoy::HealthReport> {
+        self.job_spots_checks.iter().find(|entry| entry.dir == dir).map(|entry| &entry.report)
+    }
+
+    /// Saves or replaces the cached job-spot PE healthcheck report for `dir`.
+    pub fn set_job_spots_health(&mut self, dir: &Path, report: westplay_shared::convoy::HealthReport) {
+        self.job_spots_checks.retain(|entry| entry.dir != dir);
+        self.job_spots_checks.push(ConvoyHealthCache { dir: dir.to_path_buf(), report });
     }
 }
 

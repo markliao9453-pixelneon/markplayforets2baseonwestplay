@@ -8,6 +8,7 @@ import {
   type GameWeather,
   hasTruck,
   type JobInfo,
+  type JobSpots,
   IS_DEMO,
   type KeybindAction,
   isInHost,
@@ -99,7 +100,6 @@ export const DASHBOARD_WIDGETS: readonly DashboardWidget[] = [
   'vehicle',
   'weather',
   'messages',
-  'lyrics',
 ]
 
 /**
@@ -242,7 +242,6 @@ const ALL_WIDGETS: Record<DashboardWidget, boolean> = {
   vehicle: true,
   weather: true,
   messages: true,
-  lyrics: true,
 }
 
 export const useCabin = create<CabinState>()(
@@ -522,6 +521,8 @@ export interface LiveState {
   truck: TruckInfo | null
   /** The player's job (`null`: none). */
   job: JobInfo | null
+  /** Live pickup trailer spot & selected delivery parking spot (`null`: none). */
+  jobSpots: JobSpots | null
   /** The kind of screen the game draws WestPlay on; `null` until it has drawn one. */
   screenLayout: ScreenLayoutId | null
   autoPageHeight: number | null
@@ -603,6 +604,7 @@ export const useLive = create<LiveState>()(() => ({
   telemetry: null,
   truck: previewTruck(),
   job: null,
+  jobSpots: null,
   screenLayout: previewLayout(),
   autoPageHeight: null,
   ownedGarages: [],
@@ -695,7 +697,13 @@ function receiveHostMessage(now: () => number): (message: HostMessage) => void {
         useLive.setState({ truck: hasTruck(message.data) ? message.data : null })
         break
       case 'job':
-        useLive.setState({ job: message.data.active ? message.data : null })
+        useLive.setState((live) => ({
+          job: message.data.active ? message.data : null,
+          jobSpots: message.data.active ? live.jobSpots : null,
+        }))
+        break
+      case 'jobSpots':
+        useLive.setState({ jobSpots: message.data.active ? message.data : null })
         break
       case 'garages':
         useLive.setState({ ownedGarages: message.owned, headquarters: message.headquarters })
@@ -865,7 +873,7 @@ function receiveHostMessage(now: () => number): (message: HostMessage) => void {
         // The game closed: the screen goes off as with the truck's electrics (the kept apps go with it), and
         // the next game's first telemetry powers it on afresh.
         if (!message.running) {
-          useLive.setState({ telemetry: null, nearby: null })
+          useLive.setState({ telemetry: null, nearby: null, jobSpots: null })
           useCabin.getState().powerEvent({ type: 'electrics', on: false, at: now() })
         }
         break

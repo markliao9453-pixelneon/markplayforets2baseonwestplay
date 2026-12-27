@@ -242,6 +242,8 @@ pub struct GameCheck {
     other_apps: Vec<&'static str>,
     /// Static Convoy signature healthcheck against the game executable (`None`: executable unreadable).
     convoy: Option<ConvoyCheck>,
+    /// Static job-spot (pickup/delivery parking bay) PE healthcheck against the game executable.
+    job_spots: Option<ConvoyCheck>,
 }
 
 #[derive(Debug, Serialize)]
@@ -356,6 +358,7 @@ pub async fn check_game(dir: PathBuf, store: State<'_, SetupStore>) -> Result<Ga
             _ => "missing",
         };
         let convoy = check_convoy_exe(&game, &store_inner);
+        let job_spots = check_job_spots_exe(&game, &store_inner);
         log!("setup: the game checked");
         Ok(GameCheck {
             dlcs: dlc::count(&dlcs),
@@ -367,6 +370,7 @@ pub async fn check_game(dir: PathBuf, store: State<'_, SetupStore>) -> Result<Ga
             plugin,
             other_apps: plugin::other_apps(&game),
             convoy,
+            job_spots,
         })
     })
     .await
@@ -404,6 +408,51 @@ fn check_convoy_exe(game: &Game, inner: &Inner) -> Option<ConvoyCheck> {
             };
             if let Err(err) = inner.update(|record| record.set_convoy_health(&game.dir, report)) {
                 log!("setup: couldn't cache Convoy healthcheck: {err}");
+            }
+            Some(out)
+        }
+        Err(err) => Some(ConvoyCheck {
+            compatible: false,
+            fingerprint: fp.tag(),
+            unmatched: Vec::new(),
+            cached: false,
+            error: Some(err.to_string()),
+        }),
+    }
+}
+
+fn check_job_spots_exe(game: &Game, inner: &Inner) -> Option<ConvoyCheck> {
+    let exe_path = game.dir.join(game.kind.executable());
+    let fp = westplay_shared::convoy::read_pe_fingerprint(&exe_path).ok()?;
+    let record = inner.record();
+    if let Some(cached) = record.job_spots_health(&game.dir)
+        && cached.fingerprint == fp
+    {
+        return Some(ConvoyCheck {
+            compatible: cached.compatible,
+            fingerprint: cached.fingerprint.tag(),
+            unmatched: cached.unmatched.clone(),
+            cached: true,
+            error: cached.error.clone(),
+        });
+    }
+    match westplay_shared::job_spots::check_pe_file(&exe_path) {
+        Ok(report) => {
+            log!(
+                "setup: job spots check for {} ({}) -> compatible={}",
+                game.kind.sdk_id(),
+                report.fingerprint.tag(),
+                report.compatible
+            );
+            let out = ConvoyCheck {
+                compatible: report.compatible,
+                fingerprint: report.fingerprint.tag(),
+                unmatched: report.unmatched.clone(),
+                cached: false,
+                error: report.error.clone(),
+            };
+            if let Err(err) = inner.update(|record| record.set_job_spots_health(&game.dir, report)) {
+                log!("setup: couldn't cache job spots healthcheck: {err}");
             }
             Some(out)
         }

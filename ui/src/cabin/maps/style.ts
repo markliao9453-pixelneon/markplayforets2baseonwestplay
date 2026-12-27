@@ -146,6 +146,8 @@ interface Palette {
   offered: { fill: string; casing: string }
   /** Secret roads: dashed when revealed near an entrance, solid explored amber once driven. */
   secret: { revealed: string; exploredFill: string; exploredCasing: string }
+  /** Active job pickup trailer bay (green) and selected delivery parking bay (red). */
+  jobSpots: { pickupFill: string; pickupStroke: string; dropoffFill: string; dropoffStroke: string }
 }
 
 const PALETTES: Record<Appearance, Palette> = {
@@ -183,6 +185,12 @@ const PALETTES: Record<Appearance, Palette> = {
     route: { fill: '#2274f5', casing: '#0d47b0' },
     offered: { fill: '#a9c7f5', casing: '#7d9fd6' },
     secret: { revealed: '#8c7654', exploredFill: '#f5c242', exploredCasing: '#b88214' },
+    jobSpots: {
+      pickupFill: 'rgba(34, 197, 94, 0.24)',
+      pickupStroke: '#15803d',
+      dropoffFill: 'rgba(239, 68, 68, 0.24)',
+      dropoffStroke: '#dc2626',
+    },
   },
   // Apple's dark map (sampled from the owner's screenshots of it, 2026-10-22): slate-blue ground, its
   // buildings a lighter slate, deep blue water, teal parks; the roads light lines further out and dark
@@ -221,6 +229,12 @@ const PALETTES: Record<Appearance, Palette> = {
     // Lighter than the ground (the old dark grey-blue vanished into the slate).
     offered: { fill: '#7f9bcb', casing: '#45608f' },
     secret: { revealed: '#cbb58c', exploredFill: '#eab83e', exploredCasing: '#966b10' },
+    jobSpots: {
+      pickupFill: 'rgba(74, 222, 128, 0.26)',
+      pickupStroke: '#4ade80',
+      dropoffFill: 'rgba(248, 113, 113, 0.26)',
+      dropoffStroke: '#f87171',
+    },
   },
 }
 
@@ -733,6 +747,85 @@ export const TRAFFIC_SOURCE = 'westplay-traffic'
 export const PLAYERS_SOURCE = 'westplay-players'
 /** Discovered / revealed secret roads (secretRoads.ts): MultiLineString features with `status`. */
 export const SECRET_ROADS_SOURCE = 'westplay-secret-roads'
+/** Active job pickup trailer bay & selected delivery parking bay (jobSpots.ts). */
+export const JOB_SPOTS_SOURCE = 'westplay-job-spots'
+
+/** High-zoom pickup trailer bay (green) and selected delivery parking bay (red) with nose direction arrow. */
+function jobSpotLayers(palette: Palette): LayerSpecification[] {
+  const fillColor: ExpressionSpecification = [
+    'match',
+    ['get', 'role'],
+    'pickup',
+    palette.jobSpots.pickupFill,
+    palette.jobSpots.dropoffFill,
+  ]
+  const strokeColor: ExpressionSpecification = [
+    'match',
+    ['get', 'role'],
+    'pickup',
+    palette.jobSpots.pickupStroke,
+    palette.jobSpots.dropoffStroke,
+  ]
+  const fade = (target: number): ExpressionSpecification => [
+    'interpolate',
+    ['linear'],
+    ['zoom'],
+    14.5,
+    0,
+    15.5,
+    target,
+  ]
+  return [
+    {
+      id: 'job-spots-fill',
+      type: 'fill',
+      source: JOB_SPOTS_SOURCE,
+      minzoom: 14.5,
+      filter: ['==', ['get', 'kind'], 'bay'],
+      paint: {
+        'fill-color': fillColor,
+        'fill-opacity': fade(1),
+      },
+    },
+    {
+      id: 'job-spots-outline',
+      type: 'line',
+      source: JOB_SPOTS_SOURCE,
+      minzoom: 14.5,
+      filter: ['==', ['get', 'kind'], 'bay'],
+      layout: { 'line-cap': 'round', 'line-join': 'round' },
+      paint: {
+        'line-color': strokeColor,
+        'line-width': ['interpolate', ['linear'], ['zoom'], 14.5, 1.5, 17, 3.0, 20, 4.5],
+        'line-opacity': fade(0.95),
+      },
+    },
+    {
+      id: 'job-spots-axis',
+      type: 'line',
+      source: JOB_SPOTS_SOURCE,
+      minzoom: 14.5,
+      filter: ['==', ['get', 'kind'], 'axis'],
+      layout: { 'line-cap': 'round', 'line-join': 'round' },
+      paint: {
+        'line-color': strokeColor,
+        'line-width': ['interpolate', ['linear'], ['zoom'], 14.5, 1.4, 17, 2.8, 20, 4.2],
+        'line-opacity': fade(0.95),
+      },
+    },
+    {
+      id: 'job-spots-arrow',
+      type: 'fill',
+      source: JOB_SPOTS_SOURCE,
+      minzoom: 14.5,
+      filter: ['==', ['get', 'kind'], 'arrow'],
+      paint: {
+        'fill-color': strokeColor,
+        'fill-opacity': fade(0.95),
+      },
+    },
+  ]
+}
 
 /** Secret roads: dashed when revealed near an entrance, solid golden-amber once explored. */
 function secretRoadLayers(palette: Palette): LayerSpecification[] {
@@ -1073,6 +1166,7 @@ export function mapStyle(appearance: Appearance, data: MapData | null, surfaces 
           [TRAFFIC_SOURCE]: { type: 'geojson', data: NO_LINE },
           [PLAYERS_SOURCE]: { type: 'geojson', data: NO_LINE },
           [SECRET_ROADS_SOURCE]: { type: 'geojson', data: NO_LINE },
+          [JOB_SPOTS_SOURCE]: { type: 'geojson', data: NO_LINE },
         }
       : {},
     layers: [
@@ -1115,6 +1209,7 @@ export function mapStyle(appearance: Appearance, data: MapData | null, surfaces 
       buildingFlatLayer(palette),
       buildingLayer(palette),
       ...(data ? secretRoadLayers(palette) : []),
+      ...(data ? jobSpotLayers(palette) : []),
       ...routeLayers(palette),
       ...(data ? [...offeredLayers(palette), ...trafficLayers(), ...playerLayers(appearance)] : []),
       noEntryLayer(),
@@ -1135,6 +1230,7 @@ export function paintFor(appearance: Appearance, surfaces = true): { layer: stri
     ...(surfaces ? Array.from({ length: ROAD_LEVELS }, (_, level) => surfaceLayers(palette, level)).flat() : []),
     ...offeredLayers(palette),
     ...secretRoadLayers(palette),
+    ...jobSpotLayers(palette),
     ...trafficLayers(),
     ...playerLayers(appearance),
   ]

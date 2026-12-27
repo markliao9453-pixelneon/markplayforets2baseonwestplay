@@ -289,3 +289,24 @@
   padding: 12px 14px;
   border-top: 1px solid rgb(255 255 255 / 0.06);
 }
+
+.rs-volume-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.rs-volume-slider {
+  width: 126px;
+  accent-color: #0a84ff;
+  cursor: pointer;
+}
+
+.rs-volume-value {
+  min-width: 38px;
+  text-align: right;
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: rgb(235 235 245 / 0.85);
+}

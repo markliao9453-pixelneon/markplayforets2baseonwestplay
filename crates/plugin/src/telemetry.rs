@@ -339,6 +339,8 @@ unsafe fn on_game_event(event: u32, info: *const c_void) {
                 crate::navigation::serve();
                 // Read Convoy teammates into `nearby` when TruckersMP is inactive.
                 crate::convoy::tick(pos_x, pos_z);
+                // Read active job pickup trailer spot & selected delivery parking spot.
+                crate::job_spots::tick();
             }
             _ => {}
         }

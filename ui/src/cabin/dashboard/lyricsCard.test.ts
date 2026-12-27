@@ -11,9 +11,9 @@ describe('dashboard lyrics card helpers', () => {
     expect(lyricsSourceFor(null)).toBeNull()
   })
 
-  it('uses split lyrics layout for L and XL Now Playing cards only', () => {
+  it('uses combined split lyrics layout for M, L, and XL Now Playing cards (S uses compact toggle)', () => {
     expect(isSplitLyricsSize('S')).toBe(false)
-    expect(isSplitLyricsSize('M')).toBe(false)
+    expect(isSplitLyricsSize('M')).toBe(true)
     expect(isSplitLyricsSize('L')).toBe(true)
     expect(isSplitLyricsSize('XL')).toBe(true)
   })

@@ -93,25 +93,6 @@
 - **v2.7.4 (2026-12-21)**: Fixed missing roads &amp; intersections on Project Japan (added tail-EOCD/`AEM!` ZIP support and map asset-pack loading for `model1`/`model2`); extracted real fixed speed cameras from `ROAD_SIDE` signs (103 in Project Japan, 900+ in Europe), disabled standalone overspeed nagging by default &amp; muted radar audio in exterior camera views; added ETS2/ATS-style green pickup &amp; red drop-off job flags.
 - **v2.7.3 (2026-12-21, 2.7.0 fix)**: Fixed Christmas Winterland (`event2023`) event map display &amp; turn-by-turn navigation for ETS2 &amp; ATS: detects external event maps from `europe.external.sii`/`usa.external.sii`, builds roads, 3D buildings &amp; depots in seconds, isolates ETS2/ATS folders, prevents ATS DLC filtering, and adds live hot-reload &amp; Companion status rows.
 - **v2.7.2 (2026-12-21, 2.7.1 fix)**: Scoped vehicle auto-discovery to active profile mods with indexed lookups and material caching (cutting 200+ mod build times to a few seconds); raised `westplay.scs` mount priority to `1,000,000` for compatibility with dashboard mods like Improved Dashboard on MAN TGX 2020.
-- **v2.7.1 (2026-12-20)**: Overhauled vehicle auto-discovery (split-archive mods & accessory GPS screens like Volvo FM5, integer-tiled UV unwrapping like Volvo FM4/FMX, full-canvas `generic-full` overlay with `1024×1024` sharp upgrades, dedicated `id: 100` scripts & auto rebuilds); added dedicated speed-alert settings sub-page with live Companion sync and 8-slot custom voice pack (`.mp3`/`.wav`/`.ogg`) import & preview.
-- **v2.7.0 (2026-12-20)**: Added speed-camera & road warning system (fixed cameras, weigh stations, toll gates, borders & overspeed with floating countdown banner, multi-language voice & Web Audio chimes); added standalone seasonal event map support (Winterland / Halloween) with automatic dynamic switching; fixed Project Japan coastal sea/land polygon & tile clipping glitches.
-- **v2.6.0 (2026-12-20)**: Expanded ETS2 (MAN TGX 2020, Isuzu GIGA) and ATS / Road Trip DLC (VNL/VNR, T680, Cascadia, Western Star, Mack, Peterbilt 579, Ford F-150/Bronco, Dodge Challenger, Ram 1500 portrait) factory screen support; added Auto-Discovery for new DLC/mod vehicles, DIN & windshield suction mounts, and ATS 12/8-speaker spatial audio; raised map max zoom to 21.0, aligned curved route lines & skipped non-map mod rebuilds; fixed Apple Music playback/radio/previews & added auto-exit after game closes.
-- **v2.5.7 (2026-12-16)**: Fixed RHD tablet orientation, 256×64 shop icons & Fuso/Japanese truck mod support (subject to compatible vehicle mount locators); fixed out-of-focus brightness triggers, missed hotkeys/`1–5` conflicts & typing/IME key leaks; fixed reversing map arrow heading; split dual-game rows on Screen & made Accounts IMAP collapsible.
-- **v2.5.6 (2026-12-13)**: Native Big5/GBK/Shift_JIS/EUC-KR/Windows-1252 email decoding &amp; HTML entity/`&zwnj;` cleanup (fixes banking email mojibake), plus inline/HTML email image display with tap-to-zoom preview.
-- **v2.5.5 (2026-12-13)**: 2.5.4 fix — Enlarged high-contrast peer teardrop icons (~1.5×) for light/dark maps and real Convoy teammate display names.
-- **v2.5.4 (2026-12-13)**: 2.5.3 fix — Fixed Convoy peer filtering so teammates appear reliably on the map.
-- **v2.5.3 (2026-12-13)**: 2.5.2 fix — Fixed Messages preview toggle on `S` cards, concentric outer-corner bezel fit, and light-mode wear badge contrast.
-- **v2.5.2 (2026-12-13)**: Direct long-press Dashboard widget editing (`S/M/L/XL`, drag, hide/restore, map size), `1×1` corner clipping &amp; Gmail IMAP / game mail template fixes, mod-map bridge road visibility &amp; smarter relative zoom.
-- **v2.5.1 (2026-12-13)**: 2.5.0 fix — Fixed "Open Google App Passwords" guide button layout overflow in the companion window.
-- **v2.5.0 (2026-12-13)**: 6×4 free dashboard grid, transparent navigation overlay, Messages app (game mail + read-only IMAP), native Convoy peer display, true lane lines &amp; smart zoom, 30 / 60 FPS cap toggle, Twitch fullscreen fix, and opt-in Beta update channel.
-- **v2.4.10 (2026-12-12)**: Twitch 30-language auto-matching to your UI language.
-- **v2.4.9 (2026-12-12)**: Added manual "Check for Updates" in Settings &amp; About.
-- **v2.4.8 (2026-12-12)**: Renamed "Support me" to "Support WestPlay Creator".
-- **v2.4.7 (2026-12-12)**: Live MP4/WebM/GIF/WebP wallpapers (16:9 guide) and hide/restore Home apps.
-- **v2.4.6 (2026-12-12)**: Generic 3D cab audio for mod/ATS trucks, idle background media RAM release, and 60 FPS cap.
-- **v2.4.5 (2026-12-12)**: Auto-detect game &amp; mod currency and exchange rates.
-- **v2.4.3 (2026-12-12)**: Frameless glass companion window, Twitch chat alignment, and WoT delivery timer fix.
-- **v2.4.2 (2026-12-12)**: Twitch pause/following/spatial audio fixes, Spotify Podcasts &amp; Audiobooks, dashboard spacing, and currency picker.
 
 See [CHANGELOG.md](../../CHANGELOG.md) for the complete history.
 

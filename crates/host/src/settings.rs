@@ -148,6 +148,27 @@ pub struct RadarSettings {
     pub distance_metres: u32,
     #[serde(deserialize_with = "deserialize_radar_tolerance")]
     pub tolerance_kmh: u32,
+    #[serde(deserialize_with = "deserialize_radar_volume")]
+    pub volume: u8,
+}
+
+fn deserialize_radar_volume<'de, D: Deserializer<'de>>(deserializer: D) -> Result<u8, D::Error> {
+    let raw = serde_json::Value::deserialize(deserializer).ok();
+    let vol = match raw {
+        Some(serde_json::Value::Number(n)) => {
+            if let Some(i) = n.as_i64() {
+                i.clamp(0, 100) as u8
+            } else if let Some(u) = n.as_u64() {
+                u.min(100) as u8
+            } else if let Some(f) = n.as_f64() {
+                if f.is_finite() { f.round().clamp(0.0, 100.0) as u8 } else { 80 }
+            } else {
+                80
+            }
+        }
+        _ => 80,
+    };
+    Ok(vol)
 }
 
 fn deserialize_radar_distance<'de, D: Deserializer<'de>>(deserializer: D) -> Result<u32, D::Error> {
@@ -184,6 +205,7 @@ impl RadarSettings {
             0 | 5 | 10 => self.tolerance_kmh,
             _ => 5,
         };
+        self.volume = self.volume.min(100);
         self
     }
 }
@@ -202,6 +224,7 @@ impl Default for RadarSettings {
             overspeed: false,
             distance_metres: 500,
             tolerance_kmh: 5,
+            volume: 80,
         }
     }
 }
@@ -675,6 +698,7 @@ mod tests {
                 overspeed: false,
                 distance_metres: 800,
                 tolerance_kmh: 10,
+                volume: 65,
             },
             language: LanguageCode::new("pt_br"),
             receive_beta_updates: true,
@@ -719,6 +743,13 @@ mod tests {
         assert!(partial.map.buildings && partial.map.roads);
         // And from before the language could be chosen: the game's.
         assert_eq!(partial.language, None);
+        // Legacy settings files without radar.volume default to 80%, and out-of-range values clamp cleanly.
+        assert_eq!(partial.radar.volume, 80);
+        assert_eq!(parse(r#"{"radar": {"enabled": true}}"#).unwrap().radar.volume, 80);
+        assert_eq!(parse(r#"{"radar": {"volume": 0}}"#).unwrap().radar.volume, 0);
+        assert_eq!(parse(r#"{"radar": {"volume": 140}}"#).unwrap().radar.volume, 100);
+        assert_eq!(parse(r#"{"radar": {"volume": -10}}"#).unwrap().radar.volume, 0);
+        assert_eq!(RadarSettings { volume: 180, ..RadarSettings::default() }.sanitized().volume, 100);
     }
 
     #[test]

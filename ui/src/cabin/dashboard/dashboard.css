@@ -323,7 +323,7 @@
   height: 60px;
 }
 
-/* Now Playing inline lyrics (S / M) and split LyricsFlow-style view (L / XL). */
+/* Now Playing inline lyrics (S) and split combined Music + Lyrics view (M / L / XL). */
 .now-playing.lyrics-inline {
   justify-content: flex-start;
   gap: 6px;
@@ -346,6 +346,68 @@
 
 .now-playing.lyrics-inline .artist {
   display: none;
+}
+
+.now-playing.lyrics-split[data-size='M'] {
+  flex-direction: row;
+  align-items: stretch;
+  gap: 12px;
+}
+
+.now-playing.lyrics-split[data-size='M'] .np-main {
+  flex: 0 0 48%;
+  min-width: 0;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.now-playing.lyrics-split[data-size='M'] .art {
+  width: 42px;
+  height: 42px;
+  border-radius: 10px;
+}
+
+.now-playing.lyrics-split[data-size='M'] .title {
+  font-size: calc(16px * var(--text-scale, 1));
+}
+
+.now-playing.lyrics-split[data-size='M'] .artist {
+  font-size: calc(13px * var(--text-scale, 1));
+}
+
+.now-playing.lyrics-split[data-size='M'] .controls {
+  gap: 2px;
+}
+
+.now-playing.lyrics-split[data-size='M'] .controls button {
+  width: 36px;
+  height: 36px;
+}
+
+.now-playing.lyrics-split[data-size='M'] .controls svg {
+  width: 22px;
+  height: 22px;
+}
+
+.now-playing.lyrics-split[data-size='M'] .np-lyrics-pane {
+  border-left: 1px solid color-mix(in srgb, currentColor 14%, transparent);
+  padding-left: 10px;
+}
+
+@container widget-card (max-width: 280px) {
+  .now-playing.lyrics-split[data-size='M'] {
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .now-playing.lyrics-split[data-size='M'] .np-main {
+    flex: none;
+  }
+
+  .now-playing.lyrics-split[data-size='M'] .np-lyrics-pane {
+    border-left: none;
+    padding-left: 0;
+  }
 }
 
 .now-playing.lyrics-split[data-size='L'] {

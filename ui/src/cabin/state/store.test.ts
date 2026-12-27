@@ -48,7 +48,6 @@ describe('the saved Settings choices', () => {
       vehicle: false,
       weather: false,
       messages: false,
-      lyrics: true,
     })
     expect(useCabin.getState().dashboardLayout.mapSize).toBe('3x4')
     expect(useCabin.getState().dashboardLayout.mapPosition).toBe('right')
@@ -72,7 +71,6 @@ describe('the saved Settings choices', () => {
       vehicle: true,
       weather: false,
       messages: true,
-      lyrics: true,
     })
     expect(useCabin.getState().albumArt).toBe(true)
   })
@@ -96,7 +94,6 @@ describe('the saved Settings choices', () => {
       vehicle: true,
       weather: true,
       messages: true,
-      lyrics: true,
     })
     expect(useCabin.getState().mapSpeedZoom).toBe(true)
     expect(useCabin.getState().mapPlayerNames).toBe(true)

@@ -91,24 +91,6 @@
 - **v2.7.4 (2026-12-21)**: Fehlende Straßen &amp; Kreuzungen in Project Japan behoben (Unterstützung für `AEM!`-ZIPs und Map-Asset-Pakete wie `model1`/`model2`); echte feste Blitzer aus `ROAD_SIDE`-Schildern extrahiert (103 in Project Japan, 900+ in Europa), Dauerpiepen bei Überschreitung abgestellt und in Außenansicht stummgeschaltet; grüne Abhol- &amp; rote Ablieferflaggen wie im Basisspiel ergänzt.
 - **v2.7.3 (2026-12-21, 2.7.0 fix)**: Weihnachts-Event-Karte Winterland (`event2023`, ETS2 &amp; ATS) vollständig repariert: erkennt externe Event-Karten über `europe.external.sii`/`usa.external.sii`, baut Straßen, 3D-Gebäude und Orte in wenigen Sekunden, trennt ETS2-/ATS-Ordner, schützt vor ATS-DLC-Filterung und bietet Abbiegehinweise sowie Statusanzeige im Companion.
 - **v2.7.2 (2026-12-21, 2.7.1 fix)**: Fahrzeug-Autoerkennung auf aktive Profil-Mods mit Vorab-Index und Material-Cache begrenzt (nur wenige Sekunden selbst bei 200+ Mods); Mount-Priorität von `westplay.scs` auf `1.000.000` erhöht für Kompatibilität mit Dashboard-Mods wie Improved Dashboard (MAN TGX 2020).
-- **v2.7.1 (2026-12-20)**: Automatische Fahrzeugerkennung umfassend verbessert (geteilte Mod-Archive &amp; Zubehör-Displays wie Volvo FM5, gekachelte UV-Koordinaten wie Volvo FM4/FMX, `generic-full`-Vollbild-Overlay mit `1024×1024`-Schärfe, dedizierte `id: 100`-Skripte &amp; automatischer Neuaufbau); eigene Blitzer-Einstellungsseite mit Live-Companion-Sync sowie 8-Slot-Verwaltung für eigene Sprachpakete (`.mp3`/`.wav`/`.ogg`) samt Vorschau.
-- **v2.7.0 (2026-12-20)**: Blitzer- &amp; Straßenwarnsystem (feste Blitzer, Wiegestationen, Mautstellen, Grenzen &amp; Tempolimit mit Countdown-Banner, mehrsprachiger Sprachausgabe &amp; Web-Audio-Warntönen); automatischer Bau &amp; dynamischer Wechsel für Event-Karten (Winterland/Halloween); Küsten-Land/Meer-Polygon- &amp; Kachel-Clipping-Fehler (Project Japan) behoben.
-- **v2.6.0 (2026-12-20)**: Erweiterte Werksdisplay-Unterstützung für ETS2 (MAN TGX 2020, Isuzu GIGA) &amp; ATS/Road Trip DLC (VNL/VNR, T680, Cascadia, Western Star, Mack, Peterbilt 579, Ford F-150/Bronco, Dodge Challenger, Ram 1500 Hochformat); automatische Erkennung neuer DLC-/Mod-Fahrzeuge, DIN- &amp; Saugnapfhalterungen sowie ATS 12-/8-Kanal-Raumklang; maximaler Kartenzoom 21.0, präzisere Kurvenrouten &amp; kein unnötiger Karten-Rebuild bei Nicht-Karten-Mods; Apple-Music-Wiedergabe/Radio/Vorschau behoben &amp; Auto-Beenden nach Spielende.
-- **v2.5.7 (2026-12-16)**: RHD-Tablet-Ausrichtung, 256×64-Shop-Vorschau &amp; Fuso-/Japan-Truck-Mod-Erkennung (sofern ein passender Befestigungspunkt vorhanden ist); Fokus-Helligkeitsschutz, Hotkey-/`1–5`-Konflikte &amp; Tipp-/IME-Lecks behoben; Kartenpfeil beim Rückwärtsfahren korrigiert; zweizeilige Spielanzeige &amp; einklappbares IMAP-Konto.
-- **v2.5.6 (2026-12-13)**: Native Big5/GBK/Shift_JIS/Windows-1252-E-Mail-Dekodierung &amp; HTML-Entity-Bereinigung (behebt Zeichensalat in Bank-Mails) sowie E-Mail-Bildanzeige mit Tipp-Zoom.
-- **v2.5.5 (2026-12-13)**: 2.5.4 fix — Größere, kontrastreiche Tropfen-Marker (~1,5×) für Hell-/Dunkelmodus und echte Convoy-Spielernamen.
-- **v2.5.4 (2026-12-13)**: 2.5.3 fix — Filterproblem beim Auslesen von Convoy-Mitspielern behoben.
-- **v2.5.3 (2026-12-13)**: 2.5.2 fix — Nachrichten-Vorschau-Schalter auf `S`-Karten, konzentrische Display-Ecken und höherer Kontrast der Verschleiß-Badges im Hellmodus.
-- **v2.5.2 (2026-12-13)**: Direkte Dashboard-Widget-Bearbeitung per langem Tippen (`S/M/L/XL`, Ziehen, Kartengröße), `1×1`-Ecken- &amp; Gmail-IMAP-/In-Game-Mail-Fixes, Brückenstraßen-Fix auf Mod-Karten und verbesserter Smart-Zoom.
-- **v2.5.1 (2026-12-13)**: 2.5.0 fix — Überlauf der Google-App-Passwort-Schaltfläche im Begleitfenster behoben.
-- **v2.5.0 (2026-12-13)**: 6×4-Dashboard-Raster, transparentes Navi-Overlay, Nachrichten-App (In-Game-Mail + schreibgeschütztes IMAP), Convoy-Anzeige, echte Fahrspuren &amp; Smart-Zoom, 30-/60-FPS-Schalter, Twitch-Vollbild-Fix und Beta-Update-Kanal.
-- **v2.4.10 (2026-12-12)**: Automatische Erkennung aller 30 Twitch-Stream-Sprachen passend zur UI-Sprache.
-- **v2.4.9 (2026-12-12)**: Manuelle Update-Prüfung in den Einstellungen &amp; Über-Seite.
-- **v2.4.8 (2026-12-12)**: Umbenennung zu „Support WestPlay Creator".
-- **v2.4.7 (2026-12-12)**: Live-Hintergründe (MP4/WebM/GIF/WebP) und Apps auf dem Startbildschirm ausblenden/wiederherstellen.
-- **v2.4.6 (2026-12-12)**: Universeller 3D-Kabinenklang für Mod-/ATS-Lkw, automatische RAM-Freigabe inaktiver Medien und 60-FPS-Limit.
-- **v2.4.5 (2026-12-12)**: Automatische Erkennung von Spiel-/Mod-Währung und Wechselkurs.
-- **v2.4.3 (2026-12-12)**: Rahmenloses Acrylglas-Fenster, Twitch-Chat-Ausrichtung und WoT-Lieferzeit korrigiert.
 
 Vollständige Historie siehe [CHANGELOG.md](../../CHANGELOG.md).
 

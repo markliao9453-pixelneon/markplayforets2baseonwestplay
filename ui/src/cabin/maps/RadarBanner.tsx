@@ -132,17 +132,17 @@ export function RadarBanner() {
     const curr = alert?.id ?? null
 
     if (prev && prev !== 'overspeed' && prev !== curr) {
-      if (radar.chimeEnabled) playClear(radar.customVoicePack)
+      if (radar.chimeEnabled) playClear(radar.customVoicePack, radar.volume)
     }
 
     if (alert && curr !== prev) {
       lastId.current = curr
       if (radar.chimeEnabled) {
         if (alert.overspeed) {
-          playOverspeed(radar.customVoicePack)
+          playOverspeed(radar.customVoicePack, radar.volume)
           lastBeepAt.current = Date.now()
         } else {
-          playApproach(radar.customVoicePack)
+          playApproach(radar.customVoicePack, radar.volume)
         }
       }
       if (radar.voiceEnabled) {
@@ -151,6 +151,7 @@ export function RadarBanner() {
           radarAnnouncement(alert, lang, imperial),
           radarStrings(lang).speechLang,
           radar.customVoicePack,
+          radar.volume,
         )
       }
       return
@@ -166,10 +167,10 @@ export function RadarBanner() {
       const cadence = Math.max(900, Math.min(2400, alert.distanceMetres * 4))
       if (now - lastBeepAt.current >= cadence) {
         lastBeepAt.current = now
-        playOverspeed(radar.customVoicePack)
+        playOverspeed(radar.customVoicePack, radar.volume)
       }
     }
-  }, [alert, audioMuted, lang, imperial, radar.chimeEnabled, radar.voiceEnabled, radar.customVoicePack])
+  }, [alert, audioMuted, lang, imperial, radar.chimeEnabled, radar.voiceEnabled, radar.customVoicePack, radar.volume])
 
   if (!alert) return null
 

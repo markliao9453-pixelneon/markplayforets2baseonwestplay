@@ -71,9 +71,12 @@ describe('the map style', () => {
     expect(ids.indexOf('surface-road-minor')).toBeLessThan(ids.indexOf('surface-road-local'))
     expect(ids.indexOf('surface-road-local')).toBeLessThan(ids.indexOf('surface-road-trunk'))
     expect(ids.indexOf('surface-road-trunk')).toBeLessThan(ids.indexOf('surface-road-motorway'))
-    // Secret roads and route direction arrows exist and pass MapLibre style validation.
+    // Secret roads, job parking bays, and route direction arrows exist and pass MapLibre style validation.
     expect(ids).toContain('secret-roads-revealed')
     expect(ids).toContain('secret-roads-explored')
+    expect(ids).toContain('job-spots-fill')
+    expect(ids).toContain('job-spots-outline')
+    expect(ids).toContain('job-spots-arrow')
     expect(ids).toContain('route-arrows')
     expect(ids).toContain('route-head-arrows')
   })

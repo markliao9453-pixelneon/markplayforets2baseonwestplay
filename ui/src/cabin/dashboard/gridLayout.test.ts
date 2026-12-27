@@ -54,7 +54,6 @@ describe('6×4 dashboard grid layout engine', () => {
             vehicle: 'M' as const,
             weather: 'S' as const,
             messages: 'M' as const,
-            lyrics: 'L' as const,
           },
         }
         const resolved = resolveDashboardGrid(layout, DASHBOARD_CARD_IDS)
@@ -89,7 +88,6 @@ describe('6×4 dashboard grid layout engine', () => {
         vehicle: 'M' as const,
         weather: 'S' as const,
         messages: 'S' as const,
-        lyrics: 'L' as const,
       },
     }
     const strip = resolveDashboardGrid(wideTop, ['nowPlaying', 'destination', 'vehicle'])
@@ -107,7 +105,6 @@ describe('6×4 dashboard grid layout engine', () => {
         vehicle: 'S' as const,
         weather: 'S' as const,
         messages: 'S' as const,
-        lyrics: 'L' as const,
       },
     }
     const resolvedHalf = resolveDashboardGrid(half, ['nowPlaying', 'destination', 'vehicle', 'weather'])
@@ -143,10 +140,9 @@ describe('6×4 dashboard grid layout engine', () => {
     })
     expect(clean.mapSize).toBe('4x4')
     expect(clean.mapPosition).toBe('left')
-    expect(clean.order).toEqual(['messages', 'nowPlaying', 'destination', 'vehicle', 'weather', 'lyrics'])
+    expect(clean.order).toEqual(['messages', 'nowPlaying', 'destination', 'vehicle', 'weather'])
     expect(clean.sizes.nowPlaying).toBe('L')
     expect(clean.sizes.weather).toBe('S')
-    expect(clean.sizes.lyrics).toBe('L')
     expect(clean.pins).toEqual({ messages: { col: 6, row: 4 } })
     expect(clean.details.vehicleFuelBar).toBe(false)
     expect(clean.details.weatherLocation).toBe(true)
@@ -163,7 +159,6 @@ describe('6×4 dashboard grid layout engine', () => {
       'nowPlaying',
       'destination',
       'vehicle',
-      'lyrics',
     ])
 
     const pinned = pinCardAt(cloneDefaultLayout(), 'weather', 5, 1)

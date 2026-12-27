@@ -8,7 +8,7 @@
 export const GRID_COLS = 6
 export const GRID_ROWS = 4
 
-export const DASHBOARD_CARD_IDS = ['nowPlaying', 'destination', 'vehicle', 'weather', 'messages', 'lyrics'] as const
+export const DASHBOARD_CARD_IDS = ['nowPlaying', 'destination', 'vehicle', 'weather', 'messages'] as const
 export type DashboardCardId = (typeof DASHBOARD_CARD_IDS)[number]
 
 export const MAP_PRESETS = ['4x4', '3x4', '6x3', '6x4'] as const
@@ -84,14 +84,13 @@ export const DEFAULT_CARD_DETAILS: CardDetailOptions = {
 export const DEFAULT_DASHBOARD_LAYOUT: DashboardLayout = {
   mapSize: '4x4',
   mapPosition: 'left',
-  order: ['nowPlaying', 'destination', 'vehicle', 'weather', 'messages', 'lyrics'],
+  order: ['nowPlaying', 'destination', 'vehicle', 'weather', 'messages'],
   sizes: {
     nowPlaying: 'M',
     destination: 'M',
     vehicle: 'M',
     weather: 'S',
     messages: 'S',
-    lyrics: 'L',
   },
   pins: {},
   details: { ...DEFAULT_CARD_DETAILS },

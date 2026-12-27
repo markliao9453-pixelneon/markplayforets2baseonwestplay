@@ -25,6 +25,8 @@ export interface RadarConfig {
   overspeed: boolean
   distanceMetres: 300 | 500 | 800
   toleranceKmh: 0 | 5 | 10
+  /** Master volume percentage for speed-alert chimes and voice announcements (`0`..`100`, default `80`). */
+  volume: number
 }
 
 export const DEFAULT_RADAR_CONFIG: RadarConfig = {
@@ -39,6 +41,13 @@ export const DEFAULT_RADAR_CONFIG: RadarConfig = {
   overspeed: false,
   distanceMetres: 500,
   toleranceKmh: 5,
+  volume: 80,
+}
+
+/** Clamps a speed-alert volume percentage (`0`..`100`) and converts it to an outer gain multiplier (`0`..`1`). */
+export function radarVolumeScale(volume: number): number {
+  if (!Number.isFinite(volume)) return DEFAULT_RADAR_CONFIG.volume / 100
+  return Math.max(0, Math.min(100, Math.round(volume))) / 100
 }
 
 export interface RadarTelemetry {
@@ -151,6 +160,9 @@ export function sanitizeRadarConfig(raw: unknown): RadarConfig {
   const r = raw as Record<string, unknown>
   const dist = r.distanceMetres === 300 || r.distanceMetres === 500 || r.distanceMetres === 800 ? r.distanceMetres : 500
   const tol = r.toleranceKmh === 0 || r.toleranceKmh === 5 || r.toleranceKmh === 10 ? r.toleranceKmh : 5
+  const rawVolume =
+    typeof r.volume === 'number' && Number.isFinite(r.volume) ? Math.round(r.volume) : DEFAULT_RADAR_CONFIG.volume
+  const volume = Math.max(0, Math.min(100, rawVolume))
   // Backward compatibility with early `mode: 'voice' | 'chime' | 'visual'`.
   const legacyMode = r.mode
   const defaultVoice = legacyMode === 'chime' || legacyMode === 'visual' ? false : DEFAULT_RADAR_CONFIG.voiceEnabled
@@ -168,6 +180,7 @@ export function sanitizeRadarConfig(raw: unknown): RadarConfig {
     overspeed: typeof r.overspeed === 'boolean' ? r.overspeed : DEFAULT_RADAR_CONFIG.overspeed,
     distanceMetres: dist,
     toleranceKmh: tol,
+    volume,
   }
 }
 
@@ -179,6 +192,7 @@ export interface RadarStrings {
   chimeEnabled: string
   customVoicePack: string
   customVoiceFooter: string
+  volume: string
   testButton: string
   testStatus: string
   camera: string
@@ -203,6 +217,7 @@ export function radarStrings(locale: string): RadarStrings {
       customVoicePack: '優先使用自訂語音包',
       customVoiceFooter:
         '將 camera.mp3、weigh.mp3、toll.mp3、border.mp3、overspeed.mp3（或 .wav/.ogg）放入 Documents\\WestPlay\\voices\\ 即可套用，未放入項目自動使用系統語音。',
+      volume: '測速音量',
       testButton: '試聽測速語音與警示音',
       testStatus: '已播放測試提示',
       camera: '固定測速照相',
@@ -225,6 +240,7 @@ export function radarStrings(locale: string): RadarStrings {
       customVoicePack: '优先使用自定义语音包',
       customVoiceFooter:
         '将 camera.mp3、weigh.mp3、toll.mp3、border.mp3、overspeed.mp3（或 .wav/.ogg）放入 Documents\\WestPlay\\voices\\ 即可生效，未放入项目自动使用系统语音。',
+      volume: '测速音量',
       testButton: '试听测速语音与警示音',
       testStatus: '已播放测试提示',
       camera: '固定测速照相',
@@ -247,6 +263,7 @@ export function radarStrings(locale: string): RadarStrings {
       customVoicePack: 'カスタム音声パックを優先',
       customVoiceFooter:
         'Documents\\WestPlay\\voices\\ に camera.mp3 等（.wav/.ogg 可）を配置すると優先再生され、未配置項目はシステム音声にフォールバックします。',
+      volume: '警報音量',
       testButton: '音声・警報音をテスト再生',
       testStatus: 'テスト再生中',
       camera: '固定式オービス',
@@ -269,6 +286,7 @@ export function radarStrings(locale: string): RadarStrings {
     customVoicePack: 'Use Custom Voice Pack',
     customVoiceFooter:
       'Place camera.mp3, weigh.mp3, toll.mp3, border.mp3, or overspeed.mp3 (.wav/.ogg) in Documents\\WestPlay\\voices\\ to override built-in TTS.',
+    volume: 'Alert Volume',
     testButton: 'Test Alert Sound & Voice',
     testStatus: 'Test alert played',
     camera: 'Speed Camera',

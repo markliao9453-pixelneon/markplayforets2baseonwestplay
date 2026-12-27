@@ -14,7 +14,7 @@ description: 在升版號、準備正式版／Beta 版／Hotfix 發版、撰寫 
   3. `ui/package.json`（`version`）
   4. `ui/package-lock.json`（頂層與 `packages[""]` 兩處 `version`）
   5. `CHANGELOG.md`（對應 `## X.Y.Z (YYYY-MM-DD)`，附 `### [zh-TW]` / `[zh-CN]` / `[ja]` / `[en]`）
-  6. `README.md` 與全部 `docs/readme/README.*.md` 同步寫入該正式版更新日誌（若含重大新功能亦同步更新核心特色區塊）。
+  6. `README.md` 與全部 `docs/readme/README.*.md` 同步寫入該正式版更新日誌（若含重大新功能亦同步更新核心特色區塊）；**各 README 頁面的更新日誌一律固定只保留最新 5 筆版本，超過 5 筆的較舊版本移除並僅保留於 `CHANGELOG.md`**。
 - **版號解耦**：
   - 純前端 UI 更新**不要動根目錄 `Cargo.toml`** 的 `[workspace.package] version`，讓底層 Rust crates 命中 CI 快取。
   - 只有改到遊戲插件（`crates/plugin`）／主機協議需要更新 `westplay.dll` 或 MOD 版本時才同步升根目錄 `Cargo.toml`。

@@ -32,6 +32,8 @@ function companionRadarWords(locale: string) {
       chimeDetail: '進入提醒區間播放提示音、超速雙嗶、通過後播放解除音。',
       customPack: '優先使用自訂語音包',
       customPackDetail: '開啟後優先播放資料夾內的自訂音檔；未放入的項目自動回退內建語音／音效。',
+      volume: '測速音量',
+      volumeDetail: '獨立調整測速語音與警示音效倍率（0% 為靜音，僅顯示上方警告浮窗）；拖曳不會自動發聲。',
       hazardsLabel: '啟用的偵測類型',
       distance: '提早警示距離',
       distanceDetail: '距離目標多少公尺內觸發提醒（進遊戲後自動跟隨遊戲公制／英制單位）。',
@@ -80,6 +82,8 @@ function companionRadarWords(locale: string) {
       chimeDetail: '进入提醒区间播放提示音、超速双哔、通过后播放解除音。',
       customPack: '优先使用自定义语音包',
       customPackDetail: '开启后优先播放文件夹内的自定义音频；未放入的项目自动回退内置语音／音效。',
+      volume: '测速音量',
+      volumeDetail: '独立调整测速语音与警示音效倍率（0% 为静音，仅显示上方警告浮窗）；拖动不会自动发声。',
       hazardsLabel: '启用的侦测类型',
       distance: '提前警示距离',
       distanceDetail: '距离目标多少米内触发提醒（进入游戏后自动跟随游戏公制／英制单位）。',
@@ -127,6 +131,8 @@ function companionRadarWords(locale: string) {
     chimeDetail: 'Play approach ding-dong, overspeed double-beep, and pass-clear chime.',
     customPack: 'Use custom voice pack',
     customPackDetail: 'Prefer your own audio clips from the voices folder; missing slots fall back to built-in audio.',
+    volume: 'Alert volume',
+    volumeDetail: 'Scale speed-alert chimes and voice announcements independently (0% mutes audio while keeping the banner).',
     hazardsLabel: 'Alert types',
     distance: 'Warning distance',
     distanceDetail: 'Trigger distance ahead of hazards (in-game units switch automatically to km/h or mph).',
@@ -175,7 +181,10 @@ export function RadarSection({
 }) {
   const w = companionRadarWords(locale)
   const strings = radarStrings(locale)
-  const radar: RadarConfig = settings.radar ?? DEFAULT_RADAR_CONFIG
+  const radar: RadarConfig = {
+    ...DEFAULT_RADAR_CONFIG,
+    ...(settings.radar ?? {}),
+  }
   const patchRadar = (patch: Partial<RadarConfig>) => {
     void update({ ...settings, radar: { ...radar, ...patch } })
   }
@@ -210,7 +219,7 @@ export function RadarSection({
 
   const playFullSample = () => {
     clearCustomVoiceCache()
-    if (radar.chimeEnabled) playApproach(radar.customVoicePack)
+    if (radar.chimeEnabled) playApproach(radar.customVoicePack, radar.volume)
     if (radar.voiceEnabled) {
       const sample = {
         id: 'companion-preview',
@@ -220,14 +229,20 @@ export function RadarSection({
         limitKmh: 80,
         overspeed: false,
       }
-      playVoiceAlert('camera', radarAnnouncement(sample, locale, false), strings.speechLang, radar.customVoicePack)
+      playVoiceAlert(
+        'camera',
+        radarAnnouncement(sample, locale, false),
+        strings.speechLang,
+        radar.customVoicePack,
+        radar.volume,
+      )
     }
     markPlaying('full')
   }
 
   const handlePreviewSlot = async (slot: VoiceSlot) => {
     markPlaying(slot)
-    await previewVoiceSlot(slot, radar.customVoicePack, locale, false)
+    await previewVoiceSlot(slot, radar.customVoicePack, locale, false, radar.volume)
   }
 
   const handleImport = async (meta: SlotMeta) => {
@@ -317,6 +332,25 @@ export function RadarSection({
                   label={w.customPack}
                   change={(customVoicePack) => patchRadar({ customVoicePack })}
                 />
+              }
+            />
+            <Row
+              title={w.volume}
+              detail={w.volumeDetail}
+              accessory={
+                <div className="rs-volume-control">
+                  <input
+                    type="range"
+                    className="rs-volume-slider"
+                    min={0}
+                    max={100}
+                    step={1}
+                    aria-label={w.volume}
+                    value={radar.volume}
+                    onChange={(e) => patchRadar({ volume: Math.max(0, Math.min(100, Number(e.target.value))) })}
+                  />
+                  <span className="rs-volume-value">{radar.volume}%</span>
+                </div>
               }
             />
             <div className="rs-chips-row">

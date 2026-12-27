@@ -91,24 +91,6 @@
 - **v2.7.4 (2026-12-21)**: Project Japan'da eksik yollar ve kavşaklar tamamen giderildi (`AEM!` ZIP ve `model1`/`model2` harita varlık paketi desteği); `ROAD_SIDE` tabelalarından gerçek sabit hız kameraları çıkarıldı (Project Japan'da 103, Avrupa'da 900+), varsayılan aşırı hız tekrar bip sesi kapatıldı ve dış kamerada sessize alındı; yeşil yükleme ve kırmızı boşaltma bayrakları eklendi.
 - **v2.7.3 (2026-12-21, 2.7.0 fix)**: Noel Winterland (`event2023`, ETS2 ve ATS) etkinlik haritası görünümü ve dönüş yönlendirmesi tamamen düzeltildi: `europe.external.sii`/`usa.external.sii` harici haritalarını algılar, yolları, 3B binaları ve noktaları saniyeler içinde üretir, ETS2/ATS klasörlerini ayırır, ATS DLC filtresinden korur ve Companion'da durumu gösterir.
 - **v2.7.2 (2026-12-21, 2.7.1 fix)**: araç algılama yalnızca profillerde etkin modlarla sınırlandırıldı, ön indeks ve materyal önbelleği eklendi (200+ modda birkaç saniye); `westplay.scs` bağlama önceliği MAN TGX 2020 Improved Dashboard uyumluluğu için `1.000.000`'a yükseltildi.
-- **v2.7.1 (2026-12-20)**: araç otomatik algılama baştan yenilendi (Volvo FM5 gibi bölünmüş mod arşivleri ve aksesuar ekranları, Volvo FM4/FMX gibi tam sayılı UV döşeme düzeltmesi, `1024×1024` netliğinde tam ekran `generic-full` katmanı, `id: 100` betikleri ve otomatik yeniden derleme); Companion canlı senkronizasyonlu hız uyarı ayar sayfası ile 8 yuvalı özel ses paketi (`.mp3`/`.wav`/`.ogg`) içe aktarma ve dinleme eklendi.
-- **v2.7.0 (2026-12-20)**: hız kamerası ve yol uyarı sistemi (sabit kameralar, kantar, gişe, sınır kapısı ve hız aşımı için sayaç bandı, çok dilli sesli anons ve Web Audio uyarı sesleri); etkinlik haritaları (Winterland/Halloween) için otomatik derleme ve dinamik geçiş; kıyı deniz/kara poligon ve karo kırpma hataları (Project Japan) giderildi.
-- **v2.6.0 (2026-12-20)**: ETS2 (MAN TGX 2020, Isuzu GIGA) ve ATS/Road Trip DLC (VNL/VNR, T680, Cascadia, Western Star, Mack, Peterbilt 579, Ford F-150/Bronco, Dodge Challenger, dikey Ram 1500) fabrika ekran desteği genişletildi; yeni DLC/mod araçlar için otomatik algılama, DIN/vantuzlu tutucular ve ATS 12/8 hoparlörlü uzamsal ses eklendi; harita maksimum yakınlaştırması 21.0'a çıkarıldı, viraj rota hizalaması iyileştirildi ve harita dışı modlarda gereksiz harita yenileme engellendi; Apple Music oynatma/radyo/önizleme sorunları giderildi ve oyun kapanınca otomatik çıkış eklendi.
-- **v2.5.7 (2026-12-16)**: RHD tablet yönü, 256×64 önizleme simgeleri ve Fuso gibi Japon çekici mod desteği (araçta uyumlu montaj noktası bulunmasına bağlıdır); odak/parlaklık koruması, kısayol/`1–5` çakışmaları ve yazma/IME sızıntıları giderildi; geri viteste harita oku yönü düzeltildi; çift oyun ayrı satırlara alındı ve IMAP bölümü katlanabilir yapıldı.
-- **v2.5.6 (2026-12-13)**: Yerel Big5/GBK/Shift_JIS/Windows-1252 e-posta kod çözme ve `&zwnj;` HTML varlık temizliği (bozuk karakterleri giderir) ile e-posta görsellerini görüntüleme ve dokunarak büyütme.
-- **v2.5.5 (2026-12-13)**: 2.5.4 fix — Daha büyük (~1,5×), yüksek kontrastlı damla işaretçiler ve gerçek Convoy oyuncu adları.
-- **v2.5.4 (2026-12-13)**: 2.5.3 fix — Haritada Convoy takım arkadaşlarının filtrelenme sorunu giderildi.
-- **v2.5.3 (2026-12-13)**: 2.5.2 fix — `S` kartlarda Mesajlar önizleme anahtarı, ekran köşelerine tam uyum ve açık temada aşınma rozeti kontrastı düzeltildi.
-- **v2.5.2 (2026-12-13)**: Uzun basarak doğrudan pano kart düzenleme (`S/M/L/XL`, sürükleme, harita boyutu), `1×1` köşe kesilmesi ve Gmail IMAP / oyun postası düzeltmeleri, mod harita köprü yolları ve geliştirilmiş akıllı yakınlaştırma.
-- **v2.5.1 (2026-12-13)**: 2.5.0 fix — Yardımcı penceredeki Google Uygulama Şifreleri rehber düğmesinin taşması düzeltildi.
-- **v2.5.0 (2026-12-13)**: 6×4 serbest pano, şeffaf navigasyon katmanı, Mesajlar uygulaması (oyun postası + salt okunur IMAP), yerel Convoy desteği, gerçek şeritler ve akıllı yakınlaştırma, 30 / 60 FPS seçimi, Twitch tam ekran düzeltmesi ve Beta kanalı.
-- **v2.4.10 (2026-12-12)**: Arayüz diline göre 30 Twitch yayın dilini otomatik eşleştirme.
-- **v2.4.9 (2026-12-12)**: Kurulum ve Hakkında sayfalarına manuel güncelleme kontrolü eklendi.
-- **v2.4.8 (2026-12-12)**: "Support WestPlay Creator" etiketi güncellendi.
-- **v2.4.7 (2026-12-12)**: Canlı duvar kağıtları (MP4/WebM/GIF/WebP) ve ana ekranda uygulama gizleme/geri getirme.
-- **v2.4.6 (2026-12-12)**: Mod/ATS tırlar için genel 3D kabin sesi, boşta kalan medyada RAM temizliği ve 60 FPS sınırı.
-- **v2.4.5 (2026-12-12)**: Oyun ve mod para birimi/kur otomatik algılama.
-- **v2.4.3 (2026-12-12)**: Çerçevesiz buzlu cam pencere, Twitch sohbet hizalama ve WoT teslimat süresi düzeltmesi.
 
 Tam geçmiş için [CHANGELOG.md](../../CHANGELOG.md) dosyasına bakın.
 
