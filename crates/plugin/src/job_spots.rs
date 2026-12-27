@@ -44,6 +44,7 @@ struct Runtime {
     disabled_runtime: bool,
     last_published: JobSpots,
     has_published: bool,
+    active_logged: bool,
 }
 
 static INIT: OnceLock<InitState> = OnceLock::new();
@@ -132,9 +133,8 @@ fn init() -> &'static InitState {
         let (rules, offsets) = resolve_sections(&sections);
         if let Some(resolved) = offsets {
             log!(
-                "JobSpots: signature & reflection check passed (core RVA {:#x}, chain +{:#x}/+{:#x}/+{:#x}, source +{:#x}, target +{:#x}, sel +{:#x})",
-                resolved.core_global_rva,
-                resolved.economy_off,
+                "JobSpots: signature & reflection check passed (economy RVA {:#x}, chain +{:#x}/+{:#x}, source +{:#x}, target +{:#x}, sel +{:#x})",
+                resolved.economy_global_rva,
                 resolved.player_off,
                 resolved.current_job_off,
                 resolved.source_placement_off,
@@ -218,6 +218,7 @@ pub fn tick() {
             disabled_runtime: false,
             last_published: JobSpots::default(),
             has_published: false,
+            active_logged: false,
         })
     });
     let mut rt = rt_mutex.lock().unwrap_or_else(|e| e.into_inner());
@@ -230,17 +231,8 @@ pub fn tick() {
     }
     rt.last_tick = now;
 
-    let Some(core) = read_usize(init.base.saturating_add(offsets.core_global_rva as usize)) else {
-        disable_runtime(&mut rt, "core global unreadable");
-        return;
-    };
-    if core == 0 {
-        publish(&mut rt, JobSpots::default());
-        return;
-    }
-
-    let Some(economy) = read_usize(core.saturating_add(offsets.economy_off as usize)) else {
-        disable_runtime(&mut rt, "economy pointer unreadable");
+    let Some(economy) = read_usize(init.base.saturating_add(offsets.economy_global_rva as usize)) else {
+        disable_runtime(&mut rt, "economy global unreadable");
         return;
     };
     if economy == 0 {
@@ -300,14 +292,26 @@ pub fn tick() {
         JobSpot::default()
     };
 
-    publish(
-        &mut rt,
-        JobSpots {
-            active: true,
-            trailer_loaded: loaded_byte != 0,
-            selected_target,
-            source,
-            target,
-        },
-    );
+    let next = JobSpots {
+        active: true,
+        trailer_loaded: loaded_byte != 0,
+        selected_target,
+        source,
+        target,
+    };
+    if !rt.active_logged || rt.last_published.selected_target != next.selected_target {
+        rt.active_logged = true;
+        log!(
+            "JobSpots: live job (loaded={}, sel={}, source={:?}@{:.1},{:.1}, target={:?}@{:.1},{:.1})",
+            next.trailer_loaded,
+            next.selected_target,
+            next.source.valid,
+            next.source.x,
+            next.source.z,
+            next.target.valid,
+            next.target.x,
+            next.target.z
+        );
+    }
+    publish(&mut rt, next);
 }

@@ -89,7 +89,10 @@ pub fn build(builder: Option<&Path>, request: &Request, builds: &Builds, said: &
 /// its next step.
 fn here(request: &Request, builds: &Builds, said: &mut dyn FnMut(Said)) -> Said {
     let _effort = request.fast.then(crate::maps::total_memory).flatten().map(|total| {
-        westplay_mapdata::threads::Effort::full(westplay_mapdata::threads::room_on(total, crate::maps::free_memory))
+        westplay_mapdata::threads::Effort::full_slots(westplay_mapdata::threads::slots_on(
+            total,
+            crate::maps::free_memory,
+        ))
     });
     let built = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         map_builder::build(request, Some(builds.ending.clone()), said, &crate::maps::process_memory)
@@ -100,16 +103,17 @@ fn here(request: &Request, builds: &Builds, said: &mut dyn FnMut(Said)) -> Said 
     })
 }
 
-/// In the builder's own process, mimalloc its allocator for a faster build.
+/// In the builder's own process: always uses mimalloc so multi-threaded builds avoid Windows heap lock
+/// contention in both standard and fast modes.
 fn in_builder(builder: &Path, request: &Request, builds: &Builds, said: &mut dyn FnMut(Said)) -> Said {
     let failed = |error: String| Said::Failed(Failure::Error { error });
     let mut command = Command::new(builder);
-    command.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).creation_flags(CREATE_NO_WINDOW);
-    if request.fast {
-        command.env(ALLOCATOR_VARIABLE, MIMALLOC);
-    } else {
-        command.env_remove(ALLOCATOR_VARIABLE);
-    }
+    command
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .creation_flags(CREATE_NO_WINDOW)
+        .env(ALLOCATOR_VARIABLE, MIMALLOC);
     let mut child = match command.spawn() {
         Ok(child) => child,
         Err(error) => return failed(format!("the map builder couldn't start: {error}")),

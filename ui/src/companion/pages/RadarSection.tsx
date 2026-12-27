@@ -47,6 +47,8 @@ function companionRadarWords(locale: string) {
       customCount: (n: number, total: number) => `已自訂 ${n} / ${total} 項`,
       expand: '展開',
       collapse: '收合',
+      statusOn: (vol: number, dist: number) => `已啟用 · 音量 ${vol}% · ${dist} m`,
+      statusOff: '已停用',
       openFolder: '開啟資料夾',
       refresh: '重新整理',
       preview: '試聽',
@@ -97,6 +99,8 @@ function companionRadarWords(locale: string) {
       customCount: (n: number, total: number) => `已自定义 ${n} / ${total} 项`,
       expand: '展开',
       collapse: '收起',
+      statusOn: (vol: number, dist: number) => `已启用 · 音量 ${vol}% · ${dist} m`,
+      statusOff: '已停用',
       openFolder: '打开文件夹',
       refresh: '刷新',
       preview: '试听',
@@ -146,6 +150,8 @@ function companionRadarWords(locale: string) {
     customCount: (n: number, total: number) => `${n} / ${total} custom`,
     expand: 'Expand',
     collapse: 'Collapse',
+    statusOn: (vol: number, dist: number) => `Enabled · ${vol}% · ${dist} m`,
+    statusOff: 'Disabled',
     openFolder: 'Open Folder',
     refresh: 'Refresh',
     preview: 'Play',
@@ -193,6 +199,7 @@ export function RadarSection({
   const [voiceError, setVoiceError] = useState<string | null>(null)
   const [busySlot, setBusySlot] = useState<VoiceSlot | null>(null)
   const [playingKey, setPlayingKey] = useState<string | null>(null)
+  const [radarOpen, setRadarOpen] = useState(false)
   const [voicePackOpen, setVoicePackOpen] = useState(false)
 
   const refreshVoices = useCallback(async () => {
@@ -294,129 +301,153 @@ export function RadarSection({
   return (
     <>
       <Group title={w.sectionTitle} place={5}>
-        <Row
-          title={w.enable}
-          detail={w.enableDetail}
-          accessory={<Switch on={radar.enabled} label={w.enable} change={(enabled) => patchRadar({ enabled })} />}
-        />
-        {radar.enabled && (
-          <>
+        <button
+          type="button"
+          className="rs-collapse-toggle"
+          aria-expanded={radarOpen}
+          onClick={() => setRadarOpen((open) => !open)}
+        >
+          <span className="rs-folder-meta">
+            <span className="rs-folder-title">{w.sectionTitle}</span>
+            <span className="rs-folder-sub">
+              {radar.enabled ? w.statusOn(radar.volume, radar.distanceMetres) : w.statusOff}
+            </span>
+          </span>
+          <span className="rs-collapse-right">
+            <span className="rs-collapse-label">{radarOpen ? w.collapse : w.expand}</span>
+            <span className="rs-chevron" data-open={radarOpen || undefined} aria-hidden>
+              ▾
+            </span>
+          </span>
+        </button>
+
+        {radarOpen && (
+          <div className="rs-collapse-body">
             <Row
-              title={w.voice}
-              detail={w.voiceDetail}
-              accessory={
-                <Switch
-                  on={radar.voiceEnabled}
-                  label={w.voice}
-                  change={(voiceEnabled) => patchRadar({ voiceEnabled })}
+              title={w.enable}
+              detail={w.enableDetail}
+              accessory={<Switch on={radar.enabled} label={w.enable} change={(enabled) => patchRadar({ enabled })} />}
+            />
+            {radar.enabled && (
+              <>
+                <Row
+                  title={w.voice}
+                  detail={w.voiceDetail}
+                  accessory={
+                    <Switch
+                      on={radar.voiceEnabled}
+                      label={w.voice}
+                      change={(voiceEnabled) => patchRadar({ voiceEnabled })}
+                    />
+                  }
                 />
-              }
-            />
-            <Row
-              title={w.chime}
-              detail={w.chimeDetail}
-              accessory={
-                <Switch
-                  on={radar.chimeEnabled}
-                  label={w.chime}
-                  change={(chimeEnabled) => patchRadar({ chimeEnabled })}
+                <Row
+                  title={w.chime}
+                  detail={w.chimeDetail}
+                  accessory={
+                    <Switch
+                      on={radar.chimeEnabled}
+                      label={w.chime}
+                      change={(chimeEnabled) => patchRadar({ chimeEnabled })}
+                    />
+                  }
                 />
-              }
-            />
-            <Row
-              title={w.customPack}
-              detail={w.customPackDetail}
-              accessory={
-                <Switch
-                  on={radar.customVoicePack}
-                  label={w.customPack}
-                  change={(customVoicePack) => patchRadar({ customVoicePack })}
+                <Row
+                  title={w.customPack}
+                  detail={w.customPackDetail}
+                  accessory={
+                    <Switch
+                      on={radar.customVoicePack}
+                      label={w.customPack}
+                      change={(customVoicePack) => patchRadar({ customVoicePack })}
+                    />
+                  }
                 />
-              }
-            />
-            <Row
-              title={w.volume}
-              detail={w.volumeDetail}
-              accessory={
-                <div className="rs-volume-control">
-                  <input
-                    type="range"
-                    className="rs-volume-slider"
-                    min={0}
-                    max={100}
-                    step={1}
-                    aria-label={w.volume}
-                    value={radar.volume}
-                    onChange={(e) => patchRadar({ volume: Math.max(0, Math.min(100, Number(e.target.value))) })}
-                  />
-                  <span className="rs-volume-value">{radar.volume}%</span>
+                <Row
+                  title={w.volume}
+                  detail={w.volumeDetail}
+                  accessory={
+                    <div className="rs-volume-control">
+                      <input
+                        type="range"
+                        className="rs-volume-slider"
+                        min={0}
+                        max={100}
+                        step={1}
+                        aria-label={w.volume}
+                        value={radar.volume}
+                        onChange={(e) => patchRadar({ volume: Math.max(0, Math.min(100, Number(e.target.value))) })}
+                      />
+                      <span className="rs-volume-value">{radar.volume}%</span>
+                    </div>
+                  }
+                />
+                <div className="rs-chips-row">
+                  <span className="rs-chips-label">{w.hazardsLabel}</span>
+                  <div className="rs-chips">
+                    {hazardToggles.map((item) => (
+                      <button
+                        key={item.key}
+                        type="button"
+                        className="rs-chip"
+                        data-on={radar[item.key] || undefined}
+                        onClick={() => patchRadar({ [item.key]: !radar[item.key] })}
+                      >
+                        {item.label}
+                      </button>
+                    ))}
+                  </div>
                 </div>
-              }
-            />
-            <div className="rs-chips-row">
-              <span className="rs-chips-label">{w.hazardsLabel}</span>
-              <div className="rs-chips">
-                {hazardToggles.map((item) => (
-                  <button
-                    key={item.key}
-                    type="button"
-                    className="rs-chip"
-                    data-on={radar[item.key] || undefined}
-                    onClick={() => patchRadar({ [item.key]: !radar[item.key] })}
-                  >
-                    {item.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-            <Row
-              title={w.distance}
-              detail={w.distanceDetail}
-              accessory={
-                <div className="rs-seg" role="radiogroup" aria-label={w.distance}>
-                  {([300, 500, 800] as const).map((d) => (
-                    <button
-                      key={d}
-                      type="button"
-                      className="rs-seg-btn"
-                      data-on={radar.distanceMetres === d || undefined}
-                      onClick={() => patchRadar({ distanceMetres: d })}
-                    >
-                      {d} m
-                    </button>
-                  ))}
+                <Row
+                  title={w.distance}
+                  detail={w.distanceDetail}
+                  accessory={
+                    <div className="rs-seg" role="radiogroup" aria-label={w.distance}>
+                      {([300, 500, 800] as const).map((d) => (
+                        <button
+                          key={d}
+                          type="button"
+                          className="rs-seg-btn"
+                          data-on={radar.distanceMetres === d || undefined}
+                          onClick={() => patchRadar({ distanceMetres: d })}
+                        >
+                          {d} m
+                        </button>
+                      ))}
+                    </div>
+                  }
+                />
+                <Row
+                  title={w.tolerance}
+                  detail={w.toleranceDetail}
+                  accessory={
+                    <div className="rs-seg" role="radiogroup" aria-label={w.tolerance}>
+                      {([0, 5, 10] as const).map((t) => (
+                        <button
+                          key={t}
+                          type="button"
+                          className="rs-seg-btn"
+                          data-on={radar.toleranceKmh === t || undefined}
+                          onClick={() => patchRadar({ toleranceKmh: t })}
+                        >
+                          +{t}
+                        </button>
+                      ))}
+                    </div>
+                  }
+                />
+                <div className="rs-preview-bar">
+                  <span className="ob-row-text">
+                    <b>{w.fullTestTitle}</b>
+                    <span>{w.fullTestDetail}</span>
+                  </span>
+                  <Button small onClick={playFullSample} disabled={!radar.voiceEnabled && !radar.chimeEnabled}>
+                    {playingKey === 'full' ? w.playingBtn : `▶ ${w.fullTestBtn}`}
+                  </Button>
                 </div>
-              }
-            />
-            <Row
-              title={w.tolerance}
-              detail={w.toleranceDetail}
-              accessory={
-                <div className="rs-seg" role="radiogroup" aria-label={w.tolerance}>
-                  {([0, 5, 10] as const).map((t) => (
-                    <button
-                      key={t}
-                      type="button"
-                      className="rs-seg-btn"
-                      data-on={radar.toleranceKmh === t || undefined}
-                      onClick={() => patchRadar({ toleranceKmh: t })}
-                    >
-                      +{t}
-                    </button>
-                  ))}
-                </div>
-              }
-            />
-            <div className="rs-preview-bar">
-              <span className="ob-row-text">
-                <b>{w.fullTestTitle}</b>
-                <span>{w.fullTestDetail}</span>
-              </span>
-              <Button small onClick={playFullSample} disabled={!radar.voiceEnabled && !radar.chimeEnabled}>
-                {playingKey === 'full' ? w.playingBtn : `▶ ${w.fullTestBtn}`}
-              </Button>
-            </div>
-          </>
+              </>
+            )}
+          </div>
         )}
       </Group>
 

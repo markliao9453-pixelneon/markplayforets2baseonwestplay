@@ -8,6 +8,7 @@ import type { ProfileMap } from '../useHostStatus'
 import { memoryNote, type PageProps, useGameCheck } from './page'
 import { type MapChoice, PrepareMapsSheet } from './PrepareMapsSheet'
 import { RadarSection } from './RadarSection'
+import './radarSection.css'
 
 /**
  * The map in the cab's Maps app: made from the player's own game, for the profile they play. Its state (built
@@ -34,6 +35,13 @@ function eventMapTitle(map: string | undefined): string {
 function mapDriveWords(locale: string) {
   if (locale.startsWith('zh-TW') || locale.startsWith('zh-Hant')) {
     return {
+      optionsSection: '地圖顯示與效能設定',
+      expand: '展開',
+      collapse: '收合',
+      fastOn: '加快準備地圖：開',
+      fastOff: '加快準備地圖：關',
+      mapCount: (n: number) => `${n} 個地圖`,
+      buildingCount: (n: number) => `建置中 (${n})`,
       autoExpand: '行駛時自動展開地圖',
       autoExpandDetail: '開車超過 30 km/h 且未操作 30 秒後，自動隱藏右側卡片並放大儀表板地圖。',
       speedZoom: '依車速自動縮放地圖',
@@ -48,6 +56,13 @@ function mapDriveWords(locale: string) {
   }
   if (locale.startsWith('zh')) {
     return {
+      optionsSection: '地图显示与性能设置',
+      expand: '展开',
+      collapse: '收起',
+      fastOn: '加快准备地图：开',
+      fastOff: '加快准备地图：关',
+      mapCount: (n: number) => `${n} 个地图`,
+      buildingCount: (n: number) => `构建中 (${n})`,
       autoExpand: '行驶时自动展开地图',
       autoExpandDetail: '开车超过 30 km/h 且未操作 30 秒后，自动隐藏右侧卡片并放大仪表板地图。',
       speedZoom: '依车速自动缩放地图',
@@ -61,6 +76,13 @@ function mapDriveWords(locale: string) {
     }
   }
   return {
+    optionsSection: 'Map Display & Performance',
+    expand: 'Expand',
+    collapse: 'Collapse',
+    fastOn: 'Fast build: On',
+    fastOff: 'Fast build: Off',
+    mapCount: (n: number) => `${n} ${n === 1 ? 'map' : 'maps'}`,
+    buildingCount: (n: number) => `Building (${n})`,
     autoExpand: 'Auto-expand map while driving',
     autoExpandDetail: 'Hide the widget column and expand the Dashboard map after 30 s above 30 km/h.',
     speedZoom: 'Speed-based auto-zoom',
@@ -177,6 +199,9 @@ export function MapPage(props: PageProps) {
     })
   }
   const [picking, setPicking] = useState(false)
+  const [optionsOpen, setOptionsOpen] = useState(false)
+  const [openGames, setOpenGames] = useState<Record<string, boolean>>({})
+  const toggleGame = (key: string) => setOpenGames((prev) => ({ ...prev, [key]: !prev[key] }))
   const again = () => (choices.length > 1 ? setPicking(true) : ask())
   return (
     <Panel
@@ -223,96 +248,119 @@ export function MapPage(props: PageProps) {
       )}
       {map.state === 'failed' && <Note tone="bad">{map.error}</Note>}
       {settings && (
-        <Group place={4}>
-          <Row
-            title={cw.map.buildings}
-            detail={cw.map.buildingsDetail}
-            accessory={
-              <Switch
-                on={settings.map.buildings}
-                label={cw.map.buildings}
-                change={(buildings) => update({ ...settings, map: { ...settings.map, buildings } })}
+        <Group title={mw.optionsSection} place={4}>
+          <button
+            type="button"
+            className="rs-collapse-toggle"
+            aria-expanded={optionsOpen}
+            onClick={() => setOptionsOpen((open) => !open)}
+          >
+            <span className="rs-folder-meta">
+              <span className="rs-folder-title">{mw.optionsSection}</span>
+              <span className="rs-folder-sub">
+                {settings.map.targetFps <= 30 ? '30 FPS' : '60 FPS'} · {settings.map.fast ? mw.fastOn : mw.fastOff}
+              </span>
+            </span>
+            <span className="rs-collapse-right">
+              <span className="rs-collapse-label">{optionsOpen ? mw.collapse : mw.expand}</span>
+              <span className="rs-chevron" data-open={optionsOpen || undefined} aria-hidden>
+                ▾
+              </span>
+            </span>
+          </button>
+          {optionsOpen && (
+            <div className="rs-collapse-body">
+              <Row
+                title={cw.map.buildings}
+                detail={cw.map.buildingsDetail}
+                accessory={
+                  <Switch
+                    on={settings.map.buildings}
+                    label={cw.map.buildings}
+                    change={(buildings) => update({ ...settings, map: { ...settings.map, buildings } })}
+                  />
+                }
               />
-            }
-          />
-          <Row
-            title={cw.map.roads}
-            detail={cw.map.roadsDetail}
-            accessory={
-              <Switch
-                on={settings.map.roads}
-                label={cw.map.roads}
-                change={(roads) => update({ ...settings, map: { ...settings.map, roads } })}
+              <Row
+                title={cw.map.roads}
+                detail={cw.map.roadsDetail}
+                accessory={
+                  <Switch
+                    on={settings.map.roads}
+                    label={cw.map.roads}
+                    change={(roads) => update({ ...settings, map: { ...settings.map, roads } })}
+                  />
+                }
               />
-            }
-          />
-          <Row
-            title={cw.map.fast}
-            detail={cw.map.fastDetail}
-            accessory={
-              <Switch
-                on={settings.map.fast}
-                label={cw.map.fast}
-                change={(fast) => update({ ...settings, map: { ...settings.map, fast } })}
+              <Row
+                title={cw.map.fast}
+                detail={cw.map.fastDetail}
+                accessory={
+                  <Switch
+                    on={settings.map.fast}
+                    label={cw.map.fast}
+                    change={(fast) => update({ ...settings, map: { ...settings.map, fast } })}
+                  />
+                }
               />
-            }
-          />
-          <Row
-            title={mw.autoExpand}
-            detail={mw.autoExpandDetail}
-            accessory={
-              <Switch
-                on={settings.map.autoExpand}
-                label={mw.autoExpand}
-                change={(autoExpand) => update({ ...settings, map: { ...settings.map, autoExpand } })}
+              <Row
+                title={mw.autoExpand}
+                detail={mw.autoExpandDetail}
+                accessory={
+                  <Switch
+                    on={settings.map.autoExpand}
+                    label={mw.autoExpand}
+                    change={(autoExpand) => update({ ...settings, map: { ...settings.map, autoExpand } })}
+                  />
+                }
               />
-            }
-          />
-          <Row
-            title={mw.speedZoom}
-            detail={mw.speedZoomDetail}
-            accessory={
-              <Switch
-                on={settings.map.speedZoom}
-                label={mw.speedZoom}
-                change={(speedZoom) => update({ ...settings, map: { ...settings.map, speedZoom } })}
+              <Row
+                title={mw.speedZoom}
+                detail={mw.speedZoomDetail}
+                accessory={
+                  <Switch
+                    on={settings.map.speedZoom}
+                    label={mw.speedZoom}
+                    change={(speedZoom) => update({ ...settings, map: { ...settings.map, speedZoom } })}
+                  />
+                }
               />
-            }
-          />
-          <Row
-            title={mw.playerNames}
-            detail={mw.playerNamesDetail}
-            accessory={
-              <Switch
-                on={settings.map.playerNames}
-                label={mw.playerNames}
-                change={(playerNames) => update({ ...settings, map: { ...settings.map, playerNames } })}
+              <Row
+                title={mw.playerNames}
+                detail={mw.playerNamesDetail}
+                accessory={
+                  <Switch
+                    on={settings.map.playerNames}
+                    label={mw.playerNames}
+                    change={(playerNames) => update({ ...settings, map: { ...settings.map, playerNames } })}
+                  />
+                }
               />
-            }
-          />
-          <Row
-            title={mw.smartZoom}
-            detail={mw.smartZoomDetail}
-            accessory={
-              <Switch
-                on={settings.map.smartZoom}
-                label={mw.smartZoom}
-                change={(smartZoom) => update({ ...settings, map: { ...settings.map, smartZoom } })}
+              <Row
+                title={mw.smartZoom}
+                detail={mw.smartZoomDetail}
+                accessory={
+                  <Switch
+                    on={settings.map.smartZoom}
+                    label={mw.smartZoom}
+                    change={(smartZoom) => update({ ...settings, map: { ...settings.map, smartZoom } })}
+                  />
+                }
               />
-            }
-          />
-          <Row
-            title={mw.targetFps}
-            detail={mw.targetFpsDetail}
-            value={settings.map.targetFps <= 30 ? '30 FPS' : '60 FPS'}
-            link
-            onClick={() =>
-              update({
-                ...settings,
-                map: { ...settings.map, targetFps: settings.map.targetFps <= 30 ? 60 : 30 },
-              })
-            }
-          />
+              <Row
+                title={mw.targetFps}
+                detail={mw.targetFpsDetail}
+                value={settings.map.targetFps <= 30 ? '30 FPS' : '60 FPS'}
+                link
+                onClick={() =>
+                  update({
+                    ...settings,
+                    map: { ...settings.map, targetFps: settings.map.targetFps <= 30 ? 60 : 30 },
+                  })
+                }
+              />
+            </div>
+          )}
         </Group>
       )}
       {settings && <RadarSection settings={settings} update={update} locale={words.locale} />}
@@ -320,67 +368,92 @@ export function MapPage(props: PageProps) {
         const check = game ? checks[game.dir] : undefined
         // Each game's own profiles' maps (with two games, its name over them).
         const maps = (status?.profileMaps ?? []).filter((each) => !game || each.game === game.kind)
+        const gameKey = game?.dir ?? 'none'
+        const sectionTitle = game && setup.games.length > 1 ? GAME_NAMES[game.kind] : cw.map.profiles
+        const isOpen = Boolean(openGames[gameKey])
+        const totalItems =
+          (check?.profiles.length ?? 0) +
+          maps.filter((each) => each.truckersmp || each.dir.startsWith('event:')).length
+        const buildingItems = maps.filter((each) => each.status.state === 'building').length
+        const summary = buildingItems > 0 ? mw.buildingCount(buildingItems) : check ? mw.mapCount(totalItems) : (error ?? cw.map.checking)
         return (
-          <Group
-            key={game?.dir ?? 'none'}
-            title={game && setup.games.length > 1 ? GAME_NAMES[game.kind] : cw.map.profiles}
-            place={5 + at}
-          >
-            {check ? (
-              check.profiles.length ? (
-                [
-                  ...check.profiles.map((profile) => {
-                    const map = maps.find((each) => each.dir === profile.dir)
-                    return (
-                      <ProfileRow
-                        key={profile.dir}
-                        profile={map ? livePlaying(profile, map) : profile}
-                        map={map?.status}
-                        leftOut={map?.leftOut}
-                      />
-                    )
-                  }),
-                  // TruckersMP's, with TruckersMP installed: the game's map with TruckersMP's own over it, which
-                  // every profile plays there (no profile's mods load on TruckersMP); and its ProMods servers', once
-                  // the player played on one.
-                  ...maps
-                    .filter((each) => each.truckersmp)
-                    .map((each) => (
-                      <ProfileRow
-                        key={`${each.dir}#${each.promods ? 'promods' : ''}`}
-                        profile={{
-                          name: each.promods ? 'TruckersMP ProMods' : 'TruckersMP',
-                          dir: each.dir,
-                          map: each.game === 'ats' ? 'usa' : 'europe',
-                          mapMods: [],
-                          unreadable: 0,
-                        }}
-                        map={each.status}
-                        leftOut={each.leftOut}
-                      />
-                    )),
-                  ...maps
-                    .filter((each) => each.dir.startsWith('event:'))
-                    .map((each) => (
-                      <ProfileRow
-                        key={each.dir}
-                        profile={{
-                          name: eventMapTitle(each.map),
-                          dir: each.dir,
-                          map: each.map ?? 'event2023',
-                          mapMods: [],
-                          unreadable: 0,
-                        }}
-                        map={each.status}
-                        leftOut={each.leftOut}
-                      />
-                    )),
-                ]
-              ) : (
-                <Row title={words.check.noProfiles} detail={words.check.noProfilesDetail} />
-              )
-            ) : (
-              <Row title={error ?? cw.map.checking} accessory={error ? undefined : <Checking />} />
+          <Group key={gameKey} title={sectionTitle} place={7 + at}>
+            <button
+              type="button"
+              className="rs-collapse-toggle"
+              aria-expanded={isOpen}
+              onClick={() => toggleGame(gameKey)}
+            >
+              <span className="rs-folder-meta">
+                <span className="rs-folder-title">{sectionTitle}</span>
+                <span className="rs-folder-sub">{summary}</span>
+              </span>
+              <span className="rs-collapse-right">
+                <span className="rs-collapse-label">{isOpen ? mw.collapse : mw.expand}</span>
+                <span className="rs-chevron" data-open={isOpen || undefined} aria-hidden>
+                  ▾
+                </span>
+              </span>
+            </button>
+            {isOpen && (
+              <div className="rs-collapse-body">
+                {check ? (
+                  check.profiles.length ? (
+                    [
+                      ...check.profiles.map((profile) => {
+                        const map = maps.find((each) => each.dir === profile.dir)
+                        return (
+                          <ProfileRow
+                            key={profile.dir}
+                            profile={map ? livePlaying(profile, map) : profile}
+                            map={map?.status}
+                            leftOut={map?.leftOut}
+                          />
+                        )
+                      }),
+                      // TruckersMP's, with TruckersMP installed: the game's map with TruckersMP's own over it, which
+                      // every profile plays there (no profile's mods load on TruckersMP); and its ProMods servers', once
+                      // the player played on one.
+                      ...maps
+                        .filter((each) => each.truckersmp)
+                        .map((each) => (
+                          <ProfileRow
+                            key={`${each.dir}#${each.promods ? 'promods' : ''}`}
+                            profile={{
+                              name: each.promods ? 'TruckersMP ProMods' : 'TruckersMP',
+                              dir: each.dir,
+                              map: each.game === 'ats' ? 'usa' : 'europe',
+                              mapMods: [],
+                              unreadable: 0,
+                            }}
+                            map={each.status}
+                            leftOut={each.leftOut}
+                          />
+                        )),
+                      ...maps
+                        .filter((each) => each.dir.startsWith('event:'))
+                        .map((each) => (
+                          <ProfileRow
+                            key={each.dir}
+                            profile={{
+                              name: eventMapTitle(each.map),
+                              dir: each.dir,
+                              map: each.map ?? 'event2023',
+                              mapMods: [],
+                              unreadable: 0,
+                            }}
+                            map={each.status}
+                            leftOut={each.leftOut}
+                          />
+                        )),
+                    ]
+                  ) : (
+                    <Row title={words.check.noProfiles} detail={words.check.noProfilesDetail} />
+                  )
+                ) : (
+                  <Row title={error ?? cw.map.checking} accessory={error ? undefined : <Checking />} />
+                )}
+              </div>
             )}
           </Group>
         )

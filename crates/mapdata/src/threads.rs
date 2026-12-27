@@ -7,10 +7,13 @@ use std::sync::{Arc, RwLock};
 
 /// Whether there's room in memory for more of the map to be worked on at once (the caller's measure).
 pub type Room = Arc<dyn Fn() -> bool + Send + Sync>;
+/// How many blocks may safely be worked on concurrently given current free memory (`0`: stay within the
+/// standard item-count budget).
+pub type Slots = Arc<dyn Fn() -> usize + Send + Sync>;
 
 /// How hard the builds work: set by the caller before a build, for that build (one at a time, as WestPlay builds
 /// them). `None` is the default: half the processor, the blocks kept to their budget.
-static EFFORT: RwLock<Option<Room>> = RwLock::new(None);
+static EFFORT: RwLock<Option<Slots>> = RwLock::new(None);
 
 /// The most of the PC's memory a build working with everything fills with blocks drawn at once: four fifths (owner
 /// 2026-11-06). Not a limit on the build: past it, its blocks are only drawn no more at once than as usual.
@@ -36,13 +39,36 @@ pub fn room_on(total: u64, free: impl Fn() -> Option<u64> + Send + Sync + 'stati
     Arc::new(move || free().is_some_and(|free| free > reserve.saturating_add(kept)))
 }
 
+/// Dynamic concurrency cap for a build working with everything on a PC of `total` memory (bytes), `free`
+/// saying what the PC has free now (the least of available RAM and commit limit): reserves 20% of total RAM
+/// for the OS and other apps, then allows `usable / BLOCK_PEAK` concurrent blocks (capped at available threads).
+///
+/// Unlike an all-or-nothing check requiring `threads * BLOCK_PEAK`, a 16-thread / 16 GB machine with 6 GB free
+/// can safely run several blocks in parallel (e.g. 5 blocks) instead of stalling down to 1 block at a time,
+/// while still throttling down to `0` (standard budget) well before crossing [`FULL_SHARE`].
+pub fn slots_on(total: u64, free: impl Fn() -> Option<u64> + Send + Sync + 'static) -> Slots {
+    let threads = std::thread::available_parallelism().map_or(1, |n| n.get());
+    let kept = total - total / FULL_SHARE.1 * FULL_SHARE.0;
+    Arc::new(move || {
+        let Some(avail) = free() else { return 0 };
+        let usable = avail.saturating_sub(kept);
+        ((usable / BLOCK_PEAK) as usize).min(threads)
+    })
+}
+
 /// A build working with everything: every thread, and more blocks at once while `room` says there's room. Back to
 /// the default as it goes.
 pub struct Effort(());
 
 impl Effort {
     pub fn full(room: Room) -> Self {
-        *EFFORT.write().unwrap_or_else(|e| e.into_inner()) = Some(room);
+        let slots: Slots = Arc::new(move || if room() { usize::MAX } else { 0 });
+        *EFFORT.write().unwrap_or_else(|e| e.into_inner()) = Some(slots);
+        Self(())
+    }
+
+    pub fn full_slots(slots: Slots) -> Self {
+        *EFFORT.write().unwrap_or_else(|e| e.into_inner()) = Some(slots);
         Self(())
     }
 }
@@ -59,16 +85,23 @@ pub fn for_a_build() -> usize {
     if full() { available } else { half_of(available) }
 }
 
-/// Whether a build works with everything ([`Effort::full`]).
+/// Whether a build works with everything ([`Effort::full`] or [`Effort::full_slots`]).
 fn full() -> bool {
     EFFORT.read().unwrap_or_else(|e| e.into_inner()).is_some()
 }
 
+/// How many blocks may run concurrently past the standard item-count budget (`0` under normal effort or when
+/// free memory is below the safety floor).
+pub(crate) fn extra_block_slots() -> usize {
+    let slots = EFFORT.read().unwrap_or_else(|e| e.into_inner()).clone();
+    slots.map_or(0, |slots| slots())
+}
+
 /// Whether more blocks may be worked on than their budget lets (`surface::Budget`): only with [`Effort::full`],
 /// while its measure says there's room.
+#[cfg(test)]
 pub(crate) fn room() -> bool {
-    let room = EFFORT.read().unwrap_or_else(|e| e.into_inner()).clone();
-    room.is_some_and(|room| room())
+    extra_block_slots() > 0
 }
 
 /// `work` done for each of `jobs` on a build's threads ([`for_a_build`]), the results in the jobs' order: whoever
@@ -276,5 +309,21 @@ pub(crate) mod tests {
         assert!(room_with(8) && !room_with(16));
         // Not known: no room past the usual.
         assert!(!room_on(total, || None)());
+    }
+
+    #[test]
+    fn slots_scale_dynamically_with_available_memory_and_respect_safety_floor() {
+        let total = 16u64 << 30; // 16 GiB (20% kept = ~3.2 GiB)
+        let kept = total - total / 5 * 4;
+        let threads = std::thread::available_parallelism().map_or(1, |n| n.get());
+        // Below or just above the 20% safety floor -> 0 extra slots (falls back to standard budget).
+        assert_eq!(slots_on(total, move || Some(kept))(), 0);
+        assert_eq!(slots_on(total, move || Some(kept + BLOCK_PEAK - 1))(), 0);
+        // 4 blocks worth of headroom above 20% -> up to min(4, threads) concurrent blocks.
+        assert_eq!(slots_on(total, move || Some(kept + 4 * BLOCK_PEAK))(), 4usize.min(threads));
+        // Plenty of RAM -> capped at available threads.
+        assert_eq!(slots_on(total, move || Some(kept + 64 * BLOCK_PEAK))(), threads);
+        // Unknown memory -> 0.
+        assert_eq!(slots_on(total, || None)(), 0);
     }
 }

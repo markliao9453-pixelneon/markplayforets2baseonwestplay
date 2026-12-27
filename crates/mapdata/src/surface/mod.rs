@@ -661,37 +661,42 @@ pub(super) struct Budget {
     limit: usize,
     /// The items being worked on, and whose turn it is.
     state: Mutex<(usize, usize)>,
+    /// Number of blocks currently executing inside this budget.
+    active: AtomicUsize,
     freed: std::sync::Condvar,
 }
 
 impl Budget {
     pub(super) fn of(blocks: &[((u32, u32), Vec<u32>)]) -> Self {
         let limit = blocks.iter().map(|(_, items)| items.len()).max().unwrap_or(0).max(1);
-        Self { limit, state: Mutex::new((0, 0)), freed: std::sync::Condvar::new() }
+        Self { limit, state: Mutex::new((0, 0)), active: AtomicUsize::new(0), freed: std::sync::Condvar::new() }
     }
 
     /// Room for block `turn` of `items`, once it's its turn and there's room (or `stop` is set): given back as the
-    /// guard goes. Past the budget too while a build working with everything has the memory for it (`threads::room`:
-    /// asked outside the lock, as the block's turn comes and every tenth of a second after). Every block taken from the
-    /// list must take its turn, or the ones after it wait for ever.
+    /// guard goes. Past the budget too while a build working with everything has memory slots for another block
+    /// (`threads::extra_block_slots`: asked outside the lock, as the block's turn comes and every tenth of a second
+    /// after). Every block taken from the list must take its turn, or the ones after it wait for ever.
     pub(super) fn take<'a>(&'a self, turn: usize, items: usize, stop: &AtomicBool) -> Taken<'a> {
         const ASK_EVERY: std::time::Duration = std::time::Duration::from_millis(100);
         let lock = || self.state.lock().unwrap_or_else(|e| e.into_inner());
-        let (mut room, mut asked): (bool, Option<std::time::Instant>) = (false, None);
+        let (mut allowed_slots, mut asked): (usize, Option<std::time::Instant>) = (0, None);
         loop {
             let mut state = lock();
             let (taken, next) = *state;
-            let fits = taken == 0 || taken + items <= self.limit || room || stop.load(Ordering::Relaxed);
+            let active = self.active.load(Ordering::Acquire);
+            let fits =
+                taken == 0 || taken + items <= self.limit || active < allowed_slots || stop.load(Ordering::Relaxed);
             if next == turn && fits {
                 *state = (taken + items, next + 1);
+                self.active.fetch_add(1, Ordering::AcqRel);
                 drop(state);
                 self.freed.notify_all();
                 return Taken { budget: self, items };
             }
-            // Its turn, but no room: whether a build working with everything has the memory for it.
+            // Its turn, but no room: check how many concurrent blocks current free memory safely permits.
             if next == turn && asked.is_none_or(|at| at.elapsed() >= ASK_EVERY) {
                 drop(state);
-                room = crate::threads::room();
+                allowed_slots = crate::threads::extra_block_slots();
                 asked = Some(std::time::Instant::now());
                 continue;
             }
@@ -717,6 +722,7 @@ pub(super) struct Taken<'a> {
 
 impl Drop for Taken<'_> {
     fn drop(&mut self) {
+        self.budget.active.fetch_sub(1, Ordering::AcqRel);
         self.budget.state.lock().unwrap_or_else(|e| e.into_inner()).0 -= self.items;
         self.budget.freed.notify_all();
     }
@@ -2171,6 +2177,36 @@ mod tests {
         let (most, ran) = blocks_at_once();
         assert_eq!(most, 30, "every block's items at once");
         assert!(ran, "every block ran");
+    }
+
+    /// With a dynamic memory slot cap (e.g. 2 slots), large blocks run up to 2 concurrently instead of
+    /// serializing to 1, while never overshooting the slot cap.
+    #[test]
+    fn with_dynamic_slots_the_budget_caps_concurrent_blocks() {
+        let _turn = crate::threads::tests::ONE_AT_A_TIME.lock().unwrap_or_else(|e| e.into_inner());
+        let _effort = crate::threads::Effort::full_slots(std::sync::Arc::new(|| 2));
+        let blocks: Vec<((u32, u32), Vec<u32>)> = [10, 10, 10, 10].iter().map(|&n| ((0, 0), vec![0; n])).collect();
+        let budget = Budget::of(&blocks);
+        let stop = AtomicBool::new(false);
+        let (most_blocks, now_blocks, started) =
+            (AtomicUsize::new(0), AtomicUsize::new(0), std::sync::Barrier::new(blocks.len()));
+        std::thread::scope(|scope| {
+            for (turn, (_, items)) in blocks.iter().enumerate() {
+                let (budget, stop, most_blocks, now_blocks, started) =
+                    (&budget, &stop, &most_blocks, &now_blocks, &started);
+                scope.spawn(move || {
+                    started.wait();
+                    let _room = budget.take(turn, items.len(), stop);
+                    let active = now_blocks.fetch_add(1, Ordering::SeqCst) + 1;
+                    most_blocks.fetch_max(active, Ordering::SeqCst);
+                    std::thread::sleep(std::time::Duration::from_millis(180));
+                    now_blocks.fetch_sub(1, Ordering::SeqCst);
+                });
+            }
+        });
+        assert_eq!(most_blocks.load(Ordering::SeqCst), 2);
+        assert_eq!(budget.active.load(Ordering::Acquire), 0);
+        assert_eq!(budget.state.lock().unwrap().0, 0);
     }
 
     /// Blocks of 10, 4, 4, 3 and 9 items, each taking the budget's room for a moment, all started together: the

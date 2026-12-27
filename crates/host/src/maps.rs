@@ -1117,10 +1117,9 @@ fn carry_out(
         want.profile.name,
         want.profile.map,
         if fast { ", faster: every thread, blocks at once up to four fifths of the memory" } else { "" },
-        match (builder.is_some(), fast) {
-            (true, true) => "in the map builder, mimalloc its allocator",
-            (true, false) => "in the map builder",
-            (false, _) => "in WestPlay itself (no map builder)",
+        match builder.is_some() {
+            true => "in the map builder, mimalloc its allocator",
+            false => "in WestPlay itself (no map builder)",
         },
         memory().map_or("?".into(), |(free, total)| format!("{} of {}", gigabytes(free), gigabytes(total)))
     );

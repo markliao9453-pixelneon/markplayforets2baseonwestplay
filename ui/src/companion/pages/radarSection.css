@@ -159,6 +159,18 @@
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
+.rs-folder-sub {
+  font-size: 11.5px;
+  color: rgb(235 235 245 / 0.56);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.rs-collapse-body {
+  border-top: 1px solid rgb(255 255 255 / 0.06);
+}
+
 .rs-btn-group {
   display: inline-flex;
   align-items: center;

@@ -9,7 +9,7 @@ use std::collections::HashMap;
 use std::path::Path;
 
 use crate::JobSpot;
-use crate::convoy::{HealthReport, PeError, PeFingerprint, RuleOutcome};
+use crate::convoy::{HealthReport, Pattern, PeError, PeFingerprint, RuleOutcome, decode_rip_target_rva, find_all};
 
 const DOS_MAGIC: u16 = 0x5A4D;
 const PE_SIGNATURE: [u8; 4] = *b"PE\0\0";
@@ -31,8 +31,94 @@ const REFLECTION_STRIDE: usize = 0x28;
 /// Prism attribute type IDs in `.data` reflection tables.
 const ATTR_TYPE_PLACEMENT: u64 = 0x19;
 const ATTR_TYPE_I32: u64 = 0x27;
+const ATTR_TYPE_U64: u64 = 0x33;
 const ATTR_TYPE_BOOL: u64 = 0x39;
 const ATTR_TYPE_UNIT_PTR: u64 = 0x3D;
+
+/// Primary `g_economy -> player_u -> current_job -> online_job_id` check (decodes global RVA + all 3 offsets).
+/// ```asm
+/// mov rax, [g_economy]                ; 48 8b 05 ?? ?? ?? ??
+/// test rax, rax                       ; 48 85 c0
+/// jz +0x1e                            ; 74 ??
+/// mov rax, [rax + player_off]         ; 48 8b 40 ??
+/// mov rcx, [rax + current_job_off]    ; 48 8b 48 ??
+/// test rcx, rcx                       ; 48 85 c9
+/// jz +0x11                            ; 74 ??
+/// cmp qword ptr [rcx + online_id], -1 ; 48 83 b9 ?? ?? ?? ?? ff
+/// lea rax, [rip + ...]                ; 48 8d 05 ?? ?? ?? ??
+/// jnz +7                              ; 75 07
+/// lea rax, [rip + ...]                ; 48 8d 05 ?? ?? ?? ??
+/// ```
+pub const RULE_ECONOMY_CHAIN_PRIMARY: Pattern = Pattern {
+    name: "job_spots_economy_chain_primary",
+    bytes: &[
+        0x48, 0x8B, 0x05, 0x00, 0x00, 0x00, 0x00, // mov rax, [g_economy]
+        0x48, 0x85, 0xC0, // test rax, rax
+        0x74, 0x00, // jz short
+        0x48, 0x8B, 0x40, 0x00, // mov rax, [rax + player_off]
+        0x48, 0x8B, 0x48, 0x00, // mov rcx, [rax + current_job_off]
+        0x48, 0x85, 0xC9, // test rcx, rcx
+        0x74, 0x00, // jz short
+        0x48, 0x83, 0xB9, 0x00, 0x00, 0x00, 0x00, 0xFF, // cmp qword ptr [rcx + online_job_id], -1
+        0x48, 0x8D, 0x05, 0x00, 0x00, 0x00, 0x00, // lea rax, [...]
+        0x75, 0x07, // jnz +7
+        0x48, 0x8D, 0x05, 0x00, 0x00, 0x00, 0x00, // lea rax, [...]
+    ],
+    mask: &[
+        0xFF, 0xFF, 0xFF, 0x00, 0x00, 0x00, 0x00, //
+        0xFF, 0xFF, 0xFF, //
+        0xFF, 0x00, //
+        0xFF, 0xFF, 0xFF, 0x00, //
+        0xFF, 0xFF, 0xFF, 0x00, //
+        0xFF, 0xFF, 0xFF, //
+        0xFF, 0x00, //
+        0xFF, 0xFF, 0xFF, 0x00, 0x00, 0x00, 0x00, 0xFF, //
+        0xFF, 0xFF, 0xFF, 0x00, 0x00, 0x00, 0x00, //
+        0xFF, 0xFF, //
+        0xFF, 0xFF, 0xFF, 0x00, 0x00, 0x00, 0x00, //
+    ],
+};
+
+/// Secondary `g_economy -> player_u -> current_job -> online_job_id` check cross-verifying the same global & offsets.
+/// ```asm
+/// mov rax, [g_economy]                ; 48 8b 05 ?? ?? ?? ??
+/// mov rcx, [rax + player_off]         ; 48 8b 48 ??
+/// mov rax, [rcx + current_job_off]    ; 48 8b 41 ??
+/// test rax, rax                       ; 48 85 c0
+/// jz +0x0e                            ; 74 ??
+/// cmp qword ptr [rax + online_id], -1 ; 48 83 b8 ?? ?? ?? ?? ff
+/// jz +4                               ; 74 04
+/// mov cl, 1                           ; b1 01
+/// jmp +2                              ; eb 02
+/// xor cl, cl                          ; 32 c9
+/// ```
+pub const RULE_ECONOMY_CHAIN_SECONDARY: Pattern = Pattern {
+    name: "job_spots_economy_chain_secondary",
+    bytes: &[
+        0x48, 0x8B, 0x05, 0x00, 0x00, 0x00, 0x00, // mov rax, [g_economy]
+        0x48, 0x8B, 0x48, 0x00, // mov rcx, [rax + player_off]
+        0x48, 0x8B, 0x41, 0x00, // mov rax, [rcx + current_job_off]
+        0x48, 0x85, 0xC0, // test rax, rax
+        0x74, 0x00, // jz short
+        0x48, 0x83, 0xB8, 0x00, 0x00, 0x00, 0x00, 0xFF, // cmp qword ptr [rax + online_job_id], -1
+        0x74, 0x04, // jz +4
+        0xB1, 0x01, // mov cl, 1
+        0xEB, 0x02, // jmp +2
+        0x32, 0xC9, // xor cl, cl
+    ],
+    mask: &[
+        0xFF, 0xFF, 0xFF, 0x00, 0x00, 0x00, 0x00, //
+        0xFF, 0xFF, 0xFF, 0x00, //
+        0xFF, 0xFF, 0xFF, 0x00, //
+        0xFF, 0xFF, 0xFF, //
+        0xFF, 0x00, //
+        0xFF, 0xFF, 0xFF, 0x00, 0x00, 0x00, 0x00, 0xFF, //
+        0xFF, 0xFF, //
+        0xFF, 0xFF, //
+        0xFF, 0xFF, //
+        0xFF, 0xFF, //
+    ],
+};
 
 /// Bounds of one PE64 section from the section header table.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -69,12 +155,11 @@ pub struct PeSections<'a> {
     pub pdata: Option<&'a [u8]>,
 }
 
-/// Dynamically resolved offsets for traversing `core -> economy -> player_u -> current_job (player_job_u)`
+/// Dynamically resolved offsets for traversing `g_economy -> player_u -> current_job (player_job_u)`
 /// and reading pickup/delivery `placement_t` fields.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct JobSpotsOffsets {
-    pub core_global_rva: u32,
-    pub economy_off: u32,
+    pub economy_global_rva: u32,
     pub player_off: u32,
     pub current_job_off: u32,
     pub target_placement_off: u32,
@@ -221,216 +306,41 @@ fn read_rdata_cstr<'a>(sections: &PeSections<'a>, va: u64) -> Option<&'a str> {
     std::str::from_utf8(slice).ok()
 }
 
-/// Decodes a RIP-relative `lea` (`48/4C 8D <modrm:05> disp32`) at `off` inside `.text`.
-fn lea_target_rva(text_rva: u32, text: &[u8], off: usize) -> Option<u32> {
-    let b = text.get(off..off + 7)?;
-    if (b[0] == 0x48 || b[0] == 0x4C) && b[1] == 0x8D && (b[2] & 0xC7) == 0x05 {
-        let disp = i32::from_le_bytes([b[3], b[4], b[5], b[6]]) as i64;
-        let next = text_rva as i64 + off as i64 + 7;
-        u32::try_from(next + disp).ok()
-    } else {
-        None
+/// Decoded `(economy_global_rva, player_off, current_job_off, online_job_id_off)` from a `.text` rule.
+type EconomyChain = (u32, u32, u32, u32);
+
+fn resolve_economy_primary(sections: &PeSections<'_>) -> (usize, Option<EconomyChain>) {
+    let hits = find_all(sections.text, &RULE_ECONOMY_CHAIN_PRIMARY);
+    if hits.len() != 1 {
+        return (hits.len(), None);
     }
+    let m = hits[0];
+    let Some(global_rva) = decode_rip_target_rva(sections.text_rva, sections.text, m, 3, 7) else {
+        return (1, None);
+    };
+    let (Some(&player_off), Some(&current_job_off), Some(online_job_id_off)) =
+        (sections.text.get(m + 15), sections.text.get(m + 19), read_u32_le(sections.text, m + 28))
+    else {
+        return (1, None);
+    };
+    (1, Some((global_rva, u32::from(player_off), u32::from(current_job_off), online_job_id_off)))
 }
 
-fn find_lea_refs(text_rva: u32, text: &[u8], target_rva: u32) -> Vec<usize> {
-    let mut hits = Vec::new();
-    if text.len() < 7 {
-        return hits;
+fn resolve_economy_secondary(sections: &PeSections<'_>) -> (usize, Option<EconomyChain>) {
+    let hits = find_all(sections.text, &RULE_ECONOMY_CHAIN_SECONDARY);
+    if hits.len() != 1 {
+        return (hits.len(), None);
     }
-    for i in 0..=text.len() - 7 {
-        if lea_target_rva(text_rva, text, i) == Some(target_rva) {
-            hits.push(i);
-        }
-    }
-    hits
-}
-
-/// Resolves the shared core global pointer RVA via the `truck.navigation.distance` telemetry getter.
-fn resolve_core_global_rva(sections: &PeSections<'_>) -> (usize, Option<u32>) {
-    let Some(name_rva) = find_rdata_cstr_rva(sections, b"truck.navigation.distance\0") else {
-        return (0, None);
+    let m = hits[0];
+    let Some(global_rva) = decode_rip_target_rva(sections.text_rva, sections.text, m, 3, 7) else {
+        return (1, None);
     };
-    let mut globals = Vec::new();
-    for site in find_lea_refs(sections.text_rva, sections.text, name_rva) {
-        for back in 1..=64 {
-            let Some(pos) = site.checked_sub(back) else { break };
-            let Some(getter_rva) = lea_target_rva(sections.text_rva, sections.text, pos) else {
-                continue;
-            };
-            let Some(goff) = getter_rva.checked_sub(sections.text_rva).map(|v| v as usize) else {
-                continue;
-            };
-            let Some(b) = sections.text.get(goff..goff + 16) else {
-                continue;
-            };
-            if b[..4] == [0x48, 0x83, 0xEC, 0x28] && b[4..7] == [0x48, 0x8B, 0x05] {
-                let disp = i32::from_le_bytes([b[7], b[8], b[9], b[10]]) as i64;
-                if let Ok(global_rva) = u32::try_from(getter_rva as i64 + 11 + disp) {
-                    if !globals.contains(&global_rva) {
-                        globals.push(global_rva);
-                    }
-                    break;
-                }
-            }
-        }
-    }
-    if globals.len() == 1 { (1, Some(globals[0])) } else { (globals.len(), None) }
-}
-
-/// Finds the enclosing function's start RVA for `rva` via `.pdata` runtime function table.
-fn pdata_function_start(pdata: &[u8], rva: u32) -> Option<u32> {
-    let count = pdata.len() / 12;
-    if count == 0 {
-        return None;
-    }
-    let mut low = 0usize;
-    let mut high = count;
-    while low < high {
-        let mid = (low + high) / 2;
-        let begin = read_u32_le(pdata, mid * 12)?;
-        if begin <= rva {
-            low = mid + 1;
-        } else {
-            high = mid;
-        }
-    }
-    let idx = low.checked_sub(1)?;
-    let begin = read_u32_le(pdata, idx * 12)?;
-    let end = read_u32_le(pdata, idx * 12 + 4)?;
-    (rva >= begin && rva < end).then_some(begin)
-}
-
-/// Parses a `mov rdx, [base_reg + disp]` instruction ending at `end` (either 4-byte disp8 or 7-byte disp32).
-fn match_mov_rdx_from_reg_ending_at(text: &[u8], end: usize) -> Option<u32> {
-    // 7-byte disp32: `48/49 8B 90..97 disp32` (exclude RSP=4, RBP=5)
-    if end >= 7 {
-        let b = &text[end - 7..end];
-        let rm = b[2] & 0x07;
-        if (b[0] == 0x48 || b[0] == 0x49) && b[1] == 0x8B && (b[2] & 0xF8) == 0x90 && rm != 4 && rm != 5 {
-            let disp = i32::from_le_bytes([b[3], b[4], b[5], b[6]]);
-            if (0..0x1000).contains(&disp) {
-                return Some(disp as u32);
-            }
-        }
-    }
-    // 4-byte disp8: `48/49 8B 50..57 disp8` (exclude RSP=4, RBP=5)
-    if end >= 4 {
-        let b = &text[end - 4..end];
-        let rm = b[2] & 0x07;
-        if (b[0] == 0x48 || b[0] == 0x49) && b[1] == 0x8B && (b[2] & 0xF8) == 0x50 && rm != 4 && rm != 5 {
-            let disp = b[3] as i8;
-            if disp >= 0 {
-                return Some(disp as u32);
-            }
-        }
-    }
-    None
-}
-
-/// Decodes `(economy_off, player_off, current_job_off)` immediately preceding a `call publish_job` at `call_off`.
-fn decode_job_chain_before_call(text: &[u8], call_off: usize) -> Option<(u32, u32, u32)> {
-    // Expect `test rcx, rcx` (`48 85 C9`) + `jz short` (`74 xx`) immediately before `call rel32`.
-    if call_off < 16 {
-        return None;
-    }
-    let test_off = call_off - 5;
-    if text.get(test_off..call_off - 1) != Some(&[0x48, 0x85, 0xC9, 0x74]) {
-        return None;
-    }
-
-    // Immediately before `test rcx, rcx`: `mov rcx, [rax + current_job_off]`
-    // (`48 8B 48 disp8` or `48 8B 88 disp32`).
-    let (after_player, current_job_off) = if test_off >= 4 && text[test_off - 4..test_off - 1] == [0x48, 0x8B, 0x48] {
-        let disp = text[test_off - 1] as i8;
-        if disp < 0 {
-            return None;
-        }
-        (test_off - 4, disp as u32)
-    } else if test_off >= 7 && text[test_off - 7..test_off - 4] == [0x48, 0x8B, 0x88] {
-        let disp = i32::from_le_bytes(text[test_off - 4..test_off].try_into().ok()?);
-        if !(0..0x1000).contains(&disp) {
-            return None;
-        }
-        (test_off - 7, disp as u32)
-    } else {
-        return None;
+    let (Some(&player_off), Some(&current_job_off), Some(online_job_id_off)) =
+        (sections.text.get(m + 10), sections.text.get(m + 14), read_u32_le(sections.text, m + 23))
+    else {
+        return (1, None);
     };
-
-    // Immediately before that: `mov rax, [rdx + player_off]`
-    // (`48 8B 42 disp8` or `48 8B 82 disp32`).
-    let (after_econ, player_off) = if after_player >= 4 && text[after_player - 4..after_player - 1] == [0x48, 0x8B, 0x42]
-    {
-        let disp = text[after_player - 1] as i8;
-        if disp < 0 {
-            return None;
-        }
-        (after_player - 4, disp as u32)
-    } else if after_player >= 7 && text[after_player - 7..after_player - 4] == [0x48, 0x8B, 0x82] {
-        let disp = i32::from_le_bytes(text[after_player - 4..after_player].try_into().ok()?);
-        if !(0..0x1000).contains(&disp) {
-            return None;
-        }
-        (after_player - 7, disp as u32)
-    } else {
-        return None;
-    };
-
-    // Before `mov rax, [rdx + player_off]`, allow 0..=4 bytes of independent register setup (e.g. `32 DB` `xor bl, bl`).
-    for gap in 0..=4usize {
-        if let Some(end) = after_econ.checked_sub(gap)
-            && let Some(economy_off) = match_mov_rdx_from_reg_ending_at(text, end)
-        {
-            return Some((economy_off, player_off, current_job_off));
-        }
-    }
-    None
-}
-
-/// Resolves `(economy_off, player_off, current_job_off)` from callers of the `cargo.loaded` publisher function.
-fn resolve_job_chain(sections: &PeSections<'_>) -> (usize, Option<(u32, u32, u32)>) {
-    let Some(cl_rva) = find_rdata_cstr_rva(sections, b"cargo.loaded\0") else {
-        return (0, None);
-    };
-    let refs = find_lea_refs(sections.text_rva, sections.text, cl_rva);
-    if refs.len() != 1 {
-        return (refs.len(), None);
-    }
-    let Some(pdata) = sections.pdata else {
-        return (0, None);
-    };
-    let ref_rva = sections.text_rva.saturating_add(refs[0] as u32);
-    let Some(publish_fn_rva) = pdata_function_start(pdata, ref_rva) else {
-        return (0, None);
-    };
-
-    let mut decoded = Vec::new();
-    let text = sections.text;
-    if text.len() < 5 {
-        return (0, None);
-    }
-    for i in 0..=text.len() - 5 {
-        if text[i] != 0xE8 {
-            continue;
-        }
-        let disp = i32::from_le_bytes([text[i + 1], text[i + 2], text[i + 3], text[i + 4]]) as i64;
-        let target = sections.text_rva as i64 + i as i64 + 5 + disp;
-        if target == publish_fn_rva as i64
-            && let Some(chain) = decode_job_chain_before_call(text, i)
-        {
-            decoded.push(chain);
-        }
-    }
-
-    if decoded.is_empty() {
-        return (0, None);
-    }
-    let first = decoded[0];
-    if decoded.iter().all(|&c| c == first) {
-        (1, Some(first))
-    } else {
-        (decoded.len(), None)
-    }
+    (1, Some((global_rva, u32::from(player_off), u32::from(current_job_off), online_job_id_off)))
 }
 
 /// Scans `.data` (8-byte aligned) for Prism reflection descriptors whose `+0x18` name pointer matches `name_va`
@@ -483,6 +393,7 @@ struct PlayerJobFields {
     selected_target: u32,
     source_placement: u32,
     is_trailer_loaded: u32,
+    online_job_id: u32,
 }
 
 /// Dynamically resolves `player_job_u` field offsets from its `.data` Prism reflection table (stride `0x28`).
@@ -550,6 +461,7 @@ fn resolve_player_job_fields(sections: &PeSections<'_>) -> (usize, Option<Player
         Some(selected_target),
         Some(source_placement),
         Some(is_trailer_loaded),
+        Some(online_job_id),
     ) = (
         get("target_placement", ATTR_TYPE_PLACEMENT),
         get("target_placement_medium", ATTR_TYPE_PLACEMENT),
@@ -558,6 +470,7 @@ fn resolve_player_job_fields(sections: &PeSections<'_>) -> (usize, Option<Player
         get("selected_target", ATTR_TYPE_I32),
         get("source_placement", ATTR_TYPE_PLACEMENT),
         get("is_trailer_loaded", ATTR_TYPE_BOOL),
+        get("online_job_id", ATTR_TYPE_U64),
     )
     else {
         return (0, None);
@@ -573,28 +486,30 @@ fn resolve_player_job_fields(sections: &PeSections<'_>) -> (usize, Option<Player
             selected_target,
             source_placement,
             is_trailer_loaded,
+            online_job_id,
         }),
     )
 }
 
 /// Evaluates all job-spot signature & reflection rules against PE64 sections.
-/// Returns offsets only when every rule matches uniquely and `.text` agrees with `.data` reflection.
+/// Returns offsets only when every rule matches uniquely, primary & secondary `g_economy` chains agree,
+/// and `.text` offsets match `.data` Prism reflection (`current_job` and `online_job_id`).
 pub fn resolve_sections(sections: &PeSections<'_>) -> (Vec<RuleOutcome>, Option<JobSpotsOffsets>) {
-    let (core_count, core_global_rva) = resolve_core_global_rva(sections);
-    let (chain_count, chain) = resolve_job_chain(sections);
+    let (primary_count, primary) = resolve_economy_primary(sections);
+    let (secondary_count, secondary) = resolve_economy_secondary(sections);
     let (player_refl_count, player_current_job_off) = resolve_player_u_current_job(sections);
     let (job_refl_count, job_fields) = resolve_player_job_fields(sections);
 
     let rules = vec![
         RuleOutcome {
-            name: "job_spots_core_global".to_owned(),
-            matched: core_global_rva.is_some(),
-            count: core_count,
+            name: RULE_ECONOMY_CHAIN_PRIMARY.name.to_owned(),
+            matched: primary.is_some(),
+            count: primary_count,
         },
         RuleOutcome {
-            name: "job_spots_cargo_loaded_chain".to_owned(),
-            matched: chain.is_some(),
-            count: chain_count,
+            name: RULE_ECONOMY_CHAIN_SECONDARY.name.to_owned(),
+            matched: secondary.is_some(),
+            count: secondary_count,
         },
         RuleOutcome {
             name: "job_spots_player_u_reflection".to_owned(),
@@ -608,22 +523,23 @@ pub fn resolve_sections(sections: &PeSections<'_>) -> (Vec<RuleOutcome>, Option<
         },
     ];
 
-    let (Some(core_global_rva), Some((economy_off, player_off, current_job_off)), Some(refl_job_off), Some(fields)) =
-        (core_global_rva, chain, player_current_job_off, job_fields)
+    let (Some(p), Some(s), Some(refl_job_off), Some(fields)) =
+        (primary, secondary, player_current_job_off, job_fields)
     else {
         return (rules, None);
     };
 
-    // Cross-check `.text` `player_u -> current_job` offset against `.data` Prism reflection.
-    if current_job_off != refl_job_off {
+    // Primary and secondary `.text` chains must agree on every decoded value, and `.data` reflection must confirm
+    // both `player_u::current_job` and `player_job_u::online_job_id`.
+    let (economy_global_rva, player_off, current_job_off, online_job_id_off) = p;
+    if p != s || current_job_off != refl_job_off || online_job_id_off != fields.online_job_id {
         return (rules, None);
     }
 
     (
         rules,
         Some(JobSpotsOffsets {
-            core_global_rva,
-            economy_off,
+            economy_global_rva,
             player_off,
             current_job_off,
             target_placement_off: fields.target_placement,
@@ -713,7 +629,7 @@ pub fn check_pe_bytes(bytes: &[u8]) -> Result<HealthReport, PeError> {
     let (rules, offsets) = resolve_sections(&sections);
     let unmatched: Vec<String> = rules.iter().filter(|r| !r.matched).map(|r| r.name.clone()).collect();
     let error = if offsets.is_none() && unmatched.is_empty() {
-        Some("current_job offset mismatch between .text and .data reflection".to_owned())
+        Some("g_economy pointer chain cross-check mismatch between .text and .data reflection".to_owned())
     } else {
         None
     };
@@ -741,13 +657,12 @@ mod tests {
     const TEXT_RVA: u32 = 0x1000;
     const RDATA_RVA: u32 = 0x2000;
     const DATA_RVA: u32 = 0x3000;
-    const PDATA_RVA: u32 = 0x4000;
 
     struct SyntheticOffsets {
-        core_rva: u32,
-        economy_off: u32,
-        player_off: u32,
-        text_current_job_off: u32,
+        primary_economy_rva: u32,
+        secondary_economy_rva: u32,
+        player_off: u8,
+        text_current_job_off: u8,
         refl_current_job_off: u32,
         target_off: u32,
         medium_off: u32,
@@ -756,14 +671,15 @@ mod tests {
         selected_off: u32,
         source_off: u32,
         loaded_off: u32,
+        online_job_id_off: u32,
         omit_source_field: bool,
     }
 
     impl Default for SyntheticOffsets {
         fn default() -> Self {
             Self {
-                core_rva: 0x0371_7168,
-                economy_off: 0xF0,
+                primary_economy_rva: 0x030A_CAA0,
+                secondary_economy_rva: 0x030A_CAA0,
                 player_off: 0x18,
                 text_current_job_off: 0x28,
                 refl_current_job_off: 0x28,
@@ -774,6 +690,7 @@ mod tests {
                 selected_off: 0xEC,
                 source_off: 0xF0,
                 loaded_off: 0x13C,
+                online_job_id_off: 0x1A0,
                 omit_source_field: false,
             }
         }
@@ -791,8 +708,6 @@ mod tests {
             rva
         };
 
-        let nav_str_rva = add_str(b"truck.navigation.distance");
-        let cl_str_rva = add_str(b"cargo.loaded");
         let current_job_str_rva = add_str(b"current_job");
         let target_str_rva = add_str(b"target_placement");
         let medium_str_rva = add_str(b"target_placement_medium");
@@ -801,70 +716,31 @@ mod tests {
         let source_str_rva = add_str(b"source_placement");
         let selected_str_rva = add_str(b"selected_target");
         let loaded_str_rva = add_str(b"is_trailer_loaded");
+        let online_str_rva = add_str(b"online_job_id");
 
-        let mut text = vec![0x90u8; 0x300];
-        let emit_lea_rax = |buf: &mut [u8], off: usize, target_rva: u32| {
-            buf[off..off + 3].copy_from_slice(&[0x48, 0x8D, 0x05]);
-            let disp = target_rva as i32 - (TEXT_RVA as i32 + off as i32 + 7);
-            buf[off + 3..off + 7].copy_from_slice(&disp.to_le_bytes());
-        };
-        let emit_call = |buf: &mut [u8], off: usize, target_rva: u32| {
-            buf[off] = 0xE8;
-            let disp = target_rva as i32 - (TEXT_RVA as i32 + off as i32 + 5);
-            buf[off + 1..off + 5].copy_from_slice(&disp.to_le_bytes());
-        };
+        let mut text = vec![0x90u8; 0x200];
+        // Place RULE_ECONOMY_CHAIN_PRIMARY at text+0x20
+        let off1 = 0x20;
+        text[off1..off1 + RULE_ECONOMY_CHAIN_PRIMARY.bytes.len()].copy_from_slice(RULE_ECONOMY_CHAIN_PRIMARY.bytes);
+        let disp1 = cfg.primary_economy_rva as i32 - (TEXT_RVA as i32 + off1 as i32 + 7);
+        text[off1 + 3..off1 + 7].copy_from_slice(&disp1.to_le_bytes());
+        text[off1 + 11] = 0x1E;
+        text[off1 + 15] = cfg.player_off;
+        text[off1 + 19] = cfg.text_current_job_off;
+        text[off1 + 24] = 0x11;
+        text[off1 + 28..off1 + 32].copy_from_slice(&cfg.online_job_id_off.to_le_bytes());
 
-        // 1. Telemetry getter at text+0x10: `sub rsp, 28h; mov rax, [core_rva]`
-        let getter_off = 0x10;
-        text[getter_off..getter_off + 7].copy_from_slice(&[0x48, 0x83, 0xEC, 0x28, 0x48, 0x8B, 0x05]);
-        let core_disp = cfg.core_rva as i32 - (TEXT_RVA as i32 + getter_off as i32 + 11);
-        text[getter_off + 7..getter_off + 11].copy_from_slice(&core_disp.to_le_bytes());
+        // Place RULE_ECONOMY_CHAIN_SECONDARY at text+0x90
+        let off2 = 0x90;
+        text[off2..off2 + RULE_ECONOMY_CHAIN_SECONDARY.bytes.len()].copy_from_slice(RULE_ECONOMY_CHAIN_SECONDARY.bytes);
+        let disp2 = cfg.secondary_economy_rva as i32 - (TEXT_RVA as i32 + off2 as i32 + 7);
+        text[off2 + 3..off2 + 7].copy_from_slice(&disp2.to_le_bytes());
+        text[off2 + 10] = cfg.player_off;
+        text[off2 + 14] = cfg.text_current_job_off;
+        text[off2 + 19] = 0x0E;
+        text[off2 + 23..off2 + 27].copy_from_slice(&cfg.online_job_id_off.to_le_bytes());
 
-        // Registration site at text+0x40: `lea rax, [getter]; ...; lea rax, ["truck.navigation.distance"]`
-        emit_lea_rax(&mut text, 0x40, TEXT_RVA + getter_off as u32);
-        emit_lea_rax(&mut text, 0x50, nav_str_rva);
-
-        // 2. publish_job function at text+0x80..0xC0 referencing "cargo.loaded" at text+0x94
-        let pub_fn_off = 0x80;
-        emit_lea_rax(&mut text, 0x94, cl_str_rva);
-
-        // Caller A at text+0x100: `mov rdx, [rsi + econ]; mov rax, [rdx + player]; mov rcx, [rax + job]; test rcx, rcx; jz +7; call pub_fn`
-        let mut p = 0x100;
-        text[p..p + 3].copy_from_slice(&[0x48, 0x8B, 0x96]);
-        text[p + 3..p + 7].copy_from_slice(&cfg.economy_off.to_le_bytes());
-        p += 7;
-        text[p..p + 4].copy_from_slice(&[0x48, 0x8B, 0x42, cfg.player_off as u8]);
-        p += 4;
-        text[p..p + 4].copy_from_slice(&[0x48, 0x8B, 0x48, cfg.text_current_job_off as u8]);
-        p += 4;
-        text[p..p + 5].copy_from_slice(&[0x48, 0x85, 0xC9, 0x74, 0x07]);
-        p += 5;
-        emit_call(&mut text, p, TEXT_RVA + pub_fn_off as u32);
-
-        // Caller B at text+0x160 with `xor bl, bl` (`32 DB`) interleaved (matching real ETS2/ATS).
-        let mut q = 0x160;
-        text[q..q + 3].copy_from_slice(&[0x49, 0x8B, 0x96]);
-        text[q + 3..q + 7].copy_from_slice(&cfg.economy_off.to_le_bytes());
-        q += 7;
-        text[q..q + 2].copy_from_slice(&[0x32, 0xDB]);
-        q += 2;
-        text[q..q + 4].copy_from_slice(&[0x48, 0x8B, 0x42, cfg.player_off as u8]);
-        q += 4;
-        text[q..q + 4].copy_from_slice(&[0x48, 0x8B, 0x48, cfg.text_current_job_off as u8]);
-        q += 4;
-        text[q..q + 5].copy_from_slice(&[0x48, 0x85, 0xC9, 0x74, 0x09]);
-        q += 5;
-        emit_call(&mut text, q, TEXT_RVA + pub_fn_off as u32);
-
-        // 3. .pdata entries sorted by begin RVA
-        let mut pdata = Vec::new();
-        for (begin, end) in [(TEXT_RVA + pub_fn_off as u32, TEXT_RVA + 0xC0)] {
-            pdata.extend_from_slice(&begin.to_le_bytes());
-            pdata.extend_from_slice(&end.to_le_bytes());
-            pdata.extend_from_slice(&0u32.to_le_bytes());
-        }
-
-        // 4. .data Prism reflection tables (stride 0x28: [offset, type, extra, name_va, codec_va])
+        // .data Prism reflection tables (stride 0x28: [offset, type, extra, name_va, codec_va])
         let mut data = vec![0u8; 0x400];
         let write_attr = |buf: &mut [u8], at: usize, field_off: u32, ty: u64, name_rva: u32, codec_va: u64| {
             buf[at..at + 8].copy_from_slice(&u64::from(field_off).to_le_bytes());
@@ -884,6 +760,7 @@ mod tests {
             (cfg.source_off, ATTR_TYPE_PLACEMENT, source_str_rva, !cfg.omit_source_field),
             (cfg.selected_off, ATTR_TYPE_I32, selected_str_rva, true),
             (cfg.loaded_off, ATTR_TYPE_BOOL, loaded_str_rva, true),
+            (cfg.online_job_id_off, ATTR_TYPE_U64, online_str_rva, true),
         ];
         for &(field_off, ty, str_rva, include) in entries {
             if include {
@@ -902,14 +779,13 @@ mod tests {
         let text_raw = 0x400usize;
         let rdata_raw = text_raw + text.len();
         let data_raw = rdata_raw + rdata.len();
-        let pdata_raw = data_raw + data.len();
-        let mut pe = vec![0u8; pdata_raw + pdata.len()];
+        let mut pe = vec![0u8; data_raw + data.len()];
 
         pe[0..2].copy_from_slice(&DOS_MAGIC.to_le_bytes());
         pe[0x3C..0x40].copy_from_slice(&(e_lfanew as u32).to_le_bytes());
         pe[e_lfanew..e_lfanew + 4].copy_from_slice(&PE_SIGNATURE);
         let coff = e_lfanew + 4;
-        pe[coff + 2..coff + 4].copy_from_slice(&4u16.to_le_bytes());
+        pe[coff + 2..coff + 4].copy_from_slice(&3u16.to_le_bytes());
         pe[coff + 4..coff + 8].copy_from_slice(&0x6B1F_C7B1u32.to_le_bytes());
         pe[coff + 16..coff + 18].copy_from_slice(&(opt_size as u16).to_le_bytes());
         let opt = coff + 20;
@@ -928,20 +804,18 @@ mod tests {
         write_sec(&mut pe, 0, b".text\0\0\0", TEXT_RVA, text_raw, text.len());
         write_sec(&mut pe, 1, b".rdata\0\0", RDATA_RVA, rdata_raw, rdata.len());
         write_sec(&mut pe, 2, b".data\0\0\0", DATA_RVA, data_raw, data.len());
-        write_sec(&mut pe, 3, b".pdata\0\0", PDATA_RVA, pdata_raw, pdata.len());
 
         pe[text_raw..text_raw + text.len()].copy_from_slice(&text);
         pe[rdata_raw..rdata_raw + rdata.len()].copy_from_slice(&rdata);
         pe[data_raw..data_raw + data.len()].copy_from_slice(&data);
-        pe[pdata_raw..pdata_raw + pdata.len()].copy_from_slice(&pdata);
         pe
     }
 
     #[test]
     fn resolves_dynamic_offsets_even_when_reordered_or_shifted() {
         let cfg = SyntheticOffsets {
-            core_rva: 0x0371_DEC0,
-            economy_off: 0x108,
+            primary_economy_rva: 0x030B_3800,
+            secondary_economy_rva: 0x030B_3800,
             player_off: 0x20,
             text_current_job_off: 0x30,
             refl_current_job_off: 0x30,
@@ -952,6 +826,7 @@ mod tests {
             selected_off: 0x100,
             source_off: 0x110,
             loaded_off: 0x154,
+            online_job_id_off: 0x1B8,
             omit_source_field: false,
         };
         let pe = build_synthetic_pe(&cfg);
@@ -968,12 +843,11 @@ mod tests {
             rdata: slice_section(&pe, bounds.rdata).unwrap(),
             data_rva: bounds.data.rva,
             data: slice_section(&pe, bounds.data).unwrap(),
-            pdata: bounds.pdata.and_then(|s| slice_section(&pe, s)),
+            pdata: None,
         };
         let (_, offsets) = resolve_sections(&sections);
         let offsets = offsets.expect("expected resolved offsets");
-        assert_eq!(offsets.core_global_rva, 0x0371_DEC0);
-        assert_eq!(offsets.economy_off, 0x108);
+        assert_eq!(offsets.economy_global_rva, 0x030B_3800);
         assert_eq!(offsets.player_off, 0x20);
         assert_eq!(offsets.current_job_off, 0x30);
         assert_eq!(offsets.target_offset_for(0), Some(0x70));
@@ -987,18 +861,27 @@ mod tests {
     }
 
     #[test]
-    fn fails_safely_when_reflection_field_missing_or_chain_disagrees() {
+    fn fails_safely_when_reflection_field_missing_or_chains_disagree() {
         let missing_source = build_synthetic_pe(&SyntheticOffsets { omit_source_field: true, ..Default::default() });
         let report = check_pe_bytes(&missing_source).unwrap();
         assert!(!report.compatible);
         assert_eq!(report.unmatched, vec!["job_spots_player_job_u_reflection"]);
 
-        let mismatch = build_synthetic_pe(&SyntheticOffsets {
+        let mismatch_refl = build_synthetic_pe(&SyntheticOffsets {
             text_current_job_off: 0x28,
             refl_current_job_off: 0x30,
             ..Default::default()
         });
-        let report = check_pe_bytes(&mismatch).unwrap();
+        let report = check_pe_bytes(&mismatch_refl).unwrap();
+        assert!(!report.compatible);
+        assert!(report.error.is_some());
+
+        let mismatch_global = build_synthetic_pe(&SyntheticOffsets {
+            primary_economy_rva: 0x030A_CAA0,
+            secondary_economy_rva: 0x030A_9999,
+            ..Default::default()
+        });
+        let report = check_pe_bytes(&mismatch_global).unwrap();
         assert!(!report.compatible);
         assert!(report.error.is_some());
     }
@@ -1055,7 +938,13 @@ mod tests {
         let exes = std::env::var("WESTPLAY_GAME_EXES").expect("WESTPLAY_GAME_EXES");
         for exe in exes.split(';').filter(|p| !p.is_empty()) {
             let report = check_pe_file(Path::new(exe)).unwrap();
-            println!("{exe}: compatible={} fp={} unmatched={:?}", report.compatible, report.fingerprint.tag(), report.unmatched);
+            println!(
+                "{exe}: compatible={} fp={} unmatched={:?} err={:?}",
+                report.compatible,
+                report.fingerprint.tag(),
+                report.unmatched,
+                report.error
+            );
             assert!(report.compatible, "{exe}: {report:?}");
         }
     }

@@ -121,10 +121,10 @@ fn main() {
         fail("no request on the standard input");
     }
     let request: Request = serde_json::from_str(&line).unwrap_or_else(|error| fail(&format!("not a request: {error}")));
-    // Faster: every thread, more drawn at once while the memory has room (as WestPlay's own builds did).
+    // Faster: every thread, scaling concurrent blocks dynamically with free memory below four fifths of total RAM.
     let _effort = request.fast.then(|| {
         let total = total_memory().unwrap_or(0);
-        westplay_mapdata::threads::Effort::full(westplay_mapdata::threads::room_on(total, free_memory))
+        westplay_mapdata::threads::Effort::full_slots(westplay_mapdata::threads::slots_on(total, free_memory))
     });
     let mut out = std::io::stdout().lock();
     let mut say = |said: Said| {

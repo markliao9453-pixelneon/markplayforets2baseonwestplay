@@ -3,7 +3,7 @@ resolver = "3"
 members = ["app", "crates/host", "crates/mapdata", "crates/maps", "crates/plugin", "crates/probe", "crates/setup", "crates/shared"]
 
 [workspace.package]
-version = "2.8.0-beta.1"
+version = "2.8.0-beta.2"
 edition = "2024"
 license = "GPL-3.0-or-later"
 publish = false
@@ -20,6 +20,29 @@ strip = "symbols"
 lto = "thin"
 codegen-units = 16
 opt-level = "s"
+
+# Map building is heavily CPU-bound (surface geometry clipping, polygon boolean ops, deflate compression).
+# Optimize only the map builder and its geometry/compression crates for speed while keeping other binaries compact.
+[profile.release.package.westplay-mapdata]
+opt-level = 3
+
+[profile.release.package.westplay-maps]
+opt-level = 3
+
+[profile.release.package.i_overlay]
+opt-level = 3
+
+[profile.release.package.i_shape]
+opt-level = 3
+
+[profile.release.package.i_float]
+opt-level = 3
+
+[profile.release.package.flate2]
+opt-level = 3
+
+[profile.release.package.miniz_oxide]
+opt-level = 3
 
 # Debug builds keep line numbers (panics, backtraces) but not full debug symbols: Windows' .pdb files, kept
 # for every kind of build (tauri dev, tests, clippy, examples), grew target/ past 40 GB. Third-party crates
