@@ -53,7 +53,6 @@ import {
   restLine,
   routeHeights,
   routeSpans,
-  snapToRoute,
   type Spans,
 } from './route'
 import {
@@ -107,7 +106,7 @@ const PITCH = 52
 /** The truck sits this far down the map (share of its height above it), leaving the road ahead in view. */
 const PUCK_FROM_TOP = 0.66
 /** How quickly the map turns after the truck (ms): responsive in roundabouts and curves without twitching. */
-const BEARING_TAU_MS = 220
+const BEARING_TAU_MS = 140
 const ZOOM_TAU_MS = 850
 const SMART_ZOOM_IN_TAU_MS = 450
 const SAMPLES_KEPT = 8
@@ -1469,8 +1468,9 @@ function updateCamera(target: LiveMap, now: number, dt: number) {
   const { map, puck } = target
   if (!truck) return
 
-  // The puck goes with the truck whatever the camera does: on the route, in the middle of its road.
-  const shown: Point = target.progress ? snapToRoute(target.progress, [truck.x, truck.z]) : [truck.x, truck.z]
+  // Show the puck at the truck's true world position rather than snapping laterally onto the route line,
+  // so lane changes, depot maneuvers, and off-center tracks match the in-cabin view and built-in GPS.
+  const shown: Point = [truck.x, truck.z]
   const position = toLngLat(...shown)
   const bearing = bearingOf(truck.heading)
   puck.setLngLat(position).setRotation(bearing)

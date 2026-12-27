@@ -2141,7 +2141,7 @@ pub fn run(mut config: Config, stop: Arc<AtomicBool>) -> Result<(), Error> {
             }
         }
 
-        if last_telemetry_post.elapsed() >= Duration::from_millis(50) {
+        if last_telemetry_post.elapsed() >= Duration::from_millis(16) {
             last_telemetry_post = Instant::now();
             let plugin = &bridge.bridge().plugin;
             // A write the game never finished (it crashed in the middle) reads as nothing: nothing to send. A

@@ -44,20 +44,26 @@ describe('jobSpots selection & geometry', () => {
     expect(selected).toEqual({ role: 'dropoff', x: 5000, z: 3000, heading: 0.75 })
   })
 
-  it('builds accurately oriented world rectangles and forward nose arrows for cardinal headings', () => {
-    // North (heading = 0): forward = (0, -1), right = (+1, 0)
+  it('builds rear-anchored world rectangles and forward nose arrows for cardinal headings', () => {
+    // North (heading = 0): forward = (0, -1), right = (+1, 0); rear sits at (100, 200) and extends +length north.
     const [fl, fr, br, bl] = spotRectangleWorld({ x: 100, z: 200, heading: 0 })
     expect(fl[0]).toBeCloseTo(100 - BAY_WIDTH_M / 2, 5)
-    expect(fl[1]).toBeCloseTo(200 - BAY_LENGTH_M / 2, 5)
+    expect(fl[1]).toBeCloseTo(200 - BAY_LENGTH_M, 5)
     expect(fr[0]).toBeCloseTo(100 + BAY_WIDTH_M / 2, 5)
-    expect(fr[1]).toBeCloseTo(200 - BAY_LENGTH_M / 2, 5)
-    expect(br[1]).toBeCloseTo(200 + BAY_LENGTH_M / 2, 5)
+    expect(fr[1]).toBeCloseTo(200 - BAY_LENGTH_M, 5)
+    expect(br[0]).toBeCloseTo(100 + BAY_WIDTH_M / 2, 5)
+    expect(br[1]).toBeCloseTo(200, 5)
     expect(bl[0]).toBeCloseTo(100 - BAY_WIDTH_M / 2, 5)
+    expect(bl[1]).toBeCloseTo(200, 5)
 
-    // East (heading = 0.75): forward = (+1, 0), right = (0, +1)
+    // East (heading = 0.75): forward = (+1, 0), right = (0, +1); arrow stays strictly inside (0, BAY_LENGTH_M).
     const eastArrow = spotArrowWorld({ x: 0, z: 0, heading: 0.75 })
     const [tip, rightWing, leftWing] = eastArrow.triangle
+    const [stemTail, stemHead] = eastArrow.stem
+    expect(stemTail[0]).toBeGreaterThan(0)
+    expect(stemHead[0]).toBeGreaterThan(stemTail[0])
     expect(tip[0]).toBeGreaterThan(rightWing[0])
+    expect(tip[0]).toBeLessThan(BAY_LENGTH_M)
     expect(tip[1]).toBeCloseTo(0, 5)
     expect(rightWing[1]).toBeGreaterThan(0)
     expect(leftWing[1]).toBeLessThan(0)

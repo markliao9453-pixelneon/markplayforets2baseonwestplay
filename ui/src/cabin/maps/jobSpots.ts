@@ -89,8 +89,12 @@ function offsetWorld(
 }
 
 /**
- * Computes the four world-space `[x, z]` corners of a rectangular bay centred at `(spot.x, spot.z)` and
- * aligned with `spot.heading`, ordered `[frontLeft, frontRight, backRight, backLeft]`.
+ * Computes the four world-space `[x, z]` corners of a rectangular bay extending forward (`0..length`) from
+ * its SCS Prism rear anchor `(spot.x, spot.z)` along `spot.heading`, ordered
+ * `[frontLeft, frontRight, backRight, backLeft]`.
+ *
+ * In ETS2/ATS company prefabs, `source_placement` and `target_placement*` locators sit at the rear (dock)
+ * end of the trailer bay so trailers of varying lengths align flush with the dock wall.
  */
 export function spotRectangleWorld(
   spot: Pick<ActiveJobSpot, 'x' | 'z' | 'heading'>,
@@ -98,19 +102,18 @@ export function spotRectangleWorld(
   width = BAY_WIDTH_M,
 ): [[number, number], [number, number], [number, number], [number, number]] {
   const { forward, right } = spotBasis(spot.heading)
-  const hl = length / 2
   const hw = width / 2
   return [
-    offsetWorld(spot, forward, right, hl, -hw),
-    offsetWorld(spot, forward, right, hl, hw),
-    offsetWorld(spot, forward, right, -hl, hw),
-    offsetWorld(spot, forward, right, -hl, -hw),
+    offsetWorld(spot, forward, right, length, -hw),
+    offsetWorld(spot, forward, right, length, hw),
+    offsetWorld(spot, forward, right, 0, hw),
+    offsetWorld(spot, forward, right, 0, -hw),
   ]
 }
 
 /**
- * Computes a forward-pointing directional nose arrow (`triangle`) and centre stem (`stem`) inside the bay so
- * the driver can see at a glance which direction the truck nose should face.
+ * Computes a forward-pointing directional nose arrow (`triangle`) and centre stem (`stem`) inside the
+ * rear-anchored bay (`0..length`) so the driver can see at a glance which direction the truck nose should face.
  */
 export function spotArrowWorld(
   spot: Pick<ActiveJobSpot, 'x' | 'z' | 'heading'>,
@@ -121,9 +124,9 @@ export function spotArrowWorld(
   stem: [[number, number], [number, number]]
 } {
   const { forward, right } = spotBasis(spot.heading)
-  const tipAlong = length * 0.38
-  const baseAlong = length * 0.14
-  const tailAlong = -length * 0.24
+  const tipAlong = length * 0.88
+  const baseAlong = length * 0.64
+  const tailAlong = length * 0.26
   const wing = width * 0.34
   return {
     triangle: [

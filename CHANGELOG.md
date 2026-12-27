@@ -6,25 +6,29 @@ update.
 ## 2.8.0-beta.2 (2026-12-27)
 ### [zh-TW] 繁體中文
 - **Beta 測試版（修正接貨／卸貨停車格讀取、地圖建置全面加速與伴生視窗地圖頁可摺疊區塊）**：本版為 Beta 測試版，僅推送給已開啟「接收 Beta 測試版更新」的使用者；更新後請先透過伴生視窗重新安裝 `westplay.dll` 再啟動遊戲。
-- **修正接貨拖車格與卸貨停車格未顯示問題**：改由遊戲獨立的 `g_economy` 全域指標直接串接 `player_u → current_job`（主副雙規則＋`.data` 反射表三重驗證），修正 `beta.1` 無法讀出接貨與卸貨格座標的問題。
+- **修正接貨拖車格與卸貨停車格未顯示及偏移問題**：改由遊戲獨立的 `g_economy` 全域指標直接串接 `player_u → current_job`（主副雙規則＋`.data` 反射表三重驗證），並改採車尾月台端錨點繪製（修正框線縮入建築物 7.5 公尺偏移）。
+- **行駛地圖車位即時貼合**：取消藍點 10 公尺內強制吸附路線（改直接顯示真實車輛座標），遙測更新頻率由 20 Hz 提升至 60 Hz 並縮短鏡頭插值與轉向延遲。
 - **準備地圖全面加速**：地圖建置程序（`westplay-maps.exe`）常駐啟用 `mimalloc` 記憶體配置器消除多執行緒鎖競爭；優化「加快準備地圖」改依當下可用記憶體動態決定安全並行區塊數（保留 20% 系統空間防 OOM），並針對地圖幾何與壓縮核心啟用高速最佳化。
 - **伴生視窗「地圖」頁全區塊可摺疊**：將「地圖顯示與效能設定」、「測速系統」、「自訂語音包與即時試聽」與各遊戲設定檔地圖統一改為可點擊展開／收合的摺疊卡片，並於標題列即時顯示精簡狀態摘要。
 
 ### [zh-CN] 简体中文
 - **Beta 测试版（修复接货／卸货停车格读取、地图构建全面加速与伴生窗口地图页可折叠区块）**：本版为 Beta 测试版，仅推送给已开启「接收 Beta 测试版更新」的用户；更新后请先通过伴生窗口重新安装 `westplay.dll` 再启动游戏。
-- **修复接货拖车格与卸货停车格未显示问题**：改为直接由游戏独立的 `g_economy` 全局指针串接 `player_u → current_job`（主副双规则＋`.data` 反射表三重验证），修复 `beta.1` 无法读出接货与卸货格坐标的问题。
+- **修复接货拖车格与卸货停车格未显示及偏移问题**：改为直接由游戏独立的 `g_economy` 全局指针串接 `player_u → current_job`（主副双规则＋`.data` 反射表三重验证），并改采车尾月台端锚点绘制（修复框线缩入建筑物 7.5 米偏移）。
+- **行驶地图车位实时贴合**：取消蓝点 10 米内强制吸附路线（改直接显示真实车辆坐标），遥测更新频率由 20 Hz 提升至 60 Hz 并缩短镜头插值与转向延迟。
 - **准备地图全面加速**：地图构建进程（`westplay-maps.exe`）常驻启用 `mimalloc` 内存分配器消除多线程锁竞争；优化「加快准备地图」改为按当前可用内存动态决定安全并行区块数（保留 20% 系统空间防 OOM），并对地图几何与压缩核心启用高速优化。
 - **伴生窗口「地图」页全区块可折叠**：将「地图显示与性能设置」、「测速系统」、「自定义语音包与即时试听」与各游戏存档地图统一改为可点击展开／收起的折叠卡片，并在标题栏实时显示精简状态摘要。
 
 ### [ja] 日本語
 - **Beta 先行版（駐車枠読み取り修正・マップ構築高速化・コンパニオンマップ画面の折りたたみ対応）**：本版は「Beta 版アップデートを受け取る」を有効にしたユーザー向けの先行テスト版です。更新後はコンパニオンから `westplay.dll` を再導入してゲームを起動してください。
-- **積込トレーラー枠・荷降ろし駐車枠が表示されない不具合を修正**：ゲーム独自の `g_economy` グローバルポインタから直接 `player_u → current_job` を辿る二重ルール＋`.data` リフレクション三重検証へ刷新し、`beta.1` で座標が取得できなかった問題を修正しました。
+- **積込トレーラー枠・荷降ろし駐車枠の取得と位置ズレを修正**：ゲーム独自の `g_economy` グローバルポインタから直接 `player_u → current_job` を辿る三重検証へ刷新し、さらに枠の基準点を後端（ドック側）へ修正して 7.5 m 建物側へめり込むズレを解消しました。
+- **走行中の自車位置追従を改善**：ルート線への強制吸着を廃止して実座標をそのまま表示し、テレメトリ送信を 20 Hz から 60 Hz へ引き上げ、カメラ補間と旋回追従の遅延を大幅に短縮しました。
 - **マップ準備を大幅高速化**：マップ生成プロセス（`westplay-maps.exe`）で常に `mimalloc` を有効化してヒープ競合を解消し、「マップ準備を高速化」は空きメモリに応じた動的安全並列数（システム用 20% を維持し OOM 防止）へ改善、さらにジオメトリ・圧縮処理を最高速最適化しました。
 - **コンパニオン「マップ」画面の全セクションを折りたたみ可能に**：「マップ表示・パフォーマンス」「速度警報システム」「カスタム音声パック」「各ゲームのプロファイル一覧」をワンタップで開閉でき、閉じた状態でも要約ステータスを一目で確認できます。
 
 ### [en] English
 - **Beta Preview (Fixed Pickup/Delivery Bay Reading, Faster Map Building & Collapsible Companion Map Sections)**: Pre-release build for Beta-channel users. After updating, reinstall `westplay.dll` in the Companion app before launching ETS2/ATS.
-- **Fixed Pickup Trailer Bay & Delivery Parking Bay Detection**: Switched to resolving the dedicated `g_economy` global directly (`g_economy -> player_u -> current_job`) with dual `.text` cross-checks and `.data` Prism reflection verification, fixing the missing bays in `beta.1`.
+- **Fixed Pickup/Delivery Bay Detection & 7.5 m Anchor Offset**: Switched to resolving `g_economy -> player_u -> current_job` with dual `.text` cross-checks and `.data` Prism reflection verification, and anchored rendered bays at the rear (dock) end so the box aligns cleanly with the in-game white markings instead of clipping into the dock wall.
+- **Tighter Real-Time Driving Position**: Disabled forced 10 m lateral route snapping so the blue puck shows your true lane position, raised host telemetry forwarding from 20 Hz to 60 Hz, and reduced camera interpolation and heading damping latency.
 - **Faster Map Preparation**: Always enables `mimalloc` in `westplay-maps.exe` to eliminate Windows heap lock contention, scales concurrent surface blocks dynamically from available free RAM (keeping a 20% safety floor against OOM), and enables `opt-level = 3` for map geometry and compression crates.
 - **Collapsible Sections on Companion Map Page**: Made Map Display & Performance, Speed Alert System, Custom Voice Pack, and per-game Profile Maps collapsible with compact live status summaries.
 

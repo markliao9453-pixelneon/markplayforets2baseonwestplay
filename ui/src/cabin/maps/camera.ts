@@ -1,5 +1,5 @@
 /**
- * The driving camera: follows the truck smoothly between telemetry updates (~20 a second), heading up,
+ * The driving camera: follows the truck smoothly between telemetry updates (~60 a second), heading up,
  * with the map's rotation damped so it never twitches, and zoomed out as the truck speeds up.
  */
 
@@ -17,7 +17,7 @@ export interface TruckSample {
 }
 
 /** How far behind the latest sample the camera runs, so it always has two samples to move between. */
-export const FOLLOW_DELAY_MS = 45
+export const FOLLOW_DELAY_MS = 18
 
 /** The truck's compass bearing in degrees (clockwise from north, as MapLibre's), from its heading. */
 export function bearingOf(heading: number): number {
