@@ -1,17 +1,25 @@
 import type { JobInfo } from '../../shared/host'
+import { isCompanyTrailerMarket } from './jobSpots'
 import type { Destination } from './places'
 
 export type DestinationFlagRole = 'pickup' | 'dropoff' | 'waypoint'
 
 /**
  * Classifies the map flag at the end of the active GPS route to match ETS2/ATS's map conventions:
- * - `'pickup'` (green flag): an active job whose cargo has not been loaded yet (driving to pick up).
- * - `'dropoff'` (red flag): an active job with cargo loaded (driving to deliver).
+ * - `'pickup'` (green flag): an active job awaiting loading or coupling a company trailer.
+ * - `'dropoff'` (red flag): an active job with cargo loaded and ready for delivery (including rigid trucks
+ *   on `cargo_market` / `external_market` without a semi-trailer).
  * - `'waypoint'` (standard pin/flag): free-roam navigation with no active job.
  */
-export function destinationFlagRole(job: Pick<JobInfo, 'active' | 'cargoLoaded'> | null): DestinationFlagRole {
+export function destinationFlagRole(
+  job: Pick<JobInfo, 'active' | 'cargoLoaded' | 'market'> | null,
+  trailerConnected?: boolean,
+  selectedTarget = -1,
+): DestinationFlagRole {
   if (!job?.active) return 'waypoint'
-  return job.cargoLoaded ? 'dropoff' : 'pickup'
+  const awaitingCompanyTrailer =
+    isCompanyTrailerMarket(job.market) && trailerConnected === false && selectedTarget < 0
+  return job.cargoLoaded && !awaitingCompanyTrailer ? 'dropoff' : 'pickup'
 }
 
 function norm(text: string | undefined): string {
@@ -25,9 +33,11 @@ function norm(text: string | undefined): string {
  */
 export function findJobDropoffPlace(
   places: readonly Destination[],
-  job: Pick<JobInfo, 'active' | 'cargoLoaded' | 'destinationCity' | 'destinationCompany'> | null,
+  job: Pick<JobInfo, 'active' | 'cargoLoaded' | 'market' | 'destinationCity' | 'destinationCompany'> | null,
+  trailerConnected?: boolean,
+  selectedTarget = -1,
 ): [number, number] | null {
-  if (!job?.active || job.cargoLoaded) return null
+  if (destinationFlagRole(job, trailerConnected, selectedTarget) !== 'pickup' || !job) return null
   const city = norm(job.destinationCity)
   const company = norm(job.destinationCompany)
   if (!city || !company) return null

@@ -33,20 +33,31 @@ function isValidSpot(spot: JobSpot | null | undefined): spot is JobSpot {
   )
 }
 
+/** Markets where SCS spawns a pre-loaded company trailer (`cargo.loaded` is always `true` in SCS SDK). */
+export function isCompanyTrailerMarket(market?: string): boolean {
+  return market === 'freight_market' || market === 'external_contracts'
+}
+
 /**
  * Selects which exact parking/trailer bay (if any) should be rendered on the map:
- * - While driving to pick up cargo (`job.active && !job.cargoLoaded`): green pickup trailer spot (`source`).
- * - While delivering (`job.active && job.cargoLoaded`) after choosing a parking difficulty
- *   (`selectedTarget >= 0`): red delivery parking spot (`target`).
+ * - While driving to pick up cargo (`!job.cargoLoaded` / `!jobSpots.trailerLoaded`, or for `freight_market` /
+ *   `external_contracts` before the company trailer is coupled while `selectedTarget < 0`): green pickup bay (`source`).
+ *   Note: `cargo_market` / `external_market` (including rigid trucks without a semi-trailer) rely strictly on
+ *   `cargoLoaded` so rigid deliveries with `trailerConnected === false` are never misclassified as pickups.
+ * - While delivering after choosing a parking difficulty (`selectedTarget >= 0`, including `3` for rigid):
+ *   red delivery parking spot (`target`).
  * - Before choosing parking difficulty (`selectedTarget < 0`) or when unavailable: returns `null` so the map
  *   keeps the standard company flag without mis-marking an unselected bay.
  */
 export function activeJobSpot(
-  job: Pick<JobInfo, 'active' | 'cargoLoaded'> | null,
+  job: Pick<JobInfo, 'active' | 'cargoLoaded' | 'market'> | null,
   jobSpots: JobSpots | null,
+  trailerConnected?: boolean,
 ): ActiveJobSpot | null {
   if (!job?.active || !jobSpots?.active) return null
-  if (!job.cargoLoaded) {
+  const awaitingCompanyTrailer =
+    isCompanyTrailerMarket(job.market) && trailerConnected === false && jobSpots.selectedTarget < 0
+  if (!job.cargoLoaded || !jobSpots.trailerLoaded || awaitingCompanyTrailer) {
     if (!isValidSpot(jobSpots.source)) return null
     return {
       role: 'pickup',

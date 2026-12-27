@@ -1209,9 +1209,12 @@ export function mapStyle(appearance: Appearance, data: MapData | null, surfaces 
       buildingFlatLayer(palette),
       buildingLayer(palette),
       ...(data ? secretRoadLayers(palette) : []),
-      ...(data ? jobSpotLayers(palette) : []),
       ...routeLayers(palette),
-      ...(data ? [...offeredLayers(palette), ...trafficLayers(), ...playerLayers(appearance)] : []),
+      // Drawn after `ROUTE_LOWEST_LAYER` so 3D building meshes (`building-shapes`) and warehouse canopies
+      // inserted before `ROUTE_LOWEST_LAYER` never occlude pickup/delivery bays.
+      ...(data
+        ? [...offeredLayers(palette), ...trafficLayers(), ...jobSpotLayers(palette), ...playerLayers(appearance)]
+        : []),
       noEntryLayer(),
       signLayer(),
       ...placeLayers(),

@@ -3,6 +3,27 @@
 What changed in each release of MarkPlay. The newest release's notes are what the app shows when it offers the
 update.
 
+## 2.8.0-beta.4 (2026-12-27)
+### [zh-TW] 繁體中文
+- **Beta 測試版（修正貨運市場／外部合約接貨框未顯示與 3D 建築遮擋）**：本版為 Beta 測試版，僅推送給已開啟「接收 Beta 測試版更新」的使用者（純前端更新，若已安裝 `beta.2` 插件無須重裝 `westplay.dll`）。
+- **修正貨運市場／外部合約（含活動地圖）接貨未顯示綠框**：針對 `freight_market` 與 `external_contracts` 在尚未掛接公司貨櫃前（`trailerConnected = false`）正確顯示綠色接貨框、綠旗與目的地紅旗預覽；自備貨櫃與單體貨車（Rigid）的 `cargo_market` / `external_market` 維持依裝貨狀態判定，避免運送途中誤判。
+- **修正 3D 建築物與倉儲棚頂遮擋裝卸框**：將接貨綠框與卸貨紅框圖層移至 3D 建築物上方（仍位於玩家藍點與隊友箭頭下方），有棚頂或緊鄰高牆的貨場也能清楚看見裝卸格。
+
+### [zh-CN] 简体中文
+- **Beta 测试版（修复货运市场／外部合约接货框未显示与 3D 建筑遮挡）**：本版为 Beta 测试版，仅推送给已开启「接收 Beta 测试版更新」的用户（纯前端更新，若已安装 `beta.2` 插件无需重装 `westplay.dll`）。
+- **修复货运市场／外部合约（含活动地图）接货未显示绿框**：针对 `freight_market` 与 `external_contracts` 在尚未挂接公司货柜前（`trailerConnected = false`）正确显示绿色接货框、绿旗与目的地红旗预览；自备货柜与单体货车（Rigid）的 `cargo_market` / `external_market` 维持按装货状态判定，避免运送途中误判。
+- **修复 3D 建筑物与仓储棚顶遮挡装卸框**：将接货绿框与卸货红框图层移至 3D 建筑物上方（仍位于玩家蓝点与队友箭头下方），有棚顶或紧邻高墙的货场也能清楚看见装卸格。
+
+### [ja] 日本語
+- **Beta 先行版（フレイトマーケット／外部契約の積込枠表示と 3D 建物重なり修正）**：本版は「Beta 版アップデートを受け取る」を有効にしたユーザー向けの先行テスト版です（UI のみの更新のため、`beta.2` 導入済みなら `westplay.dll` の再導入不要です）。
+- **フレイトマーケット／外部契約（イベントマップ含む）で積込枠が出ない不具合を修正**：`freight_market` と `external_contracts` で会社トレーラー連結前（`trailerConnected = false`）に緑の積込枠・緑旗・目的地赤旗プレビューを正しく表示するよう改善しました。自家トレーラーおよびリジッド車（Rigid）の `cargo_market` / `external_market` は積載状態のみで判定し、配送中の誤判定を防止しています。
+- **3D 建物・屋根による駐車枠の隠れを修正**：積込・荷降ろし枠レイヤーを 3D 建物より手前（自車アイコン・他車アイコンより奥）へ移動し、屋根付き倉庫や高い壁際でも枠が隠れないようにしました。
+
+### [en] English
+- **Beta Preview (Fixed Freight Market / External Contract Pickup Bays & 3D Building Occlusion)**: Pre-release build for Beta-channel users (UI-only update; no `westplay.dll` reinstall needed if already on `beta.2`).
+- **Fixed Missing Pickup Bay on Freight Market & External Contracts**: Shows the green pickup bay, green pickup flag, and red drop-off preview for `freight_market` and `external_contracts` while the company trailer is not yet coupled (`trailerConnected = false`), while keeping `cargo_market` / `external_market` (including rigid trucks) strictly keyed to `cargoLoaded`.
+- **Fixed 3D Buildings & Warehouse Canopies Covering Bays**: Moved pickup/delivery bay layers above 3D building meshes (while staying below the truck puck and peer icons) so covered depots and tall walls never hide the bay.
+
 ## 2.8.0-beta.3 (2026-12-27)
 ### [zh-TW] 繁體中文
 - **Beta 測試版（修正裝卸點 7.5 公尺錨點偏移、取消強制吸線與 60 Hz 即時車位追蹤）**：本版為 Beta 測試版，僅推送給已開啟「接收 Beta 測試版更新」的使用者（未更動 `westplay.dll`，若已安裝 `beta.2` 插件無須重裝）。

@@ -77,6 +77,9 @@ describe('the map style', () => {
     expect(ids).toContain('job-spots-fill')
     expect(ids).toContain('job-spots-outline')
     expect(ids).toContain('job-spots-arrow')
+    // Must stay after `route-casing` (`ROUTE_LOWEST_LAYER`) so 3D building meshes never occlude covered bays.
+    expect(ids.indexOf('job-spots-fill')).toBeGreaterThan(ids.indexOf('route-casing'))
+    expect(ids.indexOf('job-spots-arrow')).toBeLessThan(ids.indexOf('players'))
     expect(ids).toContain('route-arrows')
     expect(ids).toContain('route-head-arrows')
   })

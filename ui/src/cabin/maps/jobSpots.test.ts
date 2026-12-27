@@ -33,13 +33,34 @@ describe('jobSpots selection & geometry', () => {
   })
 
   it('shows red delivery bay only after selectedTarget >= 0 when cargo is loaded', () => {
+    const loadedSpots: JobSpots = { ...sampleSpots, trailerLoaded: true }
     // Not selected yet (-1): must NOT draw a delivery spot (keeps company red flag).
-    expect(activeJobSpot({ active: true, cargoLoaded: true }, sampleSpots)).toBeNull()
+    expect(activeJobSpot({ active: true, cargoLoaded: true, market: 'cargo_market' }, loadedSpots, true)).toBeNull()
 
-    // Difficulty chosen (0 = easy, 1 = medium, 2 = hard): draws the selected red bay.
+    // Rigid truck delivering via cargo_market has trailerConnected === false: must NOT revert to pickup bay.
+    expect(activeJobSpot({ active: true, cargoLoaded: true, market: 'cargo_market' }, loadedSpots, false)).toBeNull()
+    expect(
+      activeJobSpot(
+        { active: true, cargoLoaded: true, market: 'cargo_market' },
+        { ...loadedSpots, selectedTarget: 3 },
+        false,
+      ),
+    ).toEqual({ role: 'dropoff', x: 5000, z: 3000, heading: 0.75 })
+
+    // Freight market / external contracts set cargoLoaded=true even before hooking up: show green pickup bay while uncoupled.
+    expect(activeJobSpot({ active: true, cargoLoaded: true, market: 'external_contracts' }, loadedSpots, false)).toEqual({
+      role: 'pickup',
+      x: 1000,
+      z: -2000,
+      heading: 0,
+    })
+    expect(activeJobSpot({ active: true, cargoLoaded: true, market: 'freight_market' }, loadedSpots, true)).toBeNull()
+
+    // Once delivery difficulty is chosen (0..3), keep showing red dropoff bay even after detaching trailer.
     const selected = activeJobSpot(
-      { active: true, cargoLoaded: true },
-      { ...sampleSpots, trailerLoaded: true, selectedTarget: 1 },
+      { active: true, cargoLoaded: true, market: 'external_contracts' },
+      { ...loadedSpots, selectedTarget: 1 },
+      false,
     )
     expect(selected).toEqual({ role: 'dropoff', x: 5000, z: 3000, heading: 0.75 })
   })

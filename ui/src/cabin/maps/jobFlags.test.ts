@@ -8,6 +8,12 @@ describe('job pickup and drop-off map flags', () => {
     expect(destinationFlagRole({ active: false, cargoLoaded: false })).toBe('waypoint')
     expect(destinationFlagRole({ active: true, cargoLoaded: false })).toBe('pickup')
     expect(destinationFlagRole({ active: true, cargoLoaded: true })).toBe('dropoff')
+    // Freight market / external contracts before coupling -> pickup (green), but rigid cargo_market stays dropoff.
+    expect(destinationFlagRole({ active: true, cargoLoaded: true, market: 'external_contracts' }, false, -1)).toBe(
+      'pickup',
+    )
+    expect(destinationFlagRole({ active: true, cargoLoaded: true, market: 'freight_market' }, true, -1)).toBe('dropoff')
+    expect(destinationFlagRole({ active: true, cargoLoaded: true, market: 'cargo_market' }, false, -1)).toBe('dropoff')
   })
 
   it('finds an unambiguous drop-off company while heading to pickup', () => {

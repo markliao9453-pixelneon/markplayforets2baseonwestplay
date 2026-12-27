@@ -1361,8 +1361,8 @@ function syncCanopies(target: LiveMap, now: number) {
 function syncJobSpots(target: LiveMap) {
   const source = target.map.getSource<GeoJSONSource>(JOB_SPOTS_SOURCE)
   if (!source) return
-  const { job, jobSpots } = useLive.getState()
-  const spot = activeJobSpot(job, jobSpots)
+  const { job, jobSpots, telemetry } = useLive.getState()
+  const spot = activeJobSpot(job, jobSpots, telemetry?.trailerConnected)
   const key = jobSpotKey(spot)
   if (target.jobSpotShown === key) return
   target.jobSpotShown = key
@@ -1381,8 +1381,8 @@ function syncRoute(target: LiveMap, now: number) {
   const head = map.getSource<GeoJSONSource>(ROUTE_HEAD_SOURCE)
   target.progress = null
   if (!rest || !head) return
-  const { route, routeNext, job } = useLive.getState()
-  const role = destinationFlagRole(job)
+  const { route, routeNext, job, jobSpots, telemetry } = useLive.getState()
+  const role = destinationFlagRole(job, telemetry?.trailerConnected, jobSpots?.selectedTarget ?? -1)
   if (target.destinationRole !== role) {
     target.destinationRole = role
     destination.getElement().className = role === 'waypoint' ? 'map-destination' : `map-destination ${role}`
@@ -1394,7 +1394,10 @@ function syncRoute(target: LiveMap, now: number) {
       : ''
   if (target.dropoffPreviewKey !== dropoffKey) {
     target.dropoffPreviewKey = dropoffKey
-    const dropoffAt = dropoffKey && target.places ? findJobDropoffPlace(target.places, job) : null
+    const dropoffAt =
+      dropoffKey && target.places
+        ? findJobDropoffPlace(target.places, job, telemetry?.trailerConnected, jobSpots?.selectedTarget ?? -1)
+        : null
     if (dropoffAt) {
       dropoffPreview.setLngLat(dropoffAt)
       if (!dropoffPreview.getElement().isConnected) dropoffPreview.addTo(map)
