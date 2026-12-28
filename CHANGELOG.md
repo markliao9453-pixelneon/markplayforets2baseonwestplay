@@ -3,6 +3,23 @@
 What changed in each release of MarkPlay. The newest release's notes are what the app shows when it offers the
 update.
 
+## 2.8.0-beta.5 (2026-12-29)
+### [zh-TW] 繁體中文
+- **Beta 測試版（進貨場自動拉遠俯瞰視野）**：本版為 Beta 測試版，僅推送給已開啟「接收 Beta 測試版更新」的使用者（純前端更新，若已安裝 `beta.2` 插件無須重裝 `westplay.dll`）。
+- **進貨場自動縮小地圖方便找點**：低速駛入接貨／卸貨貨場（或自由行駛低速進入公司貨場）時，地圖自動平滑拉遠至貨場俯瞰倍率（`15.85`）、稍微放平俯角（`34°`）並暫時壓抑特寫放大，讓整個貨場配置與綠／紅停車格一次看清；開出貨場後自動平滑恢復原本駕駛視角，貨場內仍可手動縮放。
+
+### [zh-CN] 简体中文
+- **Beta 测试版（进货场自动拉远俯瞰视野）**：本版为 Beta 测试版，仅推送给已开启「接收 Beta 测试版更新」的用户（纯前端更新，若已安装 `beta.2` 插件无需重装 `westplay.dll`）。
+- **进货场自动缩小地图方便找点**：低速驶入接货／卸货货场（或自由行驶低速进入公司货场）时，地图自动平滑拉远至货场俯瞰倍率（`15.85`）、略微放平俯角（`34°`）并暂时抑制特写放大，让整个货场布局与绿／红停车格一目了然；驶离货场后自动平滑恢复原驾驶视角，货场内仍支持手动缩放。
+
+### [ja] 日本語
+- **Beta 先行版（荷役場での自動俯瞰ズームアウト）**：本版は「Beta 版アップデートを受け取る」を有効にしたユーザー向けの先行テスト版です（UI のみの更新のため、`beta.2` 導入済みなら `westplay.dll` の再導入不要です）。
+- **荷役場に入ると自動で地図を引き、駐車位置を探しやすく改善**：積込・荷降ろし先の荷役場（およびフリー走行で低速進入した会社敷地）に入ると、地図が自動で俯瞰倍率（`15.85`）まで滑らかに引いてチルト角も緩やか（`34°`）になり、近接ズームの干渉も抑えるため緑・赤の駐車枠を一目で把握できます。敷地外へ出ると元の走行視点へ自然に戻り、構内での手動ズームも可能です。
+
+### [en] English
+- **Beta Preview (Automatic Freight-Yard Overview Zoom)**: Pre-release build for Beta-channel users (UI-only update; no `westplay.dll` reinstall needed if already on `beta.2`).
+- **Automatic Zoom-Out Inside Freight Yards**: When entering a pickup/delivery yard at yard speed (or rolling slowly into a company depot in free roam), the navigation map smoothly pulls out to an overview zoom (`15.85`) with a gentler tilt (`34°`) and suppresses close-up smart zoom so the whole yard layout and green/red parking bays are easy to spot; returns smoothly to normal driving view when leaving, while keeping manual zoom controls active.
+
 ## 2.8.0-beta.4 (2026-12-27)
 ### [zh-TW] 繁體中文
 - **Beta 測試版（修正貨運市場／外部合約接貨框未顯示與 3D 建築遮擋）**：本版為 Beta 測試版，僅推送給已開啟「接收 Beta 測試版更新」的使用者（純前端更新，若已安裝 `beta.2` 插件無須重裝 `westplay.dll`）。

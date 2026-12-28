@@ -3,6 +3,15 @@ import 'maplibre-gl/dist/maplibre-gl.css'
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-csp-worker.js?url'
 import { displayClock, mapFrameDue } from './frameCap'
 import { INITIAL_SMART_ZOOM_STATE, type PeerSample, type SmartZoomState, stepSmartZoom } from './autoZoom'
+import {
+  INITIAL_YARD_ZOOM_STATE,
+  YARD_OVERVIEW_ZOOM,
+  YARD_PITCH,
+  YARD_PUCK_FROM_TOP,
+  type WorldPoint,
+  type YardZoomState,
+  stepYardZoom,
+} from './yardZoom'
 import { guidanceOf } from './guidance'
 import { destinationFlagRole, findJobDropoffPlace, type DestinationFlagRole } from './jobFlags'
 import { activeJobSpot, jobSpotGeoJson, jobSpotKey } from './jobSpots'
@@ -29,7 +38,6 @@ import {
   type TruckSample,
   truckAt,
   zoomForSpeed,
-  zoomOffsetFor,
 } from './camera'
 import { buildingFilter, type Canopy, canopiesOver } from './buildings'
 import { labelLines, placeLabels } from './labels'
@@ -164,9 +172,11 @@ interface LiveMap {
   jobSpotShown: string | null
   /** Selection highlight ring shown over a map icon tapped directly by the player. */
   selectedPlace: maplibregl.Marker
-  /** Places loaded lazily from `data.places` for job drop-off preview matching and direct map icon picking. */
+  /** Places loaded lazily from `data.places` for job drop-off preview matching, yard detection, and direct map icon picking. */
   places: Destination[] | null
   placesLoading: boolean
+  /** Precomputed world `[x, z]` anchors for `kind === 'company'` depots from `places.json`. */
+  companyAnchors: WorldPoint[]
   /** Secret roads dataset, discovery state, and sync timestamps. */
   secretData: SecretRoadsData | null
   secretLoading: boolean
@@ -211,9 +221,10 @@ interface LiveMap {
   ahead: Point[] | null
   aheadTold: number
   aheadShown: readonly OtherPlayer[] | null
-  /** The following camera's damped bearing, zoom, and smart-zoom hysteresis state. */
-  camera: { bearing: number; zoom: number } | null
+  /** The following camera's damped bearing, zoom, pitch, puck vertical position, and auto-zoom hysteresis states. */
+  camera: { bearing: number; zoom: number; pitch: number; puckFromTop: number } | null
   smartZoom: SmartZoomState
+  yardZoom: YardZoomState
   currentPeers: PeerSample[]
   mode: Mode
   /** Whether the screen showing it lets the player move it (the Maps app). */
@@ -432,6 +443,7 @@ function create(data: MapData, appearance: Appearance): LiveMap {
     selectedPlace,
     places: null,
     placesLoading: false,
+    companyAnchors: [],
     secretData: null,
     secretLoading: false,
     secretKey: data.secretRoads ?? data.tiles,
@@ -455,6 +467,7 @@ function create(data: MapData, appearance: Appearance): LiveMap {
     aheadShown: null,
     camera: null,
     smartZoom: INITIAL_SMART_ZOOM_STATE,
+    yardZoom: INITIAL_YARD_ZOOM_STATE,
     currentPeers: [],
     mode: 'follow',
     interactive: false,
@@ -518,6 +531,7 @@ function create(data: MapData, appearance: Appearance): LiveMap {
   map.once('style.load', () => showBuildings(map))
   listen(created)
   restoreView(created)
+  ensurePlacesLoaded(created)
   return created
 }
 
@@ -656,6 +670,9 @@ function ensurePlacesLoaded(target: LiveMap) {
   target.placesLoading = true
   void loadPlaces(target.data.places).then((loaded) => {
     target.places = loaded
+    target.companyAnchors = loaded
+      ? loaded.filter((p) => p.kind === 'company').map((p) => fromLngLat(p.at[0], p.at[1]))
+      : []
     target.dropoffPreviewKey = ''
   })
 }
@@ -1242,9 +1259,9 @@ function glideToTruck(target: LiveMap) {
   // A zoom the player chose while browsing (the wheel, the buttons) stays: the camera follows at it.
   if (target.mode === 'browse' && Math.abs(map.getZoom() - target.browsedFrom) > 0.01) {
     const speed = truckAt(samples, performance.now() - FOLLOW_DELAY_MS)?.speed ?? 0
-    target.zoomOffset = useCabin.getState().mapSpeedZoom
-      ? zoomOffsetFor(map.getZoom(), speed)
-      : clampZoomOffset(map.getZoom() - FIXED_FOLLOW_ZOOM)
+    const rawBase = baseFollowZoom(speed)
+    const effectiveBase = target.yardZoom.active ? Math.min(rawBase, YARD_OVERVIEW_ZOOM) : rawBase
+    target.zoomOffset = clampZoomOffset(map.getZoom() - effectiveBase)
   }
   target.glide = {
     from: {
@@ -1497,6 +1514,18 @@ function updateCamera(target: LiveMap, now: number, dt: number) {
   }
 
   const liveState = useLive.getState()
+  const activeSpot = activeJobSpot(liveState.job, liveState.jobSpots, liveState.telemetry?.trailerConnected)
+  const routeEnd = liveState.route?.nodes.at(-1)?.position ?? null
+  const yard = stepYardZoom(target.yardZoom, {
+    nowMs: now,
+    self: { x: truck.x, z: truck.z, speedMps: truck.speed },
+    activeSpot,
+    jobActive: Boolean(liveState.job?.active),
+    routeEnd,
+    navigationDistance: liveState.telemetry?.navigationDistance ?? 0,
+    companies: target.companyAnchors,
+  })
+  target.yardZoom = yard.state
   const activeGuidance = liveState.route
     ? guidanceOf(
         liveState.route.distances,
@@ -1506,7 +1535,7 @@ function updateCamera(target: LiveMap, now: number, dt: number) {
       )
     : null
   const smart = stepSmartZoom(target.smartZoom, {
-    enabled: useCabin.getState().mapSmartZoom,
+    enabled: useCabin.getState().mapSmartZoom && !yard.active,
     nowMs: now,
     self: { x: truck.x, z: truck.z, heading: truck.heading, speedMps: truck.speed },
     peers: target.currentPeers,
@@ -1515,26 +1544,32 @@ function updateCamera(target: LiveMap, now: number, dt: number) {
   })
   target.smartZoom = smart.state
   const baseZoom = baseFollowZoom(truck.speed)
-  const smartBoost = smart.targetZoom !== null ? Math.max(smart.boost, smart.targetZoom - baseZoom) : 0
-  const zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, baseZoom + smartBoost + target.zoomOffset))
+  const effectiveBase = yard.targetZoom !== null ? Math.min(baseZoom, yard.targetZoom) : baseZoom
+  const smartBoost = !yard.active && smart.targetZoom !== null ? Math.max(smart.boost, smart.targetZoom - baseZoom) : 0
+  const zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, effectiveBase + smartBoost + target.zoomOffset))
   const height = map.getContainer().clientHeight
-  // Behind the truck: facing its way, tilted, the truck low on the screen. North up: from above, the truck in
-  // the middle.
+  // Behind the truck: facing its way, tilted, the truck low on the screen (or slightly pulled back and flatter
+  // inside a freight yard so pickup/delivery bays stay in view). North up: from above, the truck in the middle.
   const wanted = target.northUp
-    ? { bearing: 0, pitch: 0, top: 0 }
-    : { bearing, pitch: PITCH, top: height * (PUCK_FROM_TOP - 0.5) * 2 }
-  const padding = { top: wanted.top, bottom: 0, left: 0, right: 0 }
+    ? { bearing: 0, pitch: 0, puckFromTop: 0.5 }
+    : {
+        bearing,
+        pitch: yard.active ? YARD_PITCH : PITCH,
+        puckFromTop: yard.active ? YARD_PUCK_FROM_TOP : PUCK_FROM_TOP,
+      }
+  const wantedTop = height * (wanted.puckFromTop - 0.5) * 2
+  const padding = { top: wantedTop, bottom: 0, left: 0, right: 0 }
 
   if (target.mode === 'return' && target.glide) {
     // Towards where the following camera is now (the truck moves on while it glides).
     const t = (now - target.glide.started) / GLIDE_MS
     const eased = easeInOut(t)
     const towards = { center: position, zoom, bearing: wanted.bearing, pitch: wanted.pitch }
-    const top = target.glide.fromTop + (wanted.top - target.glide.fromTop) * eased
+    const top = target.glide.fromTop + (wantedTop - target.glide.fromTop) * eased
     moveCamera(map, blendPose(target.glide.from, towards, eased), { ...padding, top })
     if (t >= 1) {
       follow(target)
-      target.camera = { bearing: wanted.bearing, zoom }
+      target.camera = { bearing: wanted.bearing, zoom, pitch: wanted.pitch, puckFromTop: wanted.puckFromTop }
     }
     return
   }
@@ -1544,12 +1579,20 @@ function updateCamera(target: LiveMap, now: number, dt: number) {
     ? {
         bearing: dampBearing(target.camera.bearing, wanted.bearing, dt, BEARING_TAU_MS),
         zoom: damp(target.camera.zoom, zoom, dt, zoomTau),
+        pitch: damp(target.camera.pitch, wanted.pitch, dt, ZOOM_TAU_MS),
+        puckFromTop: damp(target.camera.puckFromTop, wanted.puckFromTop, dt, ZOOM_TAU_MS),
       }
-    : { bearing: wanted.bearing, zoom }
+    : { bearing: wanted.bearing, zoom, pitch: wanted.pitch, puckFromTop: wanted.puckFromTop }
   // Held still while a button is down, so a drag can start (moving the camera cancels it).
   if (target.pressed) return
-  const pose = { center: position, bearing: target.camera.bearing, zoom: target.camera.zoom, pitch: wanted.pitch }
-  moveCamera(map, pose, padding)
+  const pose = {
+    center: position,
+    bearing: target.camera.bearing,
+    zoom: target.camera.zoom,
+    pitch: target.camera.pitch,
+  }
+  const livePadding = { top: height * (target.camera.puckFromTop - 0.5) * 2, bottom: 0, left: 0, right: 0 }
+  moveCamera(map, pose, livePadding)
 }
 
 /**
