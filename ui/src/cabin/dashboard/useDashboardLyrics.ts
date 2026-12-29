@@ -1,3 +1,6 @@
+// Copyright (C) 2026 MarkPlay
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 import { useMemo } from 'react'
 import type { Lyrics } from '../../shared/host'
 import {

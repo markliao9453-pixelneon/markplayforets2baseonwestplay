@@ -1,3 +1,6 @@
+// Copyright (C) 2026 MarkPlay
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! Auto-discovery of new game, DLC, and mod vehicles (`def/vehicle/{truck,bus,car}/*`): reads their
 //! `interior/*.sii` / `computers*.sui` (`gps_path`, `gps_drawable_size`) and measures `gps.tobj` screen
 //! geometry (UV crop and physical aspect ratio) from their `.pmd` / `.pmg` interior and accessory models.

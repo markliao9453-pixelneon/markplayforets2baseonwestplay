@@ -1,3 +1,6 @@
+// Copyright (C) 2026 MarkPlay
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 import type { TwitchLanguage } from '../../../shared/host'
 
 /** Official Twitch GraphQL `Language` enum codes supported by `twitch.rs` and `twitch.js`. */

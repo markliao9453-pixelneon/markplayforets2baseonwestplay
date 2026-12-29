@@ -1,3 +1,6 @@
+// Copyright (C) 2026 MarkPlay
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useLanguage } from '../state/text'
 import { useCabin, useLive } from '../state/store'

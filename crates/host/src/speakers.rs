@@ -425,9 +425,158 @@ pub fn is_ats_truck(id: &str) -> bool {
     .any(|prefix| id.starts_with(prefix))
 }
 
+/// Tailored 12-speaker multi-channel layout for the 2025 Volvo VNL (wide 2.49 m aero sleeper cab,
+/// deep sloped panoramic windshield, tall overhead header console, and deep 860 sleeper).
+pub fn ats_vnl_2025_for_head(head: [f32; 3]) -> Option<Vec<Speaker>> {
+    if !valid_head(head) {
+        return None;
+    }
+    let [hx, hy, hz] = head;
+    let door_x = (hx.abs() + 0.39).clamp(1.02, 1.26);
+    let pillar_x = door_x - 0.05;
+    let mid_x = (door_x - 0.20).max(0.74);
+    let sleeper_x = (door_x - 0.05).max(0.88);
+    Some(vec![
+        // Front 3-way (6)
+        speaker([75.0, 380.0], 0.0, Channel::Left, [-door_x, hy - 0.66, hz - 0.52]),
+        speaker([75.0, 380.0], 0.0, Channel::Right, [door_x, hy - 0.66, hz - 0.52]),
+        speaker([380.0, 3800.0], 0.0, Channel::Left, [-mid_x, hy + 0.34, hz - 0.84]),
+        speaker([380.0, 3800.0], 0.0, Channel::Right, [mid_x, hy + 0.34, hz - 0.84]),
+        speaker([3800.0, OPEN], 0.0, Channel::Left, [-pillar_x, hy - 0.02, hz - 0.98]),
+        speaker([3800.0, OPEN], 0.0, Channel::Right, [pillar_x, hy - 0.02, hz - 0.98]),
+        // Center dash vocal fill (1)
+        speaker([250.0, 3800.0], -5.5, Channel::Both, [0.0, hy - 0.11, hz - 1.00]),
+        // B-pillar & deep sleeper surrounds (4, delayed)
+        delayed([120.0, 4000.0], -9.5, Channel::Left, [-door_x, hy + 0.12, hz + 0.58], 13.0),
+        delayed([120.0, 4000.0], -9.5, Channel::Right, [door_x, hy + 0.12, hz + 0.58], 13.0),
+        delayed([120.0, 8000.0], -10.5, Channel::Left, [-sleeper_x, hy + 0.28, hz + 1.68], 19.0),
+        delayed([120.0, 8000.0], -10.5, Channel::Right, [sleeper_x, hy + 0.28, hz + 1.68], 19.0),
+        // Dedicated under-bunk subwoofer (1)
+        speaker([OPEN, 75.0], 0.0, Channel::Both, [0.0, hy - 0.80, hz + 1.05]),
+    ])
+}
+
+/// Tailored 12-speaker multi-channel layout for the DTNA aero sleeper cab shared by Freightliner
+/// Cascadia (2019/2024) and Western Star 57X (upright dash plane and high sleeper loft).
+pub fn ats_cascadia_for_head(head: [f32; 3]) -> Option<Vec<Speaker>> {
+    if !valid_head(head) {
+        return None;
+    }
+    let [hx, hy, hz] = head;
+    let door_x = (hx.abs() + 0.37).clamp(0.99, 1.24);
+    let pillar_x = door_x - 0.04;
+    let mid_x = (door_x - 0.16).max(0.72);
+    let sleeper_x = (door_x - 0.06).max(0.86);
+    Some(vec![
+        // Front 3-way (6)
+        speaker([80.0, 420.0], 0.0, Channel::Left, [-door_x, hy - 0.65, hz - 0.50]),
+        speaker([80.0, 420.0], 0.0, Channel::Right, [door_x, hy - 0.65, hz - 0.50]),
+        speaker([420.0, 4200.0], 0.0, Channel::Left, [-mid_x, hy + 0.24, hz - 0.78]),
+        speaker([420.0, 4200.0], 0.0, Channel::Right, [mid_x, hy + 0.24, hz - 0.78]),
+        speaker([4200.0, OPEN], 0.0, Channel::Left, [-pillar_x, hy - 0.04, hz - 0.88]),
+        speaker([4200.0, OPEN], 0.0, Channel::Right, [pillar_x, hy - 0.04, hz - 0.88]),
+        // Center dash vocal fill (1)
+        speaker([260.0, 4200.0], -6.0, Channel::Both, [0.0, hy - 0.12, hz - 0.90]),
+        // B-pillar & upper-bunk surrounds (4, delayed)
+        delayed([120.0, 4000.0], -9.5, Channel::Left, [-door_x, hy + 0.08, hz + 0.52], 11.5),
+        delayed([120.0, 4000.0], -9.5, Channel::Right, [door_x, hy + 0.08, hz + 0.52], 11.5),
+        delayed([120.0, 8000.0], -11.0, Channel::Left, [-sleeper_x, hy + 0.24, hz + 1.50], 17.5),
+        delayed([120.0, 8000.0], -11.0, Channel::Right, [sleeper_x, hy + 0.24, hz + 1.50], 17.5),
+        // Dedicated under-bunk subwoofer (1)
+        speaker([OPEN, 80.0], 0.0, Channel::Both, [0.0, hy - 0.76, hz + 0.92]),
+    ])
+}
+
+/// Tailored 12-speaker multi-channel layout for the 2022 Kenworth T680 Next Gen (PACCAR 2.1 m aero
+/// cab: tighter cockpit width with deep 76" sleeper).
+pub fn ats_t680_2022_for_head(head: [f32; 3]) -> Option<Vec<Speaker>> {
+    if !valid_head(head) {
+        return None;
+    }
+    let [hx, hy, hz] = head;
+    let door_x = (hx.abs() + 0.33).clamp(0.94, 1.16);
+    let pillar_x = door_x - 0.04;
+    let mid_x = (door_x - 0.16).max(0.68);
+    let sleeper_x = (door_x - 0.05).max(0.84);
+    Some(vec![
+        // Front 3-way (6)
+        speaker([80.0, 400.0], 0.0, Channel::Left, [-door_x, hy - 0.64, hz - 0.54]),
+        speaker([80.0, 400.0], 0.0, Channel::Right, [door_x, hy - 0.64, hz - 0.54]),
+        speaker([400.0, 4000.0], 0.0, Channel::Left, [-mid_x, hy + 0.28, hz - 0.78]),
+        speaker([400.0, 4000.0], 0.0, Channel::Right, [mid_x, hy + 0.28, hz - 0.78]),
+        speaker([4000.0, OPEN], 0.0, Channel::Left, [-pillar_x, hy - 0.06, hz - 0.90]),
+        speaker([4000.0, OPEN], 0.0, Channel::Right, [pillar_x, hy - 0.06, hz - 0.90]),
+        // Center dash vocal fill (1)
+        speaker([250.0, 4000.0], -5.5, Channel::Both, [0.0, hy - 0.13, hz - 0.92]),
+        // B-pillar & sleeper surrounds (4, delayed)
+        delayed([120.0, 4000.0], -10.0, Channel::Left, [-door_x, hy + 0.08, hz + 0.50], 11.0),
+        delayed([120.0, 4000.0], -10.0, Channel::Right, [door_x, hy + 0.08, hz + 0.50], 11.0),
+        delayed([120.0, 8000.0], -10.5, Channel::Left, [-sleeper_x, hy + 0.22, hz + 1.58], 17.0),
+        delayed([120.0, 8000.0], -10.5, Channel::Right, [sleeper_x, hy + 0.22, hz + 1.58], 17.0),
+        // Dedicated under-bunk subwoofer (1)
+        speaker([OPEN, 80.0], 0.0, Channel::Both, [0.0, hy - 0.74, hz + 0.98]),
+    ])
+}
+
+/// Tailored 10-speaker SuperCrew layout for the 2023 Ford F-150 (wide pickup cabin with front 2-way,
+/// center dash, rear crew doors, upper headliner ambiance, and behind-rear-seat subwoofer).
+pub fn ats_f150_2023_for_head(head: [f32; 3]) -> Option<Vec<Speaker>> {
+    if !valid_head(head) {
+        return None;
+    }
+    let [hx, hy, hz] = head;
+    let door_x = (hx.abs() + 0.34).clamp(0.84, 1.08);
+    let pillar_x = door_x - 0.05;
+    let roof_x = (door_x - 0.24).max(0.55);
+    Some(vec![
+        // Front 2-way (4)
+        speaker([75.0, 2200.0], 0.0, Channel::Left, [-door_x, hy - 0.56, hz - 0.48]),
+        speaker([75.0, 2200.0], 0.0, Channel::Right, [door_x, hy - 0.56, hz - 0.48]),
+        speaker([2200.0, OPEN], 0.0, Channel::Left, [-pillar_x, hy - 0.06, hz - 0.78]),
+        speaker([2200.0, OPEN], 0.0, Channel::Right, [pillar_x, hy - 0.06, hz - 0.78]),
+        // Center dash vocal fill (1)
+        speaker([250.0, 3800.0], -5.5, Channel::Both, [0.0, hy - 0.14, hz - 0.84]),
+        // Rear SuperCrew door surrounds (2, delayed)
+        delayed([100.0, 6000.0], -9.0, Channel::Left, [-door_x, hy - 0.46, hz + 0.78], 10.5),
+        delayed([100.0, 6000.0], -9.0, Channel::Right, [door_x, hy - 0.46, hz + 0.78], 10.5),
+        // Overhead headliner ambient fill (2, delayed)
+        delayed([300.0, 6000.0], -12.0, Channel::Left, [-roof_x, hy + 0.24, hz + 0.35], 12.0),
+        delayed([300.0, 6000.0], -12.0, Channel::Right, [roof_x, hy + 0.24, hz + 0.35], 12.0),
+        // Behind-rear-seat subwoofer (1)
+        speaker([OPEN, 75.0], 0.0, Channel::Both, [0.0, hy - 0.58, hz + 1.05]),
+    ])
+}
+
+/// Tailored 8-speaker layout for the 2024 Ford Bronco (upright dash + kick-panel woofers, elevated
+/// rear roll-bar speaker pods, and cargo-side subwoofer).
+pub fn ats_bronco_2024_for_head(head: [f32; 3]) -> Option<Vec<Speaker>> {
+    if !valid_head(head) {
+        return None;
+    }
+    let [hx, hy, hz] = head;
+    let kick_x = (hx.abs() + 0.30).clamp(0.78, 1.02);
+    let dash_x = kick_x - 0.06;
+    let pod_x = (kick_x - 0.16).max(0.60);
+    Some(vec![
+        // Kick-panel woofers & upright dash-top tweeters (4)
+        speaker([85.0, 2400.0], 0.0, Channel::Left, [-kick_x, hy - 0.58, hz - 0.54]),
+        speaker([85.0, 2400.0], 0.0, Channel::Right, [kick_x, hy - 0.58, hz - 0.54]),
+        speaker([2400.0, OPEN], 0.0, Channel::Left, [-dash_x, hy - 0.10, hz - 0.70]),
+        speaker([2400.0, OPEN], 0.0, Channel::Right, [dash_x, hy - 0.10, hz - 0.70]),
+        // Upright center dash fill (1)
+        speaker([280.0, 4000.0], -6.0, Channel::Both, [0.0, hy - 0.12, hz - 0.72]),
+        // Elevated rear roll-bar pods (2, delayed)
+        delayed([120.0, 6500.0], -8.5, Channel::Left, [-pod_x, hy + 0.22, hz + 0.72], 9.0),
+        delayed([120.0, 6500.0], -8.5, Channel::Right, [pod_x, hy + 0.22, hz + 0.72], 9.0),
+        // Cargo-side subwoofer (1)
+        speaker([OPEN, 85.0], 0.0, Channel::Both, [0.0, hy - 0.52, hz + 0.98]),
+    ])
+}
+
 /// Selects the head-derived speaker layout for a vehicle not listed in [`in_truck`] or [`coach`]:
-/// ATS Road Trip cars/pickups get the 8-speaker compact layout; ATS trucks (or American truck brands)
-/// get the 12-speaker sleeper-cab layout; other trucks (e.g. ETS2 mod trucks) get the 4-speaker 2-way stage.
+/// flagship ATS trucks and pickups get dedicated cab-tuned profiles (Volvo VNL 2025, Cascadia/57X,
+/// Kenworth T680 2022, Ford F-150, Ford Bronco); other ATS cars/pickups get the 8-speaker compact
+/// layout; other ATS trucks get the 12-speaker sleeper layout; ETS2 mod trucks get the 4-speaker stage.
 pub fn for_head(id: &str, head: [f32; 3], is_ats: bool) -> (&'static str, Option<Vec<Speaker>>) {
     for_head_with_cars(id, head, is_ats, &[])
 }
@@ -440,6 +589,16 @@ pub fn for_head_with_cars(
     auto_cars: &[String],
 ) -> (&'static str, Option<Vec<Speaker>>) {
     let model = id.strip_prefix("vehicle.").unwrap_or(id);
+    match model {
+        "volvo.vnl2025" => return ("ATS Volvo VNL 2025 12-speaker layout", ats_vnl_2025_for_head(head)),
+        "freightliner.cascadia2024" | "freightliner.cascadia2019" | "westernstar.57x" => {
+            return ("ATS Cascadia/57X 12-speaker layout", ats_cascadia_for_head(head));
+        }
+        "kenworth.t680_2022" => return ("ATS Kenworth T680 2022 12-speaker layout", ats_t680_2022_for_head(head)),
+        "ford.f150_23" => return ("ATS Ford F-150 10-speaker layout", ats_f150_2023_for_head(head)),
+        "ford.bronco_24" => return ("ATS Ford Bronco 8-speaker layout", ats_bronco_2024_for_head(head)),
+        _ => {}
+    }
     if is_ats_car(id) || auto_cars.iter().any(|car| car == model) {
         ("ATS car/pickup 8-speaker layout", ats_car_for_head(head))
     } else if is_ats || is_ats_truck(id) {
@@ -2227,22 +2386,40 @@ mod tests {
     #[test]
     fn for_head_routes_ats_cars_ats_trucks_and_ets2_mods_cleanly() {
         let head = [-0.65, 1.40, 0.40];
-        // Road Trip cars get the 8-speaker compact layout.
-        for car in ["vehicle.ford.f150_23", "vehicle.ford.bronco_24", "ford.victoria_06", "vehicle.ford.mustang_67"] {
-            let (_, set) = for_head(car, head, true);
+        // Flagship ATS Road Trip vehicles hit their dedicated per-model layouts.
+        let (f150_label, f150) = for_head("vehicle.ford.f150_23", head, true);
+        assert!(f150_label.contains("Ford F-150"), "{f150_label}");
+        assert_eq!(f150.as_ref().map(Vec::len), Some(10));
+        assert!(are_sound(f150.as_ref().unwrap()));
+
+        let (bronco_label, bronco) = for_head("vehicle.ford.bronco_24", head, true);
+        assert!(bronco_label.contains("Ford Bronco"), "{bronco_label}");
+        assert_eq!(bronco.as_ref().map(Vec::len), Some(8));
+        assert!(are_sound(bronco.as_ref().unwrap()));
+
+        // Other Road Trip cars get the generic 8-speaker compact layout.
+        for car in ["ford.victoria_06", "vehicle.ford.mustang_67"] {
+            let (label, set) = for_head(car, head, true);
+            assert!(label.contains("8-speaker"), "{car}: {label}");
             assert_eq!(set.as_ref().map(Vec::len), Some(8), "{car}");
         }
-        // ATS trucks (by game flag or brand) get the 12-speaker sleeper layout.
-        for truck in [
-            "vehicle.freightliner.cascadia2024",
-            "vehicle.volvo.vnl2025",
-            "vehicle.kenworth.t680_2022",
-            "vehicle.westernstar.57x",
-            "vehicle.custom.mod_truck",
+        // Flagship ATS trucks hit their dedicated cab-tuned 12-speaker layouts.
+        for (truck, expected_tag) in [
+            ("vehicle.volvo.vnl2025", "Volvo VNL 2025"),
+            ("vehicle.freightliner.cascadia2024", "Cascadia/57X"),
+            ("vehicle.westernstar.57x", "Cascadia/57X"),
+            ("vehicle.kenworth.t680_2022", "Kenworth T680 2022"),
         ] {
-            let (_, set) = for_head(truck, head, true);
-            assert_eq!(set.as_ref().map(Vec::len), Some(12), "{truck}");
+            let (label, set) = for_head(truck, head, true);
+            assert!(label.contains(expected_tag), "{truck}: {label}");
+            let speakers = set.as_ref().unwrap();
+            assert_eq!(speakers.len(), 12, "{truck}");
+            assert!(are_sound(speakers), "{truck}");
         }
+        // Other ATS trucks get the generic 12-speaker sleeper layout.
+        let (mod_label, mod_set) = for_head("vehicle.custom.mod_truck", head, true);
+        assert_eq!(mod_label, "ATS sleeper 12-speaker layout");
+        assert_eq!(mod_set.as_ref().map(Vec::len), Some(12));
         // American truck brands also get the 12-speaker layout when `is_ats` is false.
         assert_eq!(for_head("vehicle.peterbilt.389", head, false).1.as_ref().map(Vec::len), Some(12));
         // ETS2 mods (including Ford F-MAX truck mod) stay on the 4-speaker generic layout.

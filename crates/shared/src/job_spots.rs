@@ -1,3 +1,6 @@
+// Copyright (C) 2026 MarkPlay
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! Static PE64 verification, pointer-chain decoding, `.data` Prism reflection parsing, and `placement_t`
 //! decoding for ETS2 / ATS pickup trailer spots and delivery parking spots.
 //!

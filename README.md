@@ -152,5 +152,7 @@ MarkPlay 介面與車機系統完整支援與 ETS2／ATS 同步的 **43 種語�
 ## 授權與來源標註（License & Attribution）
 
 - **授權條款**：本專案依 **[GNU General Public License v3.0 or later (GPL-3.0-or-later)](LICENSE)** 授權開源釋出。
+- **永久免費開源與唯一官方來源（GPL-3.0 第 5(d)／7(b) 條）**：MarkPlay 為永久免費開源專案，唯一官方下載與發布來源為本 GitHub 儲存庫（`markliao9453-pixelneon/markplayforets2baseonwestplay`），請勿購買任何第三方付費打包版本。
+- **商標與品牌保留聲明（GPL-3.0 第 7(e) 條）**：原始碼依 GPL-3.0-or-later 開放修改與再散布，但 **`MarkPlay` 名稱、原創圖示 Logo（`ui/public/markplay.png`、`app/icons/`）與官方自動更新頻道不授權第三方冒用**；任何公開衍生分支（Fork）皆須更名、替換品牌圖示，並依法完整保留原作者與上游版權聲明。
 - **上游來源（Based on WestPlay v2.4.1）**：本專案衍生自開源專案 **[WestPlay v2.4.1](https://github.com/enes-less/WestPlay)**（by `enes-less`，採 GPL-3.0-or-later 授權），保留完整 GPLv3 授權條款與原始第三方致謝；自動更新端點已替換為 MarkPlay 獨立簽章來源。
 - **第三方元件授權**：詳見 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) 與 [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md)。

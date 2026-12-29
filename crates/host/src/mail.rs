@@ -1,3 +1,6 @@
+// Copyright (C) 2026 MarkPlay
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! Messages backend: in-game ETS2 / ATS emails (parsed from `game.sii` via `westplay-mapdata`) plus
 //! an optional, strictly read-only IMAP4rev1 real-inbox reader over Windows native `schannel` TLS.
 //!

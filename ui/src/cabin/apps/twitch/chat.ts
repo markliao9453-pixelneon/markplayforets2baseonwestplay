@@ -1,3 +1,6 @@
+// Copyright (C) 2026 MarkPlay
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 /**
  * Lightweight anonymous Twitch IRC WebSocket client (`wss://irc-ws.chat.twitch.tv:443`).
  * Connects read-only as `justinfan<digits>` with `twitch.tv/tags` so the cabin player's

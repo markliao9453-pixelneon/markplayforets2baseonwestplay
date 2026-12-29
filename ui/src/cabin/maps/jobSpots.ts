@@ -1,3 +1,6 @@
+// Copyright (C) 2026 MarkPlay
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 import type { GeoJSONSource } from 'maplibre-gl'
 import type { JobInfo, JobSpot, JobSpots } from '../../shared/host'
 import { bearingOf } from './camera'

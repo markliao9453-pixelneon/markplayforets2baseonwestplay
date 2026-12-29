@@ -1,3 +1,6 @@
+// Copyright (C) 2026 MarkPlay
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! Secret roads (`flags.secret`) extracted from the game's map sectors for vanilla-like exploration:
 //! hidden until approached, revealed as dashed lines when the truck nears an entrance, and turned into
 //! explored styling once driven (or already present in the save game's `discovered_items`).

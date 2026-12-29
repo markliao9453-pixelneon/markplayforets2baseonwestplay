@@ -176,7 +176,13 @@ function ListPage() {
           onOpen={() => open('currency')}
         />
       </Group>
-      <Group>
+      <Group
+        footer={
+          isZh
+            ? 'MarkPlay 為永久免費開源專案（GPL-3.0-or-later，Based on WestPlay v2.4.1），唯一官方發布來源為 GitHub。'
+            : 'MarkPlay is free and open-source software (GPL-3.0-or-later, Based on WestPlay v2.4.1). Official source: GitHub.'
+        }
+      >
         <NavRow
           tile="transparent"
           icon={<img className="settings-app-icon" src={safariIcon} alt="" />}

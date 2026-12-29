@@ -3,9 +3,10 @@ import { appVersion } from '../bridge'
 import { Button, Checking, Group, Panel, Row, Switch } from '../room/parts'
 import { banner, useWords } from '../room/room'
 import { GLOW, useScreenAt } from '../room/screen'
+import { officialNoticeCopy } from '../notices'
 import { betaUpdatesCopy, lookForUpdate } from '../update'
 import { GAME_NAMES, type GameInfo } from '../setup'
-import { appLogPlace, type HostStatus } from '../useHostStatus'
+import { appLogPlace, openSocial, type HostStatus } from '../useHostStatus'
 import { type PageProps, screenState } from './page'
 
 /** How long the screen says the report was copied. */
@@ -23,6 +24,7 @@ export function About({ status, setup, cw, settings, update, showUpdate }: PageP
   const w = cw.about
   const currentSettings = settings.settings
   const betaCopy = betaUpdatesCopy(words.locale)
+  const officialNotice = officialNoticeCopy(words.locale)
   const [version, setVersion] = useState('')
   const [copied, setCopied] = useState(false)
   // Whether there's an update: the one found, or none after looking again.
@@ -85,6 +87,15 @@ export function About({ status, setup, cw, settings, update, showUpdate }: PageP
     >
       <Group place={4}>
         <Row title={w.version} value={version ? `${version} (Based on WestPlay v2.4.1)` : 'Based on WestPlay v2.4.1'} />
+        <Row
+          title={officialNotice.title}
+          detail={`${officialNotice.detail} ${officialNotice.trademark}`}
+          value={officialNotice.action}
+          link
+          onClick={() => {
+            openSocial('github').catch((error: unknown) => console.error('GitHub could not be opened', error))
+          }}
+        />
         {update ? (
           <Row
             title={cw.update.row}

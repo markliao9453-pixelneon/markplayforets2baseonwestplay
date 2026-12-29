@@ -1,3 +1,6 @@
+// Copyright (C) 2026 MarkPlay
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 import type { JobInfo } from '../../shared/host'
 import { isCompanyTrailerMarket } from './jobSpots'
 import type { Destination } from './places'

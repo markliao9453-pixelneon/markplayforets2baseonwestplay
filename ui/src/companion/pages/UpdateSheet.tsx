@@ -4,6 +4,7 @@ import { banner, explain, useGameRunning, useWords } from '../room/room'
 import { useScreen } from '../room/screen'
 import { type InstallReport, installIntoGame, type SetupState } from '../setup'
 import { appVersion } from '../bridge'
+import { newYearGreeting } from '../notices'
 import { installUpdate, noteSections, type Offer, onUpdateProgress, type Progress, versionHeading } from '../update'
 import type { CompanionWords } from './words'
 
@@ -37,6 +38,7 @@ export function UpdateSheet({ cw, offer, close }: { cw: CompanionWords; offer: O
     }
   }, [])
   const sections = noteSections(offer.notes, words.locale, currentVersion || undefined)
+  const newYear = newYearGreeting(words.locale)
   const downloaded = progress?.total ? progress.done >= progress.total : false
 
   useEffect(() => (working ? onUpdateProgress(setProgress) : undefined), [working])
@@ -66,6 +68,13 @@ export function UpdateSheet({ cw, offer, close }: { cw: CompanionWords; offer: O
       >
         <h2>{w.title.replace('{version}', offer.version)}</h2>
         <p>{w.sub}</p>
+        {newYear && (
+          <div className="cp-newyear-banner" role="note">
+            <span className="cp-newyear-badge">{newYear.badge}</span>
+            <strong>{newYear.title}</strong>
+            <span>{newYear.message}</span>
+          </div>
+        )}
         {working ? (
           <ol className="ob-stages cp-sheet-steps">
             <li data-now={!downloaded || undefined}>
@@ -134,6 +143,7 @@ function percent(progress: Progress, locale: string): string {
 export function FinishUpdate({ cw, setup }: { cw: CompanionWords; setup: SetupState }) {
   const w = cw.update.finish
   const words = useWords()
+  const newYear = newYearGreeting(words.locale)
   const screen = useScreen()
   const running = useGameRunning()
   const [report, setReport] = useState<InstallReport | null>(null)
@@ -190,6 +200,13 @@ export function FinishUpdate({ cw, setup }: { cw: CompanionWords; setup: SetupSt
       <section className="cp-sheet" role="dialog" aria-label={w.title} onClick={(event) => event.stopPropagation()}>
         <h2>{w.title}</h2>
         <p>{w.text}</p>
+        {newYear && (
+          <div className="cp-newyear-banner" role="note">
+            <span className="cp-newyear-badge">{newYear.badge}</span>
+            <strong>{newYear.title}</strong>
+            <span>{newYear.message}</span>
+          </div>
+        )}
         {plugin?.state === 'declined' && (
           <Note>
             <b>{words.install.declined.title}</b> {words.install.declined.text}

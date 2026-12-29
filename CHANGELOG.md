@@ -3,6 +3,31 @@
 What changed in each release of MarkPlay. The newest release's notes are what the app shows when it offers the
 update.
 
+## 2.8.0-beta.6 (2026-12-29)
+### [zh-TW] 繁體中文
+- **Beta 測試版（主力美卡專屬多聲道音響、伴生視窗嚴格 CSP 資安強化與官方開源標註）**：本版為 Beta 測試版，僅推送給已開啟「接收 Beta 測試版更新」的使用者（若已安裝 `beta.2` 插件無須重裝 `westplay.dll`）。
+- **主力美卡與皮卡專屬多聲道 3D 音場**：依實車座艙尺寸與喇叭配置，為 **Volvo VNL 2025（12 顆）**、**Freightliner Cascadia 2019／2024 與 Western Star 57X（12 顆）**、**Kenworth T680 2022（12 顆）**、**2023 Ford F-150 SuperCrew（10 顆含車頂氛圍環繞）** 與 **2024 Ford Bronco（8 顆含防滾架環繞音箱）** 補上專屬單體座標與分頻調校。
+- **資安防護強化**：伴生視窗啟用嚴格內容安全政策（CSP）白名單限制外部資源與腳本，並升級地圖引擎 `maplibre-gl` 至 `5.24.2` 修補上游 XSS 安全性漏洞。
+- **官方免費開源來源標註**：於伴生視窗「關於」頁與車機設定頁加上 MarkPlay 永久免費開源（GPL-3.0）與官方 GitHub 連結，方便辨識正版來源。
+
+### [zh-CN] 简体中文
+- **Beta 测试版（主力美卡专属多声道音响、伴生窗口严格 CSP 安全强化与官方开源标注）**：本版为 Beta 测试版，仅推送给已开启「接收 Beta 测试版更新」的用户（若已安装 `beta.2` 插件无需重装 `westplay.dll`）。
+- **主力美卡与皮卡专属多声道 3D 音场**：按实车座舱尺寸与扬声器布局，为 **Volvo VNL 2025（12 颗）**、**Freightliner Cascadia 2019／2024 与 Western Star 57X（12 颗）**、**Kenworth T680 2022（12 颗）**、**2023 Ford F-150 SuperCrew（10 颗含车顶氛围环绕）** 与 **2024 Ford Bronco（8 颗含防滚架环绕音箱）** 补上专属单体坐标与分频调校。
+- **安全防护强化**：伴生窗口启用严格内容安全策略（CSP）白名单限制外部资源与脚本，并升级地图引擎 `maplibre-gl` 至 `5.24.2` 修复上游 XSS 安全漏洞。
+- **官方免费开源来源标注**：在伴生窗口「关于」页与车机设置页加上 MarkPlay 永久免费开源（GPL-3.0）与官方 GitHub 链接，方便辨识正版来源。
+
+### [ja] 日本語
+- **Beta 先行版（主要 ATS 車種向け専用マルチチャンネル音響・CSP セキュリティ強化・公式ソース表記）**：本版は「Beta 版アップデートを受け取る」を有効にしたユーザー向けの先行テスト版です（`beta.2` 導入済みなら `westplay.dll` の再導入不要です）。
+- **主要 ATS トラック／ピックアップ専用 3D サウンド配置**：キャビン寸法に合わせ **Volvo VNL 2025（12ch）**、**Freightliner Cascadia 2019／2024・Western Star 57X（12ch）**、**Kenworth T680 2022（12ch）**、**2023 Ford F-150（10ch・ルーフ補助スピーカー付き）**、**2024 Ford Bronco（8ch・ロールバーポッド配置）** の専用座標とクロスオーバーを個別調整しました。
+- **セキュリティ強化**：コンパニオン画面に厳格な Content Security Policy（CSP）を適用し、地図エンジン `maplibre-gl` を `5.24.2` へ更新して上流の XSS 脆弱性を修正しました。
+- **公式オープンソース表記の追加**：コンパニオン「概要」画面および車載設定画面に、完全無料のオープンソース（GPL-3.0）であることと公式 GitHub リンクを明記しました。
+
+### [en] English
+- **Beta Preview (Flagship ATS Multi-Channel Audio, Strict Companion CSP & Official Open-Source Notices)**: Pre-release build for Beta-channel users (no `westplay.dll` reinstall needed if already on `beta.2`).
+- **Tailored Multi-Channel Audio for Flagship ATS Vehicles**: Added dedicated cab-tuned speaker coordinates and crossovers for **Volvo VNL 2025 (12-speaker)**, **Freightliner Cascadia 2019/2024 & Western Star 57X (12-speaker)**, **Kenworth T680 2022 (12-speaker)**, **2023 Ford F-150 SuperCrew (10-speaker with headliner fill)**, and **2024 Ford Bronco (8-speaker with roll-bar pods)**.
+- **Security Hardening**: Enabled a strict Content Security Policy (CSP) allowlist for the companion window and upgraded `maplibre-gl` to `5.24.2` to patch the upstream XSS sanitizer advisory.
+- **Official Free & Open-Source Attribution**: Added clear GPL-3.0 free software notices and the official GitHub link to the Companion About page and in-cabin Settings.
+
 ## 2.8.0-beta.5 (2026-12-29)
 ### [zh-TW] 繁體中文
 - **Beta 測試版（進貨場自動拉遠俯瞰視野）**：本版為 Beta 測試版，僅推送給已開啟「接收 Beta 測試版更新」的使用者（純前端更新，若已安裝 `beta.2` 插件無須重裝 `westplay.dll`）。

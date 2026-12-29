@@ -1,3 +1,6 @@
+// Copyright (C) 2026 MarkPlay
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 /**
  * Pure 6×4 responsive dashboard grid collision and bounds engine.
  *

@@ -1,3 +1,6 @@
+// Copyright (C) 2026 MarkPlay
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 import { isInHost } from '../../shared/host'
 import { DEFAULT_RADAR_CONFIG, radarAnnouncement, radarStrings, radarVolumeScale, type AlertKind } from './radar'
 

@@ -1,3 +1,6 @@
+// Copyright (C) 2026 MarkPlay
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 /**
  * Pure freight-yard overview zoom controller without DOM/`window` dependencies.
  * Smoothly zooms out the map (and eases pitch/puck centering in `liveMap.ts`) while entering or

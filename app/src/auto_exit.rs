@@ -1,3 +1,6 @@
+// Copyright (C) 2026 MarkPlay
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! Lightweight Mode B auto-exit watcher: keeps MarkPlay out of RAM after a gaming session ends without
 //! living in the system tray.
 //!

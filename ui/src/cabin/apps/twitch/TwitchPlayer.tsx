@@ -1,3 +1,6 @@
+// Copyright (C) 2026 MarkPlay
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 import { useEffect, useRef, useState } from 'react'
 import { isInHost, type TwitchQuality } from '../../../shared/host'
 import { useCabin } from '../../state/store'

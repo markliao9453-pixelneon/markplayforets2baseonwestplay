@@ -1,3 +1,6 @@
+// Copyright (C) 2026 MarkPlay
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 import { go, useCabin } from '../../state/store'
 import { useText } from '../../state/text'
 import { useMail } from './mail'

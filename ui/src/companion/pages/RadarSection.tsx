@@ -1,3 +1,6 @@
+// Copyright (C) 2026 MarkPlay
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 import { useCallback, useEffect, useState } from 'react'
 import { DEFAULT_RADAR_CONFIG, radarAnnouncement, radarStrings, type RadarConfig } from '../../cabin/maps/radar'
 import {

@@ -1,3 +1,6 @@
+// Copyright (C) 2026 MarkPlay
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 import type { Lyrics } from '../../shared/host'
 import type { WidgetSize } from './gridLayout'
 import type { NowPlayingSource } from './nowPlaying'

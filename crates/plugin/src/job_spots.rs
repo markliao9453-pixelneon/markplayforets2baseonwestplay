@@ -1,3 +1,6 @@
+// Copyright (C) 2026 MarkPlay
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! ETS2 / ATS live pickup trailer spot & delivery parking spot reader.
 //!
 //! Shares its PE64 signature and `.data` Prism reflection rules with the companion's offline healthcheck in

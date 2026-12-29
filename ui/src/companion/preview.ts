@@ -389,7 +389,13 @@ export function answer(command: string, args?: Record<string, unknown>): Promise
       window.open('https://kreosus.com/enes-less', '_blank', 'noopener')
       return later(undefined)
     case 'open_social':
-      window.open('https://discord.gg/JNqYadN8dG', '_blank', 'noopener')
+      window.open(
+        args?.site === 'github'
+          ? 'https://github.com/markliao9453-pixelneon/markplayforets2baseonwestplay'
+          : 'https://discord.gg/JNqYadN8dG',
+        '_blank',
+        'noopener',
+      )
       return later(undefined)
     case 'app_log_place':
       return later('C:\\Users\\Player\\Documents\\WestPlay\\logs\\app.log')

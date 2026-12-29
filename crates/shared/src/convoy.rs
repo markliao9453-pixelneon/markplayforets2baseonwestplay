@@ -1,3 +1,6 @@
+// Copyright (C) 2026 MarkPlay
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! Static PE verification, signature matching, and Convoy multiplayer layout resolution.
 //!
 //! Used both at rest (companion/setup verifying `eurotrucks2.exe` / `amtrucks.exe` after a game patch without

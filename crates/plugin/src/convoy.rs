@@ -1,3 +1,6 @@
+// Copyright (C) 2026 MarkPlay
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! ETS2 / ATS Convoy multiplayer reader (no teammate install required).
 //!
 //! Resolves the multiplayer manager and `mp_player_info_t` layout using the shared signature rules in

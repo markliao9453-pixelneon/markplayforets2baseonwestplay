@@ -1,3 +1,6 @@
+// Copyright (C) 2026 MarkPlay
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! Companion management for custom speed-alert voice packs (`Documents\WestPlay\voices\`).
 //!
 //! Lists the 8 standard voice/chime slots and which custom audio file is active for each, opens the folder in

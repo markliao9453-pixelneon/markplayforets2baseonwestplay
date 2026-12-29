@@ -1,3 +1,6 @@
+// Copyright (C) 2026 MarkPlay
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 /** Valid Mode B auto-exit idle delays in minutes (`0` = off). Mirrors `westplay_host::settings::AUTO_EXIT_CHOICES`. */
 export const AUTO_EXIT_CHOICES = [0, 5, 10, 15, 30] as const
 

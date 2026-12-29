@@ -518,6 +518,37 @@ button {
   min-height: 60px;
 }
 
+/* Seasonal New Year greeting banner on UpdateSheet / FinishUpdate (Dec 31 – Jan 3). */
+.cp-newyear-banner {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 11px 14px;
+  border-radius: 14px;
+  border: 1px solid rgb(251 191 36 / 0.34);
+  background: linear-gradient(135deg, rgb(251 191 36 / 0.16), rgb(249 115 22 / 0.1));
+}
+
+.cp-newyear-badge {
+  align-self: flex-start;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  color: #fde68a;
+}
+
+.cp-newyear-banner strong {
+  font-size: 13.5px;
+  font-weight: 650;
+  color: #fffbeb;
+}
+
+.cp-newyear-banner span:last-child {
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: rgb(255 251 235 / 0.84);
+}
+
 /* An update's notes: what's new, a list on a card of its own, scrolling if it's long. */
 .cp-sheet-notes {
   display: flex;

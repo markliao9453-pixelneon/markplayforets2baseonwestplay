@@ -1,3 +1,6 @@
+// Copyright (C) 2026 MarkPlay
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 import { create } from 'zustand'
 import { isInHost, type MailItem, type MailSnapshot, postToHost } from '../../../shared/host'
 

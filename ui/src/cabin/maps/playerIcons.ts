@@ -1,3 +1,6 @@
+// Copyright (C) 2026 MarkPlay
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 import type { Appearance } from '../state/appearance'
 
 /** Image ids registered in MapLibre for the light and dark hollow teardrop peer icons. */

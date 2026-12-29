@@ -1,3 +1,6 @@
+// Copyright (C) 2026 MarkPlay
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 //! Twitch: native CarPlay-style Twitch engine backed by an offscreen desktop WebView2 (`webview2-twitch`).
 //!
 //! Like YouTube (`youtube.rs`), the player never sees Twitch's webpage chrome or mobile Google Play banners:

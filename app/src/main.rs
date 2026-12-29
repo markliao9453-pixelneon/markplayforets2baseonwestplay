@@ -217,18 +217,20 @@ async fn mail_account_test(
         .map_err(|e| format!("Connection test failed: {e}"))?
 }
 
-/// MarkPlay's community link, at the foot of the companion's list.
+/// MarkPlay's community & official links, opened from the companion window.
 #[derive(serde::Deserialize)]
 #[serde(rename_all = "lowercase")]
 enum Social {
     Discord,
+    Github,
 }
 
-/// Opens MarkPlay's community link in the player's browser.
+/// Opens MarkPlay's fixed community or official repository link in the player's browser.
 #[tauri::command]
 fn open_social(site: Social) {
     westplay_host::browser::open(match site {
         Social::Discord => "https://discord.gg/JNqYadN8dG",
+        Social::Github => "https://github.com/markliao9453-pixelneon/markplayforets2baseonwestplay",
     });
 }
 

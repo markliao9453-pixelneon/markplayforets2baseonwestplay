@@ -1,3 +1,6 @@
+// Copyright (C) 2026 MarkPlay
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 import { useEffect, useState } from 'react'
 import { useText } from '../../state/text'
 import { countUnread, isMailUnread, refreshMail, useMail } from './mail'

@@ -1,3 +1,6 @@
+// Copyright (C) 2026 MarkPlay
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 import { describe, expect, it } from 'vitest'
 import { RELEASED_APP_IDS } from '../state/apps'
 import { canHideApp, moveApp, orderedApps, visibleApps } from './order'
