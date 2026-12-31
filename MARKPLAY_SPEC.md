@@ -360,3 +360,10 @@
 ### 11.2 移除 12/31 新年快樂期間限定橫幅（⏳ 待辦）
 - **規劃**：`v2.8.0`／`v2.8.1` 先保留；待下一版發版時一併移除 `ui/src/companion/notices.ts`、`ui/src/companion/pages/UpdateSheet.tsx`、`ui/src/companion/companion.css` 與 `ui/src/companion/notices.test.ts` 中的季節性新年橫幅程式與樣式。
 
+### 11.3 首頁儀表板「正在播放」支援 Twitch 實況小視窗（⏳ 待辦）
+- **現象**：觀看 Twitch 實況時切回首頁儀表板，右上角「正在播放」顯示「未在播放」且無畫面（背景僅持續播放聲音）。
+- **規劃修法**（純前端即可完成，後端已支援任意矩形 `show(x, y, width, height)`）：
+  - 將 `'twitch'` 加入 `ui/src/cabin/dashboard/nowPlaying.ts`（`NOW_PLAYING_ORDER`）與 `useNowPlaying.ts`（含等化器頁顯示目前實況資訊）。
+  - 參照 YouTube 的 `VideoWidget.tsx` 新增 `TwitchWidget.tsx`，切回儀表板時直接將 Twitch WebView2 縮入右上角小卡顯示，點擊可呼叫播放／暫停、靜音與全螢幕返回 Twitch，並處理 `leavePlayer()` 避免覆蓋小視窗顯示。
+
+
