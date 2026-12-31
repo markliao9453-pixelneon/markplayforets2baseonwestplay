@@ -106,15 +106,29 @@ export function stepJobRun(
 
     // Track mid-trip refueling cleanly (+5L threshold avoids sensor jitter).
     const added = fuel > prev.lastFuelLitres + 5 ? fuel - prev.lastFuelLitres : 0
+    const nextOdo = odo > 0 ? odo : prev.lastOdometerKm
+    const nextGameTime = gameTime > 0 ? gameTime : prev.lastGameTime
+    const nextIncome = job.income || prev.income
+    if (
+      added === 0 &&
+      Math.abs(fuel - prev.lastFuelLitres) < 0.25 &&
+      Math.abs(nextOdo - prev.lastOdometerKm) < 0.25 &&
+      nextGameTime === prev.lastGameTime &&
+      Math.abs(dmg - prev.lastCargoDamage) < 0.001 &&
+      nextIncome === prev.income &&
+      isAts === prev.isAts
+    ) {
+      return { active: prev, completed: null }
+    }
     return {
       active: {
         ...prev,
         fuelAddedLitres: prev.fuelAddedLitres + added,
         lastFuelLitres: fuel,
-        lastOdometerKm: odo > 0 ? odo : prev.lastOdometerKm,
-        lastGameTime: gameTime > 0 ? gameTime : prev.lastGameTime,
+        lastOdometerKm: nextOdo,
+        lastGameTime: nextGameTime,
         lastCargoDamage: dmg,
-        income: job.income || prev.income,
+        income: nextIncome,
         isAts,
       },
       completed: null,

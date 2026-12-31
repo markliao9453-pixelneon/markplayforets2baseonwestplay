@@ -18,7 +18,7 @@ use westplay_shared::{FixedStr, NEARBY_MAX, Nearby, NearbyPlayer};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::Memory::{
     MEM_COMMIT, MEMORY_BASIC_INFORMATION, PAGE_EXECUTE_READ, PAGE_EXECUTE_READWRITE, PAGE_EXECUTE_WRITECOPY,
-    PAGE_PROTECTION_FLAGS, PAGE_READONLY, PAGE_READWRITE, PAGE_WRITECOPY, VirtualQuery,
+    PAGE_GUARD, PAGE_PROTECTION_FLAGS, PAGE_READONLY, PAGE_READWRITE, PAGE_WRITECOPY, VirtualQuery,
 };
 use windows::core::PCWSTR;
 
@@ -125,7 +125,7 @@ fn is_readable(addr: usize, len: usize) -> bool {
         if queried == 0 || mbi.State != MEM_COMMIT {
             return false;
         }
-        if (mbi.Protect.0 & READABLE_PAGE_FLAGS.0) == 0 {
+        if (mbi.Protect.0 & PAGE_GUARD.0) != 0 || (mbi.Protect.0 & READABLE_PAGE_FLAGS.0) == 0 {
             return false;
         }
         let region_end = (mbi.BaseAddress as usize).saturating_add(mbi.RegionSize);

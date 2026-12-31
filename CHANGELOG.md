@@ -3,6 +3,43 @@
 What changed in each release of MarkPlay. The newest release's notes are what the app shows when it offers the
 update.
 
+## 2.8.0 (2026-12-31)
+### [zh-TW] 繁體中文
+- **🎆 新年快樂！感謝這一年一路同行**：祝所有歐卡／美卡司機朋友新的一年平安順行、趟趟滿載、一路綠燈！本版亦於 12/31～1/3 期間在更新通知視窗顯示期間限定新年祝福橫幅。
+- **任務接貨拖車格 🟢 ＋ 卸貨停車格 🔴 精準顯示**：接貨途中於目標拖車處繪製綠色接貨框與車頭方向箭頭，抵達目的地選擇停車難度後即時繪製紅色卸貨停車格；採車尾月台錨點精準對齊地面標線，完整相容貨運市場、外部合約、自備貨櫃、單體貨車（Rigid）與活動地圖，並置於 3D 建築上方避免遮擋（更新後請先由伴生視窗重新安裝 `westplay.dll`）。
+- **進貨場自動平滑拉遠俯瞰視野**：低速駛入接貨／卸貨貨場（或自由行駛低速進入公司貨場）時，地圖自動平滑拉遠至貨場俯瞰倍率並放平俯角，一次看清整個貨場動線與綠／紅停車格，開出貨場自動恢復原視角。
+- **60 Hz 即時車位追蹤與更順滑的行駛體驗**：取消 10 公尺內強制吸線改顯示真實車道位置，遙測更新頻率由 20 Hz 提升至 60 Hz、縮短鏡頭插值與轉向延遲，並最佳化任務紀錄寫入避免高頻卡頓。
+- **主力美卡與皮卡專屬多聲道 3D 音場**：依實車座艙尺寸與喇叭配置，為 **Volvo VNL 2025（12 顆）**、**Freightliner Cascadia 2019／2024 與 Western Star 57X（12 顆）**、**Kenworth T680 2022（12 顆）**、**2023 Ford F-150 SuperCrew（10 顆）** 與 **2024 Ford Bronco（8 顆）** 補齊專屬單體座標與分頻調校。
+- **測速系統獨立音量滑桿、首頁「正在播放」歌詞整合與伴生視窗升級**：車機與伴生視窗同步新增測速系統 `0%–100%` 獨立音量滑桿；首頁「正在播放」與歌詞整合為單一小卡；伴生視窗「地圖」頁全區塊可摺疊，準備地圖啟用 `mimalloc` 與依可用記憶體動態並行大幅提速，解除安裝「保留資料」同步保留自訂語音包。
+- **資安防護與官方開源標註**：伴生視窗啟用嚴格 CSP 白名單、升級 `maplibre-gl` 至 `5.24.2` 修補上游 XSS 漏洞，並於「關於」頁與車機設定頁補上 MarkPlay 永久免費開源（GPL-3.0）與官方 GitHub 連結。
+
+### [zh-CN] 简体中文
+- **🎆 新年快乐！感谢这一年一路同行**：祝所有欧卡／美卡司机朋友新的一年平安顺行、趟趟满载、一路绿灯！本版亦于 12/31～1/3 期间在更新通知窗口显示期间限定新年祝福横幅。
+- **任务接货拖车格 🟢 ＋ 卸货停车格 🔴 精准显示**：接货途中在目标拖车处绘制绿色接货框与车头方向箭头，抵达目的地选择停车难度后实时绘制红色卸货停车格；采用车尾月台锚点精准对齐地面标线，完整兼容货运市场、外部合约、自备货柜、单体货车（Rigid）与活动地图，并置于 3D 建筑上方避免遮挡（更新后请先通过伴生窗口重新安装 `westplay.dll`）。
+- **进货场自动平滑拉远俯瞰视野**：低速驶入接货／卸货货场（或自由行驶低速进入公司货场）时，地图自动平滑拉远至货场俯瞰倍率并放平俯角，一次看清整个货场布局与绿／红停车格，驶离货场自动恢复原视角。
+- **60 Hz 实时车位追踪与更顺滑的行驶体验**：取消 10 米内强制吸线改显示真实车道位置，遥测更新频率由 20 Hz 提升至 60 Hz、缩短镜头插值与转向延迟，并优化任务记录写入避免高频卡顿。
+- **主力美卡与皮卡专属多声道 3D 音场**：按实车座舱尺寸与扬声器布局，为 **Volvo VNL 2025（12 颗）**、**Freightliner Cascadia 2019／2024 与 Western Star 57X（12 颗）**、**Kenworth T680 2022（12 颗）**、**2023 Ford F-150 SuperCrew（10 颗）** 与 **2024 Ford Bronco（8 颗）** 补齐专属单体坐标与分频调校。
+- **测速系统独立音量滑块、首页「正在播放」歌词整合与伴生窗口升级**：车机与伴生窗口同步新增测速系统 `0%–100%` 独立音量滑块；首页「正在播放」与歌词整合为单个小卡；伴生窗口「地图」页全区块可折叠，准备地图启用 `mimalloc` 与按可用内存动态并行大幅提速，卸载「保留数据」同步保留自定义语音包。
+- **安全防护与官方开源标注**：伴生窗口启用严格 CSP 白名单、升级 `maplibre-gl` 至 `5.24.2` 修复上游 XSS 漏洞，并在「关于」页与车机设置页加上 MarkPlay 永久免费开源（GPL-3.0）与官方 GitHub 链接。
+
+### [ja] 日本語
+- **🎆 あけましておめでとうございます！いつも MarkPlay をご利用いただきありがとうございます**：新しい一年も安全運転で楽しいトラック旅になりますように！12/31〜1/3 の期間中はアップデート画面に期間限定の新年お祝いバナーを表示します。
+- **積込トレーラー枠 🟢 ＋ 荷降ろし駐車枠 🔴 の高精度表示**：積込時は対象トレーラー位置に緑枠と車両向き矢印、荷降ろし時は駐車難易度選択後に赤枠をリアルタイム描画。ドック後端アンカーで路面白線に正確に一致し、フレイトマーケット／外部契約／自家トレーラー／リジッド車／イベントマップに対応、3D 建物より前面に表示されます（更新後はコンパニオンから `westplay.dll` を再導入してください）。
+- **荷役場での自動俯瞰ズームアウト**：積込・荷降ろし先の荷役場（およびフリー走行で低速進入した会社敷地）に入ると地図が滑らかに俯瞰倍率へ引き、チルト角も緩やかになるため構内レイアウトと駐車枠を一目で把握できます。敷地外へ出ると元の走行視点へ自動復帰します。
+- **60 Hz リアルタイム自車追従**：10 m 強制ルート吸着を廃止して実車線位置を表示し、テレメトリを 20 Hz → 60 Hz へ高速化、カメラ補間と旋回追従の遅れを短縮するとともに高頻度記録書き込みを最適化しました。
+- **主要 ATS 車種向け専用マルチチャンネル 3D 音響**：実車キャビン寸法に合わせて **Volvo VNL 2025（12ch）**、**Freightliner Cascadia 2019／2024・Western Star 57X（12ch）**、**Kenworth T680 2022（12ch）**、**2023 Ford F-150（10ch）**、**2024 Ford Bronco（8ch）** の専用座標とクロスオーバーを個別調整しました。
+- **速度警報の独立音量・歌詞統合カード・コンパニオン改善**：車載／コンパニオン双方に `0%–100%` 独立音量スライダーを追加；ホームの再生中カードへ歌詞を統合；コンパニオン「マップ」画面の全セクション折りたたみ対応、`mimalloc`＋空きメモリ連動並列によるマップ準備高速化、データ保持アンインストール時のカスタム音声パック保護を追加しました。
+- **セキュリティ強化と公式オープンソース表記**：コンパニオン画面へ厳格な CSP を適用し `maplibre-gl` を `5.24.2` へ更新（上流 XSS 修正）、概要画面と車載設定に完全無料オープンソース（GPL-3.0）と公式 GitHub リンクを明記しました。
+
+### [en] English
+- **🎆 Happy New Year! Thanks for riding with MarkPlay all year**: Wishing every ETS2 & ATS driver safe miles, smooth hauls, and green lights ahead! Includes a seasonal New Year greeting banner on the update sheets during Dec 31 – Jan 3.
+- **Live Pickup Trailer Bay 🟢 & Delivery Parking Bay 🔴**: Draws a green pickup bay with heading arrow at your target trailer and a red delivery parking bay once you choose a parking difficulty, anchored to the rear dock to match in-game white markings and rendered above 3D buildings across Freight Market, External Contracts, Cargo Market, rigid trucks, and event maps (reinstall `westplay.dll` in the Companion app after updating).
+- **Automatic Freight-Yard Overview Zoom**: Smoothly zooms out and eases camera pitch when entering pickup/delivery yards (or rolling slowly into a company depot in free roam) so the full yard layout and bays are easy to spot, then restores your driving camera on exit.
+- **60 Hz True-Position Tracking**: Disabled forced 10 m lateral route snapping so the blue puck shows your true lane position, raised telemetry forwarding from 20 Hz to 60 Hz with tighter camera/heading responsiveness, and eliminated redundant high-frequency trip-tracker storage writes.
+- **Flagship ATS Multi-Channel 3D Cab Audio**: Added tailored cab-tuned speaker layouts and crossovers for **Volvo VNL 2025 (12-speaker)**, **Freightliner Cascadia 2019/2024 & Western Star 57X (12-speaker)**, **Kenworth T680 2022 (12-speaker)**, **2023 Ford F-150 SuperCrew (10-speaker)**, and **2024 Ford Bronco (8-speaker)**.
+- **Independent Radar Volume, Unified Now Playing Lyrics & Companion Upgrades**: Added a synced `0%–100%` speed-alert volume slider in both Cabin and Companion; unified Dashboard Now Playing and live lyrics into a single card; made all Companion Map sections collapsible, accelerated map preparation with `mimalloc` and memory-aware parallelism, and preserved custom voice packs when uninstalling with "Keep data".
+- **Security Hardening & Official Open-Source Notices**: Enabled a strict Companion CSP allowlist, upgraded `maplibre-gl` to `5.24.2` (upstream XSS fix), and added GPL-3.0 free software and official GitHub attribution to Companion About and in-cabin Settings.
+
 ## 2.8.0-beta.6 (2026-12-29)
 ### [zh-TW] 繁體中文
 - **Beta 測試版（主力美卡專屬多聲道音響、伴生視窗嚴格 CSP 資安強化與官方開源標註）**：本版為 Beta 測試版，僅推送給已開啟「接收 Beta 測試版更新」的使用者（若已安裝 `beta.2` 插件無須重裝 `westplay.dll`）。

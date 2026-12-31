@@ -37,13 +37,13 @@ jobs:
           conf = json.loads(Path("app/tauri.conf.json").read_text(encoding="utf-8"))
           current_version = conf["version"]
 
-          # Parse every `## X.Y.Z ...` section from CHANGELOG.md
-          pattern = re.compile(r"(?ms)^##\s+v?(\d+\.\d+(?:\.\d+)*)[^\r\n]*\r?\n(.*?)(?=^##\s+|\Z)")
+          # Parse every `## X.Y.Z` (including optional `-prerelease` suffix) section from CHANGELOG.md
+          pattern = re.compile(r"(?ms)^##\s+v?(\d+\.\d+(?:\.\d+)*(?:-[0-9A-Za-z.-]+)?)(?:\s[^\r\n]*)?\r?\n(.*?)(?=^##\s+|\Z)")
           sections = {m.group(1): m.group(2).strip() for m in pattern.finditer(changelog)}
 
           # Extract multi-version updater notes from current_version down to (excluding) 2.4.1
           escaped = re.escape(current_version)
-          multi_match = re.search(rf"(?ms)(^##\s+v?{escaped}\b.*?)(?=^##\s+v?2\.4\.1\b|\Z)", changelog)
+          multi_match = re.search(rf"(?ms)(^##\s+v?{escaped}(?:\s|$).*?)(?=^##\s+v?2\.4\.1(?:\s|$)|\Z)", changelog)
           multi_notes = multi_match.group(1).strip() if multi_match else sections.get(current_version, "")
 
           raw = subprocess.check_output(

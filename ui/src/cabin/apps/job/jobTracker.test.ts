@@ -81,4 +81,16 @@ describe('Job trip tracker', () => {
     expect(s4.completed?.fuelUsedLitres).toBe(155)
     expect(s4.completed?.cargoDamagePct).toBe(1)
   })
+
+  it('reuses the active object reference on unchanged 60 Hz telemetry frames', () => {
+    const s1 = stepJobRun(null, baseJob, tel({ gameTime: 1000, odometer: 10000, fuel: 500, cargoDamage: 0.01 }), false)
+    const s2 = stepJobRun(
+      s1.active,
+      baseJob,
+      tel({ gameTime: 1000, odometer: 10000.05, fuel: 499.95, cargoDamage: 0.01 }),
+      false,
+    )
+    expect(s2.active).toBe(s1.active)
+    expect(s2.completed).toBeNull()
+  })
 })

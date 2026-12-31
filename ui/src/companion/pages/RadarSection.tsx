@@ -204,6 +204,19 @@ export function RadarSection({
   const [playingKey, setPlayingKey] = useState<string | null>(null)
   const [radarOpen, setRadarOpen] = useState(false)
   const [voicePackOpen, setVoicePackOpen] = useState(false)
+  const [draftVolume, setDraftVolume] = useState(radar.volume)
+  const [lastSavedVolume, setLastSavedVolume] = useState(radar.volume)
+  if (radar.volume !== lastSavedVolume) {
+    setLastSavedVolume(radar.volume)
+    setDraftVolume(radar.volume)
+  }
+  const commitVolume = (next: number) => {
+    const clamped = Math.max(0, Math.min(100, Math.round(next)))
+    setDraftVolume(clamped)
+    if (clamped !== radar.volume) {
+      patchRadar({ volume: clamped })
+    }
+  }
 
   const refreshVoices = useCallback(async () => {
     clearCustomVoiceCache()
@@ -378,10 +391,13 @@ export function RadarSection({
                         max={100}
                         step={1}
                         aria-label={w.volume}
-                        value={radar.volume}
-                        onChange={(e) => patchRadar({ volume: Math.max(0, Math.min(100, Number(e.target.value))) })}
+                        value={draftVolume}
+                        onChange={(e) => setDraftVolume(Math.max(0, Math.min(100, Number(e.target.value))))}
+                        onPointerUp={(e) => commitVolume(Number(e.currentTarget.value))}
+                        onKeyUp={(e) => commitVolume(Number(e.currentTarget.value))}
+                        onBlur={(e) => commitVolume(Number(e.currentTarget.value))}
                       />
-                      <span className="rs-volume-value">{radar.volume}%</span>
+                      <span className="rs-volume-value">{draftVolume}%</span>
                     </div>
                   }
                 />

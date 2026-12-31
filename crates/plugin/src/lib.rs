@@ -147,6 +147,7 @@ unsafe fn shutdown() {
         bridge.plugin.truck_supported.store(0, std::sync::atomic::Ordering::Release);
         bridge.plugin.screen_layout.store(0, std::sync::atomic::Ordering::Release);
         bridge.plugin.pointer.active.store(0, std::sync::atomic::Ordering::Release);
+        bridge.plugin.job_spots.write(&westplay_shared::JobSpots::default());
     }
     // Give any render-thread call that is still inside a detour time to return before the DLL can be unloaded.
     std::thread::sleep(std::time::Duration::from_millis(100));

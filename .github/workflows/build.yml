@@ -184,13 +184,13 @@ jobs:
           if (Test-Path 'CHANGELOG.md') {
             $cl = Get-Content -Raw 'CHANGELOG.md'
             $escapedVer = [regex]::Escape($version)
-            if ($cl -match "(?ms)^##\s+$escapedVer[^\r\n]*\r?\n(.*?)(?=^##\s+|\z)") {
+            if ($cl -match "(?ms)^##\s+$escapedVer(?:\s[^\r\n]*)?\r?\n(.*?)(?=^##\s+|\z)") {
               $extracted = $Matches[1].Trim()
               if ($extracted) {
                 $releaseNotes = $extracted
               }
             }
-            if ($cl -match "(?ms)(^##\s+$escapedVer.*?)(?=^##\s+2\.4\.1\b|\z)") {
+            if ($cl -match "(?ms)(^##\s+$escapedVer(?:\s|$).*?)(?=^##\s+2\.4\.1(?:\s|$)|\z)") {
               $multi = $Matches[1].Trim()
               if ($multi) {
                 $updaterNotes = $multi

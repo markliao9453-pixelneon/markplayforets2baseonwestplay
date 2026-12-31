@@ -132,6 +132,7 @@ fn in_builder(builder: &Path, request: &Request, builds: &Builds, said: &mut dyn
     if let Err(error) = asked {
         let _ = child.kill();
         let _ = child.wait();
+        *builds.running.lock().unwrap_or_else(|e| e.into_inner()) = None;
         return failed(format!("the map builder couldn't be asked: {error}"));
     }
     // Its standard error, read beside (a pipe left unread would stall it), the last lines kept.

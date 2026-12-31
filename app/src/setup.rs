@@ -896,7 +896,8 @@ pub async fn remove_data(keep: bool, app: AppHandle, store: State<'_, SetupStore
         let until = std::time::Instant::now() + IN_USE_FOR;
         let kept = |path: &Path| {
             path.file_name().is_some_and(|name| {
-                name == COMPANION_BROWSER || (keep && (name == "maps" || name == westplay_host::customize::FOLDER))
+                name == COMPANION_BROWSER
+                    || (keep && (name == "maps" || name == westplay_host::customize::FOLDER || name == "voices"))
             })
         };
         let mut left = Vec::new();
@@ -946,7 +947,9 @@ pub fn leave_pc(keep: bool, app: AppHandle, store: State<SetupStore>) -> Result<
             .flatten()
             .map(|entry| entry.path())
             .filter(|path| {
-                path.file_name().is_none_or(|name| name != "maps" && name != westplay_host::customize::FOLDER)
+                path.file_name().is_none_or(|name| {
+                    name != "maps" && name != westplay_host::customize::FOLDER && name != "voices"
+                })
             })
             .chain([config.join(westplay_setup::record::FILE_NAME)])
             .collect()
@@ -954,7 +957,17 @@ pub fn leave_pc(keep: bool, app: AppHandle, store: State<SetupStore>) -> Result<
         vec![data, config]
     };
     if let Some(documents) = places::documents() {
-        paths.push(documents.join("WestPlay"));
+        let docs_dir = documents.join("WestPlay");
+        if keep {
+            for entry in std::fs::read_dir(&docs_dir).into_iter().flatten().flatten() {
+                let path = entry.path();
+                if path.file_name().is_none_or(|name| name != "voices") {
+                    paths.push(path);
+                }
+            }
+        } else {
+            paths.push(docs_dir);
+        }
     }
     let uninstaller = std::env::current_exe().ok().and_then(|exe| Some(exe.parent()?.join("uninstall.exe")));
     after_exit(&paths, uninstaller.filter(|path| path.is_file()).as_deref())?;

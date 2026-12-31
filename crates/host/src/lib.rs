@@ -636,6 +636,7 @@ pub fn run(mut config: Config, stop: Arc<AtomicBool>) -> Result<(), Error> {
                 game_running = running;
                 if !running {
                     players_closing = true;
+                    last_job_spots = None;
                     log!("the game closed: its web players are closed");
                 }
                 let _ = webview.post_json(&game_message(running));
@@ -2218,7 +2219,8 @@ pub fn run(mut config: Config, stop: Arc<AtomicBool>) -> Result<(), Error> {
                 let message = serde_json::json!({ "type": "job", "data": job });
                 let _ = webview.post_json(&message.to_string());
             }
-            if let Some(spots) = plugin.job_spots.read()
+            if game_running
+                && let Some(spots) = plugin.job_spots.read()
                 && last_job_spots != Some(spots)
             {
                 last_job_spots = Some(spots);
