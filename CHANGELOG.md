@@ -3,6 +3,27 @@
 What changed in each release of MarkPlay. The newest release's notes are what the app shows when it offers the
 update.
 
+## 2.8.1 (2026-12-31)
+### [zh-TW] 繁體中文
+- **2.8.0 fix（修正行駛地圖頓挫與車機畫面卡頓）**：本版為 `2.8.0` 效能與流暢度修補版（若已安裝 `2.8.0` 插件無須重裝 `westplay.dll`）。
+- **修正地圖藍點與鏡頭一頓一頓跳動**：調整主機遙測推送節拍至穩定 ~30 Hz 以對齊 Windows 系統時脈，並將地圖鏡頭插值改為依實際接收間隔平滑調整的自適應緩衝，無論遊戲跑 30 FPS 或 60+ FPS 都能保持 60 FPS 平順滑動。
+- **大幅降低車機介面 CPU 負擔**：為常駐測速橫幅加上掃描節流且無警報時零重繪，並收窄儀表板目的地／車輛／天氣小卡與車輛／工作／天氣 App 的遙測訂閱與城市查詢，顯著改善中低階電腦與市區行駛時的畫面掉幀。
+
+### [zh-CN] 简体中文
+- **2.8.0 fix（修复行驶地图顿挫与车机画面卡顿）**：本版为 `2.8.0` 性能与流畅度修补版（若已安装 `2.8.0` 插件无需重装 `westplay.dll`）。
+- **修复地图蓝点与镜头一顿一顿跳动**：调整主机遥测推送节拍至稳定 ~30 Hz 以对齐 Windows 系统时钟，并将地图镜头插值改为按实际接收间隔平滑调节的自适应缓冲，无论游戏运行在 30 FPS 还是 60+ FPS 都能保持 60 FPS 平顺滑动。
+- **大幅降低车机界面 CPU 负担**：为常驻测速横幅加入扫描节流且无警报时零重绘，并收窄仪表板目的地／车辆／天气小卡与车辆／工作／天气 App 的遥测订阅与城市查询，显著改善中低配电脑与市区行驶时的画面掉帧。
+
+### [ja] 日本語
+- **2.8.0 fix（走行マップのガクつきと車載 UI のフレーム低下を修正）**：`2.8.0` のパフォーマンス修正版です（`2.8.0` 導入済みなら `westplay.dll` の再導入は不要です）。
+- **自車マーカーとカメラの引っかかり・飛びを解消**：Windows の既定タイマー周期に合う安定した ~30 Hz 送信間隔へ見直し、受信間隔に応じて滑らかに伸縮する適応補間バッファへ刷新したことで、ゲームが 30 FPS〜60+ FPS のいずれでも 60 FPS で滑らかに追従します。
+- **車載 UI の CPU 負荷を大幅に軽減**：常駐する速度警報バナーの走査を間引き未警報時の再描画をゼロにし、ダッシュボード各ウィジェットや車両／仕事／天気アプリの購読範囲と最寄り都市検索を最適化して、市街地や中〜低スペック環境でのカクつきを改善しました。
+
+### [en] English
+- **2.8.0 fix (Map Stutter & Cabin UI Performance Fix)**: Hotfix for `2.8.0` (no `westplay.dll` reinstall required if already on `2.8.0`).
+- **Fixed Stuttering Truck Marker & Map Camera**: Aligned host telemetry pacing cleanly to ~30 Hz against Windows' default timer tick and switched the map camera to a smooth adaptive interpolation delay, eliminating stop-and-jump motion whether the game runs at 30 FPS or 60+ FPS.
+- **Reduced Cabin UI CPU Overhead**: Throttled background speed-camera scanning with zero re-renders when idle, and narrowed telemetry subscriptions and nearest-city lookups across Dashboard widgets and the Vehicle, Job, and Weather apps to eliminate frame drops in busy areas and on mid/lower-end CPUs.
+
 ## 2.8.0 (2026-12-31)
 ### [zh-TW] 繁體中文
 - **🎆 新年快樂！感謝這一年一路同行**：祝所有歐卡／美卡司機朋友新的一年平安順行、趟趟滿載、一路綠燈！本版亦於 12/31～1/3 期間在更新通知視窗顯示期間限定新年祝福橫幅。
