@@ -47,14 +47,22 @@ jobs:
           } else {
             $ErrorActionPreference = 'Continue'
             $base = $env:BEFORE_SHA
+            $diffBase = $null
             $files = @()
             if ($base -and $base -ne '0000000000000000000000000000000000000000') {
               $files = @(git diff --name-only "$base" HEAD 2>$null)
+              if ($LASTEXITCODE -eq 0 -and $files.Count -gt 0) {
+                $diffBase = $base
+              }
             }
-            if ($LASTEXITCODE -ne 0 -or $files.Count -eq 0) {
+            if (-not $diffBase) {
               $files = @(git diff --name-only HEAD~1 HEAD 2>$null)
+              if ($LASTEXITCODE -eq 0 -and $files.Count -gt 0) {
+                $diffBase = 'HEAD~1'
+              }
             }
-            $diffOk = ($LASTEXITCODE -eq 0 -and $files.Count -gt 0)
+            $diffOk = ($null -ne $diffBase)
+            $global:LASTEXITCODE = 0
             $ErrorActionPreference = 'Stop'
 
             if (-not $diffOk) {
@@ -65,8 +73,29 @@ jobs:
                 if ($f -like 'ui/*' -or $f -eq 'package.json' -or $f -eq 'package-lock.json') {
                   $uiChanged = $true
                 }
-                if ($f -eq 'Cargo.toml' -or $f -eq 'Cargo.lock' -or $f -eq '.github/workflows/build.yml' -or $f -like 'crates/shared/*') {
+                if ($f -eq 'Cargo.toml' -or $f -eq '.github/workflows/build.yml' -or $f -like 'crates/shared/*') {
                   $rustScope = 'workspace'
+                } elseif ($f -eq 'Cargo.lock') {
+                  $lockOnlyAppVersion = $false
+                  $ErrorActionPreference = 'Continue'
+                  $lockDiff = @(git diff -U2 "$diffBase" HEAD -- Cargo.lock 2>$null)
+                  $lockDiffOk = ($LASTEXITCODE -eq 0 -and $lockDiff.Count -gt 0)
+                  $global:LASTEXITCODE = 0
+                  $ErrorActionPreference = 'Stop'
+                  if ($lockDiffOk) {
+                    $hunks = @($lockDiff | Where-Object { $_ -like '@@ *' })
+                    $changed = @($lockDiff | Where-Object { ($_ -like '+*' -and $_ -notlike '+++*') -or ($_ -like '-*' -and $_ -notlike '---*') })
+                    $onlyVerLines = ($changed.Count -eq 2 -and @($changed | Where-Object { $_ -match '^[+-]version = "[^"]+"$' }).Count -eq 2)
+                    $isAppPkg = ($lockDiff -contains ' name = "westplay-app"')
+                    if ($hunks.Count -eq 1 -and $onlyVerLines -and $isAppPkg) {
+                      $lockOnlyAppVersion = $true
+                    }
+                  }
+                  if ($lockOnlyAppVersion) {
+                    $null = $crates.Add('westplay-app')
+                  } else {
+                    $rustScope = 'workspace'
+                  }
                 } elseif ($f -like 'crates/mapdata/*') {
                   foreach ($c in @('westplay-mapdata', 'westplay-setup', 'westplay-host', 'westplay-maps')) { $null = $crates.Add($c) }
                 } elseif ($f -like 'crates/setup/*') {
@@ -79,7 +108,7 @@ jobs:
                   $null = $crates.Add('westplay-probe')
                 } elseif ($f -like 'crates/maps/*') {
                   $null = $crates.Add('westplay-maps')
-                } elseif ($f -like 'app/src/*' -or $f -eq 'app/build.rs') {
+                } elseif ($f -like 'app/src/*' -or $f -like 'app/tests/*' -or $f -eq 'app/build.rs' -or $f -eq 'app/Cargo.toml' -or $f -eq 'app/tauri.conf.json') {
                   $null = $crates.Add('westplay-app')
                 }
               }
@@ -94,6 +123,8 @@ jobs:
           "rust_scope=$rustScope" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
           "rust_crates=$crateList" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
           Write-Host "Changed areas -> ui=$uiChanged, rust_scope=$rustScope, rust_crates=$crateList"
+          $global:LASTEXITCODE = 0
+          exit 0
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
