@@ -343,3 +343,20 @@
 - **Day 1（12/29）**：先做 `9.8`（原創檔版權標頭＋關於／README 聲明）與 `4.3`（美卡主力車型音響精調），收進一版 `beta.6` 驗證 CI 與實機。
 - **Day 2（12/30）**：做 `9.7`（嚴格 CSP 實測不破圖＋套件安全健檢）與 `UpdateSheet.tsx` 新年橫幅，發最後一版 `beta.7` / RC 確認 100% 綠燈且舊版升上來畫面正常。
 - **Day 3（12/31）**：整理 `v2.8.0` 正式版四語 `CHANGELOG.md`（首條帶新年快樂祝福）＋同步更新 `README.md` 與 13 語系 `docs/readme/README.*.md`（保留最新 5 版），升版發布今年壓軸正式版 `v2.8.0`！
+
+---
+
+## 11. 下一版待辦清單（`v2.8.2` / 後續版本）
+
+### 11.1 修正 Convoy 聯運顯示自己的名字與玩家名稱抽動（⏳ 待辦）
+- **現象**：SCS Convoy 聯運途中，地圖上會顯示玩家自己的名稱標籤，且名稱標籤一抽一抽地抖動。
+- **根因**：
+  1. `crates/plugin/src/convoy.rs` 僅以 `LOCAL_SELF_SQ = 0.09`（`0.3 m`）排除自身，車輛行駛時網路同步 `mp_player_info_t` 座標與 SDK 即時座標常差 0.5–3 m，導致自身漏進 `nearby.players` 並在 0.3 m 邊界反覆閃現。
+  2. `convoy.rs` 每 `50 ms` 更新原始座標，而 `ui/src/cabin/maps/liveMap.ts` 的 `syncPlayers` 未對 `around` 附近玩家做插值，且以 `33 ms` 節拍執行於 `updateCamera`（60 FPS 平滑移動）之前，導致玩家名稱 DOM Marker 與鏡頭錯拍抽動。
+- **規劃修法**（不動 PE 特徵碼與 `BRIDGE_VERSION`）：
+  - **插件端（`crates/plugin/src/convoy.rs`）**：放寬即時排除半徑至 `2.0 m` 並加入 sticky `self_ptr` 鎖定（行駛中於 `12 m` 內穩定過濾自身；若於無碰撞區誤鎖重疊隊友、對方拉開 > `12 m` 自動解除）。
+  - **前端（`ui/src/cabin/maps/liveMap.ts` + 純計算測試）**：對 `server === 0`（Convoy）補上同樣的自車防漏過濾（未重裝 `westplay.dll` 亦生效）；為 `around` 附近玩家建立平滑插值緩衝，並將玩家圖示與名稱投影移至 `updateCamera` 之後每幀對齊。
+
+### 11.2 移除 12/31 新年快樂期間限定橫幅（⏳ 待辦）
+- **規劃**：`v2.8.0`／`v2.8.1` 先保留；待下一版發版時一併移除 `ui/src/companion/notices.ts`、`ui/src/companion/pages/UpdateSheet.tsx`、`ui/src/companion/companion.css` 與 `ui/src/companion/notices.test.ts` 中的季節性新年橫幅程式與樣式。
+
