@@ -17,12 +17,17 @@ description: 在修改 Rust 或前端 TypeScript/React 程式碼、撰寫或除�
 - **MapLibre 與 `nearby` 通道**：
   - 擴充 `MapData` 欄位優先宣告為可選（`?`）並同步更新 `ui/src/cabin/maps/style.test.ts`；MapLibre 數值型 layout/paint 屬性讀取 feature property 時一律包 `['coalesce', ['to-number', ['get', ...]], 0]`。
   - 修改 `store.ts` 的 `truckersmp` / `nearby` 邏輯時須區分 `server === 0`（Convoy）與 `server !== 0`（TruckersMP），並確認 `connectHost.test.ts`。
+- **高頻遙測（60 Hz）與設定寫檔防呆**：
+  - 訂閱 `useLive` 且串接 Zustand `persist`（如 `jobTracker`）的更新函式，在資料未實質變動時必須回傳原本的物件參考（`prev`），避免每幀觸發同步 `localStorage.setItem`。
+  - 伴生視窗滑桿控制項（如音量、靈敏度）一律先存本機拖曳 state，放開／失焦時才 `commit` 寫入 `settings.json`；Rust 端 `SettingsFile::save` 須加鎖序列化 `.partial` 寫入。
 
 ## 2. Rust `--release` 測試與語法防呆
 - **CI 統一跑 `cargo test --release`**：所有單元測試（特別是堆疊追蹤、時間、`cfg!(debug_assertions)`）在 `--release` 下必須 100% 穩定；堆疊函式加 `#[inline(never)]`，測試基準不依賴測試函式內部的行號回傳位址。
-- **內部 API、解構與 Clippy**：
+- **內部 API、解構、記憶體安全與 Clippy**：
   - 呼叫 workspace 其他 crate 函式前必先讀原始定義（例如 `Archive::list()` 回傳 `Result<Option<Listing>, ArchiveError>`）。
   - 所有 `unsafe` 區塊補 `// SAFETY:`；`unsafe fn` 補 `# Safety` 文件註解。
+  - Windows `VirtualQuery` 檢查遊戲記憶體可讀性時，必須同時排除 `PAGE_GUARD`（`(mbi.Protect.0 & PAGE_GUARD.0) != 0`），避免觸發無法 `catch_unwind` 的 `STATUS_GUARD_PAGE_VIOLATION` 閃退。
+  - 任何持有原生行程 `HANDLE` 的早期錯誤分支，drop `Child` 前必先清空共用欄位；插件 `shutdown()` 與 Host 偵測 `!game_running` 時須同步清理共享記憶體與快取狀態。
   - 定長陣列 `[T; N]` 一律用方括號解構 `let [a, b]`，不可寫成 tuple `let (a, b)`。
   - 測試輔助閉包若對參數做算術運算後呼叫 `.max()` / `.min()` / `.abs()`，一律明確標註參數型別；僅供測試用的常數加 `#[cfg(test)]`。
   - 動態調整節流週期（如 `set_fps`）須保留基準時間並立即重算下次 `due`。
@@ -37,3 +42,4 @@ description: 在修改 Rust 或前端 TypeScript/React 程式碼、撰寫或除�
 - **2026-12-13｜`2.5.0`**：`surface/mod.rs` 測試閉包缺參數型別標註觸發 `E0282`。
 - **2026-12-17｜`2.6.0-beta.1` / `beta.2`**：`Settings` 新增欄位漏補測試結構字面值（`E0063`）；`trucks.rs` 測試把新呼叫放在 `remove_dir_all` 之後。
 - **2026-12-20｜`2.6.0`**：`junctions.rs` 測試手動建 `sector::Node` 漏填 `flags`；`host/src/lib.rs` 改 `screen_message` 簽章漏更新尾端測試。
+- **2026-12-31｜`2.8.0`**：`sync-releases.yml` 正則截斷 `-beta.N` 導致 `v2.6.0`/`v2.5.0` Release 被 `beta.1` 覆蓋；60 Hz 遙測下 `stepJobRun` 每幀建新物件導致每秒寫 60 次 `localStorage`；`is_readable()` 漏濾 `PAGE_GUARD`；`map_process.rs` 早退漏清 `Builds::running`；`RadarSection` 滑桿拖曳無鎖競態寫 `settings.json.partial`。

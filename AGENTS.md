@@ -11,6 +11,7 @@ ETS2 / ATS in-cabin CarPlay infotainment & desktop companion app (Tauri 2 + Rust
 - `app/` — Tauri desktop companion shell (`westplay.exe`), updater config (`tauri.conf.json`), `tests/version.rs`
 - `ui/` — Frontend (`npm`, `ui/package-lock.json`): `src/cabin/` (in-truck CarPlay UI & MapLibre map) and `src/companion/` (desktop companion)
 - `.agents/rules/` — Modular rules: `markplay-ci-safety.md` (always), `markplay-dev.md`, `markplay-release.md`, `convoy-maintenance.md`
+- `.agents/skills/` — On-demand skills: `pre-release-audit/` (4-track audit with A/B/C risk triage)
 
 ## Local Verification Commands
 - Rust: `cargo check --workspace --tests` and `cargo test --release --workspace`

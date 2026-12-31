@@ -13,9 +13,10 @@ description: MarkPlay 核心安全紅線、CI 防呆與規則索引（所有對�
 
 ## 絕對紅線（未經使用者明確要求禁止更動）
 - **簽章金鑰與驗簽鏈**：嚴禁修改 `.github/workflows/` 裡的簽章環境變數（如 `TAURI_SIGNING_PRIVATE_KEY`）及 `app/tauri.conf.json` 的 `pubkey`；維持 `app/tauri.release.conf.json` 的 `"createUpdaterArtifacts": false`，由 CI 以獨立 `minisign.exe` 簽章驗證並產生 `latest.json`／`beta.json`。
-- **編譯設定原則**：維持根目錄 `Cargo.toml` 的 `debug = false`、`strip = "symbols"`、`lto = false`、`codegen-units = 64`、`opt-level = 2`，不隨意改換 `lld-link`（避免 `WebView2LoaderStatic.lib` `/GL` 連結相容風險）。
-- **省編譯提交習慣**：只修改文件、規格書或規則檔（`AGENTS.md`、`MARKPLAY_SPEC.md`、`.agents/rules/*.md`）時，commit 訊息務必帶 `[skip ci]`；修改 `README.md` 與 `docs/readme/**` 已由 `paths-ignore` 自動跳過編譯。
+- **編譯設定原則**：維持根目錄 `Cargo.toml` 的 `debug = false`、`strip = "symbols"`、`lto = "thin"`、`codegen-units = 16`、`opt-level = "s"`（地圖幾何／壓縮 crate 維持 `opt-level = 3`），不隨意改換 `lld-link`（避免 `WebView2LoaderStatic.lib` `/GL` 連結相容風險）或 `panic = "abort"`（會破壞插件 `catch_unwind` 防閃退隔離）。
+- **省編譯提交習慣**：只修改文件、規格書或規則／Skill 檔（`AGENTS.md`、`MARKPLAY_SPEC.md`、`.agents/**`）時，commit 訊息務必帶 `[skip ci]`；修改 `README.md`、`docs/readme/**` 與 `.agents/**` 已由 `paths-ignore` 自動跳過編譯。
 
-## GitHub Actions PowerShell（`pwsh`）防呆
+## GitHub Actions PowerShell（`pwsh`）與發版腳本防呆
 - 允許外部 CLI（如 `gh release view`、`gh api`）回傳非零狀態的步驟，腳本尾端必須加 `$global:LASTEXITCODE = 0` 與 `exit 0`。
 - 動態旗標（如 `-p crate1 -p crate2`）一律組成 PowerShell 陣列並用 `@pkgArgs` 展開，禁止拼成單一字串。
+- **Changelog／Release 正則必含完整 SemVer 與空白邊界**：`sync-releases.yml` 與 `build.yml` 擷取版本標題時必須匹配可選 `-prerelease` 尾碼（如 `(?:\-[0-9A-Za-z.-]+)?`）並要求版號後接空白或行尾 `(?:\s|$)`，嚴禁使用 `\b` 或截斷 `-beta.N`（否則舊版 `-beta.1` 會覆蓋正式版 GitHub Release 說明）。
