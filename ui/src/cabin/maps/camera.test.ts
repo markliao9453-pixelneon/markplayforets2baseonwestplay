@@ -9,7 +9,12 @@ import {
   damp,
   dampBearing,
   easeInOut,
+  FOLLOW_DELAY_MS,
+  followDelayOf,
+  MAX_FOLLOW_DELAY_MS,
+  MIN_FOLLOW_DELAY_MS,
   samePose,
+  stepFollowDelay,
   type TruckSample,
   truckAt,
   zoomForSpeed,
@@ -45,6 +50,42 @@ describe('truckAt', () => {
   it('holds the last sample when time runs past it, and copes with none', () => {
     expect(truckAt(samples, 80)!.x).toBe(10)
     expect(truckAt([], 0)).toBeNull()
+  })
+})
+
+describe('adaptive follow delay', () => {
+  it('returns the default delay with fewer than two active samples and ignores parked gaps', () => {
+    expect(followDelayOf([])).toBe(FOLLOW_DELAY_MS)
+    expect(followDelayOf([sample(100, 0, 0)])).toBe(FOLLOW_DELAY_MS)
+    expect(followDelayOf([sample(0, 0, 0), sample(5000, 1, 0)])).toBe(FOLLOW_DELAY_MS)
+  })
+
+  it('scales above measured cadence and clamps within safe bounds', () => {
+    const at31ms = [0, 31, 62, 93, 124].map((t, i) => sample(t, i, 0))
+    expect(followDelayOf(at31ms)).toBeGreaterThanOrEqual(MIN_FOLLOW_DELAY_MS)
+    expect(followDelayOf(at31ms)).toBeLessThan(60)
+
+    const at50ms = [0, 50, 100, 150, 200].map((t, i) => sample(t, i, 0))
+    expect(followDelayOf(at50ms)).toBeCloseTo(80, 1)
+
+    const verySlow = [0, 120, 240, 360].map((t, i) => sample(t, i, 0))
+    expect(followDelayOf(verySlow)).toBe(MAX_FOLLOW_DELAY_MS)
+  })
+
+  it('advances smoothly without ever moving sample time backwards', () => {
+    const slow = [0, 60, 120, 180].map((t, i) => sample(t, i, 0))
+    let delay = MIN_FOLLOW_DELAY_MS
+    let now = 200
+    let prevSampleTime = now - delay
+    for (let i = 0; i < 30; i++) {
+      const dt = 16
+      now += dt
+      delay = stepFollowDelay(delay, slow, dt)
+      const sampleTime = now - delay
+      expect(sampleTime).toBeGreaterThan(prevSampleTime)
+      prevSampleTime = sampleTime
+    }
+    expect(delay).toBeGreaterThan(70)
   })
 })
 

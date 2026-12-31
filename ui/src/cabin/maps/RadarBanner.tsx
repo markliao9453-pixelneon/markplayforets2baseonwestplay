@@ -1,7 +1,7 @@
 // Copyright (C) 2026 MarkPlay
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useLanguage } from '../state/text'
 import { useCabin, useLive } from '../state/store'
 import { useMapData } from './mapData'
@@ -75,6 +75,21 @@ function AlertIcon({ kind }: { kind: ActiveAlert['kind'] }) {
   }
 }
 
+const RADAR_SCAN_INTERVAL_MS = 120
+
+function sameAlert(a: ActiveAlert | null, b: ActiveAlert | null): boolean {
+  if (a === b) return true
+  if (!a || !b) return false
+  return (
+    a.id === b.id &&
+    a.kind === b.kind &&
+    a.distanceMetres === b.distanceMetres &&
+    a.speedKmh === b.speedKmh &&
+    a.limitKmh === b.limitKmh &&
+    a.overspeed === b.overspeed
+  )
+}
+
 /**
  * Floating road & speed-alert warning banner (speed cameras, weigh stations, toll gates, borders, overspeed)
  * rendered inside the cabin shell so alerts remain visible across Maps, Dashboard, and media apps.
@@ -83,13 +98,13 @@ export function RadarBanner() {
   const map = useMapData()
   const radar = useCabin((s) => s.radar)
   const truckScreen = useCabin((s) => s.truckScreen)
-  const telemetry = useLive((s) => s.telemetry)
   const imperial = useLive((s) => s.mph)
   const cameraOutside = useLive((s) => s.cameraOutside)
   const gameShown = useLive((s) => s.gameShown)
   const audioMuted = cameraOutside || !gameShown
   const lang = useLanguage()
   const [hazards, setHazards] = useState<MapHazard[]>([])
+  const [alert, setAlert] = useState<ActiveAlert | null>(null)
 
   useEffect(() => {
     const url = map?.hazards
@@ -106,21 +121,41 @@ export function RadarBanner() {
     }
   }, [map?.hazards])
 
-  const alert = useMemo(() => {
-    if (!telemetry || truckScreen) return null
-    return scanForwardAlert(
-      hazards,
-      {
-        x: telemetry.x,
-        z: telemetry.z,
-        heading: telemetry.heading,
-        speedKmh: telemetry.speed * 3.6,
-        limitKmh: telemetry.navigationSpeedLimit > 0 ? telemetry.navigationSpeedLimit * 3.6 : 0,
-        paused: telemetry.paused,
-      },
-      radar,
-    )
-  }, [hazards, telemetry, radar, truckScreen])
+  useEffect(() => {
+    if (truckScreen || !radar.enabled) {
+      setAlert(null)
+      return
+    }
+    let lastScanAt = -Infinity
+    const evaluate = (telemetry: ReturnType<typeof useLive.getState>['telemetry'], force: boolean) => {
+      const now = performance.now()
+      if (!force && now - lastScanAt < RADAR_SCAN_INTERVAL_MS) return
+      lastScanAt = now
+      const next = telemetry
+        ? scanForwardAlert(
+            hazards,
+            {
+              x: telemetry.x,
+              z: telemetry.z,
+              heading: telemetry.heading,
+              speedKmh: telemetry.speed * 3.6,
+              limitKmh: telemetry.navigationSpeedLimit > 0 ? telemetry.navigationSpeedLimit * 3.6 : 0,
+              paused: telemetry.paused,
+            },
+            radar,
+          )
+        : null
+      setAlert((prev) => (sameAlert(prev, next) ? prev : next))
+    }
+    evaluate(useLive.getState().telemetry, true)
+    return useLive.subscribe((state, previous) => {
+      if (state.telemetry === previous.telemetry) return
+      const urgent =
+        Boolean(state.telemetry) !== Boolean(previous.telemetry) ||
+        state.telemetry?.paused !== previous.telemetry?.paused
+      evaluate(state.telemetry, urgent)
+    })
+  }, [hazards, radar, truckScreen])
 
   const lastId = useRef<string | null>(null)
   const lastBeepAt = useRef<number>(0)

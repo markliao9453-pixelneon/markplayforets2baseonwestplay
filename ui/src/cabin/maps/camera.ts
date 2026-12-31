@@ -1,5 +1,5 @@
 /**
- * The driving camera: follows the truck smoothly between telemetry updates (~60 a second), heading up,
+ * The driving camera: follows the truck smoothly between telemetry updates (~30 a second), heading up,
  * with the map's rotation damped so it never twitches, and zoomed out as the truck speeds up.
  */
 
@@ -16,8 +16,44 @@ export interface TruckSample {
   speed: number
 }
 
-/** How far behind the latest sample the camera runs, so it always has two samples to move between. */
-export const FOLLOW_DELAY_MS = 18
+/** Default how far behind the latest sample the camera runs, so it always has two samples to move between. */
+export const FOLLOW_DELAY_MS = 55
+/** Lower and upper bounds for the adaptive interpolation buffer (ms). */
+export const MIN_FOLLOW_DELAY_MS = 50
+export const MAX_FOLLOW_DELAY_MS = 120
+/** Headroom multiplier above measured sample spacing so IPC / frame-time jitter doesn't starve interpolation. */
+const FOLLOW_DELAY_MULTIPLIER = 1.6
+/** Ignore gaps longer than this (parked / paused truck) when estimating active telemetry cadence. */
+const MAX_ACTIVE_SAMPLE_GAP_MS = 250
+/** Smoothing time constant for adaptive follow delay changes (ms). */
+const FOLLOW_DELAY_TAU_MS = 600
+
+/** Target follow delay (ms) derived from recent active inter-sample gaps, clamped to safe bounds. */
+export function followDelayOf(samples: readonly TruckSample[]): number {
+  if (samples.length < 2) return FOLLOW_DELAY_MS
+  let sum = 0
+  let count = 0
+  for (let i = 1; i < samples.length; i++) {
+    const gap = samples[i].time - samples[i - 1].time
+    if (gap > 0 && gap <= MAX_ACTIVE_SAMPLE_GAP_MS) {
+      sum += gap
+      count++
+    }
+  }
+  if (count === 0) return FOLLOW_DELAY_MS
+  const wanted = (sum / count) * FOLLOW_DELAY_MULTIPLIER
+  return Math.min(MAX_FOLLOW_DELAY_MS, Math.max(MIN_FOLLOW_DELAY_MS, wanted))
+}
+
+/** Smoothly advances the active follow delay while keeping `now - delay` monotonic so the puck never steps back. */
+export function stepFollowDelay(current: number, samples: readonly TruckSample[], dt: number): number {
+  const target = followDelayOf(samples)
+  const safeDt = Math.max(0, dt)
+  const damped = damp(current, target, safeDt, FOLLOW_DELAY_TAU_MS)
+  // Never grow delay faster than half of elapsed frame time, guaranteeing `now - delay` moves strictly forward.
+  const maxAllowed = current + safeDt * 0.5
+  return Math.min(MAX_FOLLOW_DELAY_MS, Math.max(MIN_FOLLOW_DELAY_MS, Math.min(damped, maxAllowed)))
+}
 
 /** The truck's compass bearing in degrees (clockwise from north, as MapLibre's), from its heading. */
 export function bearingOf(heading: number): number {

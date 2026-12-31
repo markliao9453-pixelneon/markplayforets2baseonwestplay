@@ -5,7 +5,7 @@ import { useMapData } from '../maps/mapData'
 import { useClockStyle } from '../state/hooks'
 import { useCabin, useLive } from '../state/store'
 import { useText } from '../state/text'
-import { destinationView } from './destination'
+import { destinationView, nearestCity } from './destination'
 import type { DashboardCardId } from './gridLayout'
 
 /* What the Dashboard's 6×4 grid shows, for the widgets (widgets.tsx) and the Dashboard itself. */
@@ -15,10 +15,21 @@ export function useDestinationView() {
   const text = useText()
   const labels = useMapData()?.labels
   const clock = useClockStyle()
+  const routeEnd = useLive((state) => state.route?.nodes.at(-1)?.position ?? null)
+  const routeCity = useMemo(() => (routeEnd && labels ? nearestCity(routeEnd, labels) : null), [routeEnd, labels])
   return useLive(
     useShallow((state) => {
-      const end = state.route?.nodes.at(-1)?.position ?? null
-      const view = destinationView(state.job, end, state.telemetry, labels ?? [], text, state.clockShift, clock, state.mph)
+      const view = destinationView(
+        state.job,
+        routeEnd,
+        state.telemetry,
+        labels ?? [],
+        text,
+        state.clockShift,
+        clock,
+        state.mph,
+        routeCity,
+      )
       return view ?? EMPTY
     }),
   )

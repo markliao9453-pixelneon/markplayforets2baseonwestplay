@@ -1,4 +1,5 @@
-import type { ReactNode } from 'react'
+import { type ReactNode, useMemo } from 'react'
+import { useShallow } from 'zustand/react/shallow'
 import { formatGameTime, formatTripTime } from '../../../shared/format'
 import { nearestCity } from '../../dashboard/destination'
 import { isNight, nextChange, roads, weatherView } from '../../dashboard/weather'
@@ -28,10 +29,15 @@ export function WeatherApp() {
   // Changes once a game minute: the clock of the next change, and night or day.
   const gameTime = useLive((state) => (state.telemetry ? cabClock(state.telemetry, state.clockShift) : null))
   const labels = useMapData()?.labels
-  const place = useLive((state) => {
-    const t = state.telemetry
-    return t && labels ? nearestCity([t.x, t.z], labels) : null
-  })
+  const cell = useLive(
+    useShallow((state) =>
+      state.telemetry ? ([Math.round(state.telemetry.x / 200), Math.round(state.telemetry.z / 200)] as const) : null,
+    ),
+  )
+  const place = useMemo(() => (cell && labels ? nearestCity([cell[0] * 200, cell[1] * 200], labels) : null), [
+    cell,
+    labels,
+  ])
 
   if (!weather || gameTime === null) {
     return (

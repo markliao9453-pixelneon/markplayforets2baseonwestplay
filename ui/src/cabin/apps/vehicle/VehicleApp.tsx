@@ -1,3 +1,4 @@
+import { useShallow } from 'zustand/react/shallow'
 import { useAppIcon } from '../../state/hooks'
 import { useLive } from '../../state/store'
 import { useText } from '../../state/text'
@@ -21,8 +22,51 @@ export function VehicleApp() {
   const text = useText()
   const w = text.markplay.vehicle
   const truck = useLive((state) => state.truck)
-  const t = useLive((state) => state.telemetry)
   const mph = useLive((state) => state.mph)
+  const t = useLive(
+    useShallow((state) => {
+      const raw = state.telemetry
+      if (!raw) return null
+      return {
+        odometer: Math.round(raw.odometer ?? 0),
+        fuel: Math.round(Math.max(0, raw.fuel ?? 0)),
+        adblue: Math.round(Math.max(0, raw.adblue ?? 0)),
+        fuelRange: Math.round(raw.fuelRange ?? 0),
+        fuelAvgConsumption: Math.round((raw.fuelAvgConsumption ?? 0) * 1000) / 1000,
+        wearEngine: Math.round((raw.wearEngine ?? 0) * 100) / 100,
+        wearTransmission: Math.round((raw.wearTransmission ?? 0) * 100) / 100,
+        wearCabin: Math.round((raw.wearCabin ?? 0) * 100) / 100,
+        wearChassis: Math.round((raw.wearChassis ?? 0) * 100) / 100,
+        wearWheels: Math.round((raw.wearWheels ?? 0) * 100) / 100,
+        trailerConnected: Boolean(raw.trailerConnected),
+        trailerWearBody: Math.round((raw.trailerWearBody ?? 0) * 100) / 100,
+        trailerWearChassis: Math.round((raw.trailerWearChassis ?? 0) * 100) / 100,
+        trailerWearWheels: Math.round((raw.trailerWearWheels ?? 0) * 100) / 100,
+        brakeAirPressure:
+          raw.brakeAirPressure !== undefined ? Math.round(raw.brakeAirPressure * 2) / 2 : undefined,
+        waterTemperature: raw.waterTemperature !== undefined ? Math.round(raw.waterTemperature) : undefined,
+        oilTemperature: raw.oilTemperature !== undefined ? Math.round(raw.oilTemperature) : undefined,
+        oilPressure: raw.oilPressure !== undefined ? Math.round(raw.oilPressure * 2) / 2 : undefined,
+        batteryVoltage: raw.batteryVoltage !== undefined ? Math.round(raw.batteryVoltage * 10) / 10 : undefined,
+        retarderLevel: raw.retarderLevel ?? 0,
+        motorBrake: Boolean(raw.motorBrake),
+        differentialLock: Boolean(raw.differentialLock),
+        parkingBrake: Boolean(raw.parkingBrake),
+        beacon: Boolean(raw.beacon),
+        hazardWarning: Boolean(raw.hazardWarning),
+        wipers: Boolean(raw.wipers),
+        highBeam: Boolean(raw.highBeam),
+        lowBeam: Boolean(raw.lowBeam),
+        warningAirEmergency: Boolean(raw.warningAirEmergency),
+        warningAirPressure: Boolean(raw.warningAirPressure),
+        warningOilPressure: Boolean(raw.warningOilPressure),
+        warningWaterTemp: Boolean(raw.warningWaterTemp),
+        warningBattery: Boolean(raw.warningBattery),
+        warningFuel: Boolean(raw.warningFuel),
+        warningAdblue: Boolean(raw.warningAdblue),
+      }
+    }),
+  )
   const icon = useAppIcon('vehicle')
 
   if (!t && !truck) {

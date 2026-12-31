@@ -57,6 +57,7 @@ export function destinationView(
   clockShift: number,
   clock: ClockStyle = HOURS_24,
   mph = false,
+  resolvedCity?: string | null,
 ): DestinationView | null {
   // Late or not by the player's own time, as the job's; shown by the cab's clock (a Convoy session's, in
   // the time zone where the truck is: `cabClock`).
@@ -98,9 +99,10 @@ export function destinationView(
   }
   if (routeEnd && telemetry && routeLeft !== null) {
     const minutes = telemetry.navigationTime / 60
+    const city = resolvedCity !== undefined ? resolvedCity : nearestCity(routeEnd, labels)
     return {
       kicker: text.destination,
-      title: nearestCity(routeEnd, labels) ?? text.mapPoint,
+      title: city ?? text.mapPoint,
       subtitle: null,
       detail: `${formatGameTime(Math.round(cab + minutes), clock)} ${text.arrival} · ${formatTripTime(minutes, text)}`,
       late: false,

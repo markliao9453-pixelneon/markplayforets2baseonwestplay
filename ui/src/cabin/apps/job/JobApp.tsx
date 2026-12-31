@@ -1,3 +1,4 @@
+import { useShallow } from 'zustand/react/shallow'
 import { formatTripDistance } from '../../../shared/format'
 import type { GameCurrencyInfo } from '../../../shared/host'
 import { useAppIcon } from '../../state/hooks'
@@ -39,7 +40,25 @@ export function JobApp() {
   const w = text.markplay.job
   const isZh = text.locale.toLowerCase().startsWith('zh')
   const job = useLive((state) => state.job)
-  const telemetry = useLive((state) => state.telemetry)
+  const telemetry = useLive(
+    useShallow((state) => {
+      const raw = state.telemetry
+      if (!raw) return null
+      return {
+        navigationDistance: Math.max(0, Math.round((raw.navigationDistance ?? 0) / 10) * 10),
+        navigationTime: Math.round((raw.navigationTime ?? 0) / 60) * 60,
+        gameTime: raw.gameTime,
+        fuel: Math.round(Math.max(0, raw.fuel ?? 0)),
+        fuelRange: Math.round(Math.max(0, raw.fuelRange ?? 0)),
+        fuelAvgConsumption: Math.round((raw.fuelAvgConsumption ?? 0) * 1000) / 1000,
+        cargoDamage: Math.round((raw.cargoDamage ?? 0) * 100) / 100,
+        trailerConnected: raw.trailerConnected,
+        trailerWearBody: Math.round((raw.trailerWearBody ?? 0) * 100) / 100,
+        trailerWearChassis: Math.round((raw.trailerWearChassis ?? 0) * 100) / 100,
+        trailerWearWheels: Math.round((raw.trailerWearWheels ?? 0) * 100) / 100,
+      }
+    }),
+  )
   const mph = useLive((state) => state.mph)
   const gameCurrency = useLive((state) => state.gameCurrency)
   const gameCurrencyInfo = useLive((state) => state.gameCurrencyInfo)

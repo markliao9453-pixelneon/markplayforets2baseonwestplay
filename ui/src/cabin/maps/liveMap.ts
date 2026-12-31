@@ -35,6 +35,7 @@ import {
   FOLLOW_DELAY_MS,
   GLIDE_MS,
   samePose,
+  stepFollowDelay,
   type TruckSample,
   truckAt,
   zoomForSpeed,
@@ -117,7 +118,7 @@ const PUCK_FROM_TOP = 0.66
 const BEARING_TAU_MS = 140
 const ZOOM_TAU_MS = 850
 const SMART_ZOOM_IN_TAU_MS = 450
-const SAMPLES_KEPT = 8
+const SAMPLES_KEPT = 16
 /** Place names' type size (a second line smaller: labelLines; both times the player's text size,
  * `nameScale`), and halo (maps.css), and the space kept between two names, pixels. */
 const LABEL_SIZE = 26
@@ -223,6 +224,8 @@ interface LiveMap {
   aheadShown: readonly OtherPlayer[] | null
   /** The following camera's damped bearing, zoom, pitch, puck vertical position, and auto-zoom hysteresis states. */
   camera: { bearing: number; zoom: number; pitch: number; puckFromTop: number } | null
+  /** Current adaptive interpolation delay behind live telemetry arrival time (ms). */
+  followDelay: number
   smartZoom: SmartZoomState
   yardZoom: YardZoomState
   currentPeers: PeerSample[]
@@ -466,6 +469,7 @@ function create(data: MapData, appearance: Appearance): LiveMap {
     aheadTold: 0,
     aheadShown: null,
     camera: null,
+    followDelay: FOLLOW_DELAY_MS,
     smartZoom: INITIAL_SMART_ZOOM_STATE,
     yardZoom: INITIAL_YARD_ZOOM_STATE,
     currentPeers: [],
@@ -1071,6 +1075,7 @@ function place() {
       if (!mapFrameDue(now, lastFrame, frameMs, useCabin.getState().targetFps)) return
       const dt = Math.min(now - lastFrame, 100)
       lastFrame = now
+      current.followDelay = stepFollowDelay(current.followDelay, samples, dt)
       syncAppearance(current)
       syncGarages(current)
       syncSecretRoads(current, now)
@@ -1258,7 +1263,7 @@ function glideToTruck(target: LiveMap) {
   const { map } = target
   // A zoom the player chose while browsing (the wheel, the buttons) stays: the camera follows at it.
   if (target.mode === 'browse' && Math.abs(map.getZoom() - target.browsedFrom) > 0.01) {
-    const speed = truckAt(samples, performance.now() - FOLLOW_DELAY_MS)?.speed ?? 0
+    const speed = truckAt(samples, performance.now() - target.followDelay)?.speed ?? 0
     const rawBase = baseFollowZoom(speed)
     const effectiveBase = target.yardZoom.active ? Math.min(rawBase, YARD_OVERVIEW_ZOOM) : rawBase
     target.zoomOffset = clampZoomOffset(map.getZoom() - effectiveBase)
@@ -1282,7 +1287,7 @@ export function zoomLiveMap(direction: 1 | -1) {
   if (!live) return
   live.touched = performance.now()
   // Browsing, or with no truck to follow (none yet: the camera only follows one), the map itself zooms.
-  const following = truckAt(samples, performance.now() - FOLLOW_DELAY_MS) !== null
+  const following = truckAt(samples, performance.now() - live.followDelay) !== null
   if (live.mode === 'browse' || !following) {
     live.map.easeTo({ zoom: live.map.getZoom() + direction, duration: 300 })
   } else {
@@ -1452,7 +1457,7 @@ function syncRoute(target: LiveMap, now: number) {
     shown.restAfter = null
     shown.headFrom = null
   }
-  const truck = truckAt(samples, now - FOLLOW_DELAY_MS)
+  const truck = truckAt(samples, now - target.followDelay)
   // The way the truck faces, on the ground (x east, z south), from its compass bearing.
   const facing = truck && along(bearingOf(truck.heading))
   const found = route && truck ? progressOf(shown.spans, routeNext, [truck.x, truck.z], facing ?? undefined) : null
@@ -1484,7 +1489,7 @@ function syncRoute(target: LiveMap, now: number) {
 }
 
 function updateCamera(target: LiveMap, now: number, dt: number) {
-  const truck = truckAt(samples, now - FOLLOW_DELAY_MS)
+  const truck = truckAt(samples, now - target.followDelay)
   const { map, puck } = target
   if (!truck) return
 

@@ -2142,7 +2142,7 @@ pub fn run(mut config: Config, stop: Arc<AtomicBool>) -> Result<(), Error> {
             }
         }
 
-        if last_telemetry_post.elapsed() >= Duration::from_millis(16) {
+        if last_telemetry_post.elapsed() >= TELEMETRY_POST_EVERY {
             last_telemetry_post = Instant::now();
             let plugin = &bridge.bridge().plugin;
             // A write the game never finished (it crashed in the middle) reads as nothing: nothing to send. A
@@ -2497,6 +2497,10 @@ fn has_module(pid: u32, names: &[&str]) -> bool {
 
 /// How often the players around the player under TruckersMP may go to the page.
 const NEARBY_POST_EVERY: Duration = Duration::from_millis(33);
+/// How often live truck telemetry goes to the cabin page (~30–34 Hz).
+/// Sized just below two Windows default 15.625 ms timer ticks (~31.25 ms) so `sleep(1ms)` loops don't
+/// slip into a third tick (~47 ms) while cutting WebView IPC + React load in half vs 60 Hz.
+const TELEMETRY_POST_EVERY: Duration = Duration::from_millis(29);
 
 /// `{"type":"nearby","server":…,"local":…,"players":[[id, x, z, heading], …]}`: TruckersMP's players around
 /// the player (`server` its game server's id, `local` the player's own number; `null` for none: not under

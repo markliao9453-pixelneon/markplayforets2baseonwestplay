@@ -1,4 +1,5 @@
-import { type CSSProperties, useRef, useState } from 'react'
+import { type CSSProperties, useMemo, useRef, useState } from 'react'
+import { useShallow } from 'zustand/react/shallow'
 import { LyricsLines } from '../apps/Lyrics'
 import { type Backdrop, type Look, useWordsOver, wordsClass } from '../apps/music/contrast'
 import { Crossfade } from '../apps/music/Crossfade'
@@ -350,11 +351,10 @@ function MusicWidget({
 export function DestinationWidget({ size = 'M' }: WidgetProps) {
   const view = useDestinationView()
   const job = useLive((state) => state.job)
-  const telemetry = useLive((state) => state.telemetry)
+  const navMeters = useLive((state) => Math.max(0, Math.round((state.telemetry?.navigationDistance ?? 0) / 10) * 10))
   const details = useCabin((state) => state.dashboardLayout.details)
 
   const routeKey = view !== EMPTY ? `${view.kicker}|${view.title}|${view.subtitle ?? ''}` : ''
-  const navMeters = Math.max(0, telemetry?.navigationDistance ?? 0)
   const routeOrigin = useRef<{ key: string; totalMeters: number }>({ key: '', totalMeters: 0 })
   if (routeKey !== routeOrigin.current.key) {
     routeOrigin.current = { key: routeKey, totalMeters: navMeters }
@@ -435,34 +435,42 @@ export function VehicleWidget({ size = 'M' }: WidgetProps) {
   const text = useText()
   const w = text.markplay.vehicle
   const details = useCabin((state) => state.dashboardLayout.details)
-  const t = useLive((state) => state.telemetry)
-  const truck = useLive((state) => state.truck)
-  const mph = useLive((state) => state.mph)
-
-  if (!t) return null
-
-  const fuelCap = Math.max(0, truck?.fuelCapacity ?? 0)
-  const fuelPct = fuelCap > 0 ? Math.min(100, Math.round((Math.max(0, t.fuel) / fuelCap) * 100)) : null
-  const fuelLow = Boolean(t.warningFuel) || (fuelPct !== null && fuelPct <= 15)
-
-  const maxWearRatio = Math.max(
-    t.wearEngine ?? 0,
-    t.wearTransmission ?? 0,
-    t.wearCabin ?? 0,
-    t.wearChassis ?? 0,
-    t.wearWheels ?? 0,
+  const summary = useLive(
+    useShallow((state) => {
+      const t = state.telemetry
+      if (!t) return null
+      const fuelCap = Math.max(0, state.truck?.fuelCapacity ?? 0)
+      const fuelPct = fuelCap > 0 ? Math.min(100, Math.round((Math.max(0, t.fuel) / fuelCap) * 100)) : null
+      const fuelLow = Boolean(t.warningFuel) || (fuelPct !== null && fuelPct <= 15)
+      const maxWearRatio = Math.max(
+        t.wearEngine ?? 0,
+        t.wearTransmission ?? 0,
+        t.wearCabin ?? 0,
+        t.wearChassis ?? 0,
+        t.wearWheels ?? 0,
+      )
+      const warnCount =
+        (t.warningFuel ? 1 : 0) +
+        (t.warningAdblue ? 1 : 0) +
+        (t.warningAirPressure || t.warningAirEmergency ? 1 : 0) +
+        (t.warningOilPressure ? 1 : 0) +
+        (t.warningWaterTemp ? 1 : 0) +
+        (t.warningBattery ? 1 : 0)
+      return {
+        fuelPct,
+        fuelLow,
+        maxWearPct: clampPercent(maxWearRatio),
+        maxWearTone: wearTone(maxWearRatio),
+        warnCount,
+        rangeText: formatDistanceKm(t.fuelRange, state.mph, text.locale),
+        econText: formatFuelEconomy(t.fuelAvgConsumption ?? 0, state.mph, text.decimal),
+      }
+    }),
   )
-  const maxWearPct = clampPercent(maxWearRatio)
-  const maxWearTone = wearTone(maxWearRatio)
 
-  const warnCount = [
-    t.warningFuel,
-    t.warningAdblue,
-    t.warningAirPressure || t.warningAirEmergency,
-    t.warningOilPressure,
-    t.warningWaterTemp,
-    t.warningBattery,
-  ].filter(Boolean).length
+  if (!summary) return null
+
+  const { fuelPct, fuelLow, maxWearPct, maxWearTone, warnCount, rangeText, econText } = summary
 
   return (
     <article
@@ -489,12 +497,8 @@ export function VehicleWidget({ size = 'M' }: WidgetProps) {
         )}
       </div>
       <div className="vw-main">
-        <span className={`vw-range${fuelLow ? ' warn' : ''}`}>
-          {formatDistanceKm(t.fuelRange, mph, text.locale)}
-        </span>
-        {details.vehicleEconomy && (
-          <span className="vw-econ">{formatFuelEconomy(t.fuelAvgConsumption ?? 0, mph, text.decimal)}</span>
-        )}
+        <span className={`vw-range${fuelLow ? ' warn' : ''}`}>{rangeText}</span>
+        {details.vehicleEconomy && <span className="vw-econ">{econText}</span>}
       </div>
       {fuelPct !== null && details.vehicleFuelBar && (
         <div className="vw-fuel-bar">
@@ -514,10 +518,15 @@ export function WeatherWidget({ size = 'S' }: WidgetProps) {
   const details = useCabin((state) => state.dashboardLayout.details)
   const weather = useLive((state) => state.weather)
   const gameTime = useLive((state) => (state.telemetry ? cabClock(state.telemetry, state.clockShift) : 0))
-  const place = useLive((state) => {
-    const t = state.telemetry
-    return t && labels ? nearestCity([t.x, t.z], labels) : null
-  })
+  const cell = useLive(
+    useShallow((state) =>
+      state.telemetry ? ([Math.round(state.telemetry.x / 200), Math.round(state.telemetry.z / 200)] as const) : null,
+    ),
+  )
+  const place = useMemo(() => (cell && labels ? nearestCity([cell[0] * 200, cell[1] * 200], labels) : null), [
+    cell,
+    labels,
+  ])
   const view = weather ? weatherView(weather, gameTime, place, text) : null
   if (!view) return null
 
