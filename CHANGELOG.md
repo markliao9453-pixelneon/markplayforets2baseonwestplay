@@ -3,6 +3,39 @@
 What changed in each release of MarkPlay. The newest release's notes are what the app shows when it offers the
 update.
 
+## 2.8.2 (2027-01-01)
+### [zh-TW] 繁體中文
+- **2.8.0 fix（外部合約提貨狀態、首頁影片比例與 Twitch 小視窗、測速橫幅避讓與 Convoy 修正）**：本版為 `2.8.0` 體驗與相容性修補版（若使用 Convoy 聯運，建議更新後至伴生視窗重新安裝 `westplay.dll`）。
+- **修正外部合約／貨運市場未掛車前的提貨顯示**：未掛上公司拖車前，地圖旗幟正確顯示**綠旗（取貨）**、首頁目的地卡片顯示「取貨地」與 `4%` 進度（不再誤判為已裝貨送達中而顯示 `96%`），工作資訊 App 亦同步顯示「前往提貨」；掛上拖車後自動切換送達模式並完整保留終點下貨紅框。
+- **首頁影片比例依卡片尺寸自適應 ＋ 支援 Twitch 實況小視窗**：首頁 `L`（`2×2`）大卡改為上方標準 16:9 完整影片（不裁切左右畫面）搭配下方標題與直接控播列，其餘尺寸依長寬比自動切換完整／滿版顯示，並附一鍵切換比例按鈕；觀看 Twitch 實況切回首頁時，右上角「正在播放」卡片現可直接顯示即時實況小視窗與控播按鈕。
+- **修正測速／收費站橫幅與導航指引重疊**：儀表板頁面將測速／收費站預警橫幅移至地圖左上角空位、全螢幕地圖移至右上角空位，不再遮擋路口導航提示。
+- **修正 Convoy 聯運顯示自己名字與隊友名稱抽動**：強化本車過濾與 60 FPS 平滑插值對齊，解決行駛時誤顯示自己名稱及隊友標籤抖動的問題。
+- **伴生視窗「關於」頁新增官方聯絡方式**：補上 MarkPlay 官方 X（`@MarkPlayForETS2`）連結與官方聯絡信箱（點擊即可複製）。
+
+### [zh-CN] 简体中文
+- **2.8.0 fix（外部合约提货状态、首页视频比例与 Twitch 小窗、测速横幅避让与 Convoy 修复）**：本版为 `2.8.0` 体验与兼容性修补版（若使用 Convoy 联运，建议更新后到伴生窗口重新安装 `westplay.dll`）。
+- **修复外部合约／货运市场未挂车前的提货显示**：未挂上公司拖车前，地图旗帜正确显示**绿旗（取货）**、首页目的地卡片显示「取货地」与 `4%` 进度（不再误判为已装货送达中而显示 `96%`），工作信息 App 亦同步显示「前往提货」；挂上拖车后自动切换送达模式并完整保留终点下货红框。
+- **首页视频比例按卡片尺寸自适应 ＋ 支持 Twitch 直播小窗**：首页 `L`（`2×2`）大卡改为上方标准 16:9 完整视频（不裁切左右画面）搭配下方标题与直接控播栏，其余尺寸按长宽比自动切换完整／满屏显示，并附一键切换比例按钮；观看 Twitch 直播切回首页时，右上角「正在播放」卡片现可直接显示实时直播小窗与控播按钮。
+- **修复测速／收费站横幅与导航指引重叠**：仪表板页面将测速／收费站预警横幅移至地图左上角空位、全屏地图移至右上角空位，不再遮挡路口导航提示。
+- **修复 Convoy 联运显示自己名字与队友名称抽动**：强化本车过滤与 60 FPS 平滑插值对齐，解决行驶时误显示自己名称及队友标签抖动的问题。
+- **伴生窗口「关于」页新增官方联系方式**：补上 MarkPlay 官方 X（`@MarkPlayForETS2`）链接与官方联系邮箱（点击即可复制）。
+
+### [ja] 日本語
+- **2.8.0 fix（外部契約の積込表示・動画アスペクト比・Twitch ミニプレイヤー・速度警報の重なり・Convoy 修正）**：`2.8.0` の不具合・使い勝手修正版です（Convoy 利用時は更新後にコンパニオンから `westplay.dll` の再導入をおすすめします）。
+- **外部契約／フレイトマーケットの連結前表示を修正**：会社トレーラー連結前にマップ旗を**緑旗（積込）**、ホーム目的地カードを「積込先」・`4%`（`96%` 誤表示を解消）、仕事アプリも「積込へ向かう」に統一。連結後は自動で配送モードへ切り替わり、目的地の赤い荷降ろし駐車枠も正しく表示されます。
+- **ホーム動画のカードサイズ別アスペクト比最適化 ＋ Twitch ライブ小窓対応**：`L`（`2×2`）カードは上部を 16:9 原寸動画（左右トリミングなし）＋下部にタイトルと操作ボタンを配置し、他サイズも比率に応じて自動最適化＋ワンタップ切替に対応。Twitch 視聴中にホームへ戻った際も再生中カードにライブ小窓を表示します。
+- **速度カメラ／料金所バナーとターンバイターン案内の重なりを解消**：ダッシュボードではマップ左上、フルスクリーン地図では右上の空きスペースへ自動配置し、右折・出口案内と被らないようにしました。
+- **Convoy マルチプレイの自車名表示とネームタグのガタつきを修正**：走行中の自車誤検出フィルタを強化し、60 FPS カメラ同期の滑らかな補間でネームタグの揺れを解消しました。
+- **コンパニオン「概要」に公式 X・連絡先メールを追加**：公式 X（`@MarkPlayForETS2`）リンクとワンクリックでコピーできる公式メールアドレスを追加しました。
+
+### [en] English
+- **2.8.0 fix (External Contract Pickup State, Adaptive Video/Twitch Widget, Radar Banner Layout & Convoy Fixes)**: Stability and UX hotfix for `2.8.0` (Convoy players should reinstall `westplay.dll` from the Companion app after updating).
+- **Fixed External Contract & Freight Market Pre-Coupling Pickup State**: Before coupling a company trailer, the map now shows the **green pickup flag**, the Dashboard destination card displays Pickup at `4%` (instead of falsely jumping to `96%` Delivery), and the Job app stays in Pickup mode; once coupled, delivery mode and destination red drop-off parking bays work cleanly.
+- **Adaptive Dashboard Video Aspect Ratio + Twitch Live Mini-Player**: Squarish `L` (`2×2`) cards now display an uncropped 16:9 video above a title & direct playback bar, other sizes auto-switch between fit and fill based on card aspect ratio with a 1-tap toggle, and active Twitch live streams now render inside the Dashboard Now Playing card.
+- **Fixed Speed-Camera / Toll Banner Overlapping Turn-by-Turn Guidance**: Anchored the radar banner to the open top-left corner on the Dashboard and top-right in the fullscreen Maps app so maneuver instructions stay unobstructed.
+- **Fixed Convoy Self-Name Leak & Jittery Teammate Labels**: Strengthened self-truck filtering while driving and added 60 FPS camera-aligned interpolation for nearby Convoy players and name labels.
+- **Added Official X & Contact Email to Companion About**: Added `@MarkPlayForETS2` and one-click copy for the official contact email in the Companion About page.
+
 ## 2.8.1 (2026-12-31)
 ### [zh-TW] 繁體中文
 - **2.8.0 fix（修正行駛地圖頓挫與車機畫面卡頓）**：本版為 `2.8.0` 效能與流暢度修補版（若已安裝 `2.8.0` 插件無須重裝 `westplay.dll`）。
