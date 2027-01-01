@@ -20,9 +20,26 @@
     0 12px 32px rgba(0, 0, 0, 0.42),
     inset 0 1px 0 rgba(255, 255, 255, 0.16);
   pointer-events: none;
-  min-width: 248px;
-  max-width: 420px;
+  min-width: 224px;
+  max-width: 390px;
   animation: radar-enter 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Dashboard: anchor in the map's empty top-left corner so it never overlaps top-right turn-by-turn guidance. */
+.radar-banner-left {
+  left: calc(var(--content-left, 170px) + 16px);
+  transform: none;
+  max-width: min(320px, 34vw);
+  animation-name: radar-enter-side;
+}
+
+/* Fullscreen Maps app: anchor top-right so it never overlaps the top-left guidance banner or search button. */
+.radar-banner-right {
+  left: auto;
+  right: calc(var(--edge, 16px) + 16px);
+  transform: none;
+  max-width: min(360px, 38vw);
+  animation-name: radar-enter-side;
 }
 
 @keyframes radar-enter {
@@ -36,11 +53,29 @@
   }
 }
 
+@keyframes radar-enter-side {
+  from {
+    opacity: 0;
+    transform: translateY(-14px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
 .radar-banner-over {
   border-color: rgba(248, 113, 113, 0.92);
   background: rgba(74, 15, 22, 0.9);
   animation:
     radar-enter 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+    radar-pulse 0.95s ease-in-out infinite;
+}
+
+.radar-banner-over.radar-banner-left,
+.radar-banner-over.radar-banner-right {
+  animation:
+    radar-enter-side 0.24s cubic-bezier(0.22, 1, 0.36, 1),
     radar-pulse 0.95s ease-in-out infinite;
 }
 

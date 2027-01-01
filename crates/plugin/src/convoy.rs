@@ -31,7 +31,11 @@ const MAX_WORLD_COORD: f64 = 500_000.0;
 const MIN_USER_ADDR: usize = 0x1_0000;
 const MAX_USER_ADDR: usize = 0x7FFF_FFFF_FFFF;
 const MOVE_HEADING_SQ: f64 = 0.25; // (0.5 m)^2 before updating velocity heading fallback
-const LOCAL_SELF_SQ: f64 = 0.09; // (0.3 m)^2 to ignore local player if listed in array
+/// Immediate self-truck exclusion & sticky lock-in radius (`2.0 m` squared) to tolerate network sync lag.
+const LOCAL_SELF_LOCK_SQ: f64 = 4.0;
+/// Maximum distance (`12.0 m` squared) to retain a sticky `self_ptr` lock while driving at highway speed;
+/// if an overlapping peer in a non-collision zone was locked by mistake and drives > 12 m away, release it.
+const LOCAL_SELF_KEEP_SQ: f64 = 144.0;
 /// Reverse speed ceiling (m/s, ~30 km/h): sudden ~180° motion reversals below this speed are treated as
 /// reversing so the map arrow keeps pointing toward the truck's nose instead of flipping backwards.
 const REVERSE_MAX_MPS: f64 = 8.5;
@@ -58,6 +62,7 @@ struct Runtime {
     diag_logged: bool,
     empty_mgr_ticks: u32,
     publish_logged: bool,
+    self_ptr: Option<usize>,
     tracked: HashMap<usize, TrackedPeer>,
 }
 
@@ -326,6 +331,24 @@ fn update_peer_heading(peer: &mut TrackedPeer, px: f64, pz: f64, now: Instant) {
     peer.last_move = now;
 }
 
+fn update_self_lock(self_ptr: &mut Option<usize>, candidates: &[(usize, f64)]) -> Option<usize> {
+    if let Some(locked) = *self_ptr {
+        if candidates.iter().any(|&(ptr, dist_sq)| ptr == locked && dist_sq <= LOCAL_SELF_KEEP_SQ) {
+            return Some(locked);
+        }
+        *self_ptr = None;
+    }
+    let closest = candidates
+        .iter()
+        .filter(|&&(_, dist_sq)| dist_sq <= LOCAL_SELF_LOCK_SQ)
+        .min_by(|a, b| a.1.total_cmp(&b.1))
+        .map(|&(ptr, _)| ptr);
+    if let Some(ptr) = closest {
+        *self_ptr = Some(ptr);
+    }
+    *self_ptr
+}
+
 fn clear_nearby(state: &mut Runtime) {
     if state.was_publishing {
         if let Some(b) = bridge::get() {
@@ -334,6 +357,7 @@ fn clear_nearby(state: &mut Runtime) {
         state.was_publishing = false;
         state.tracked.clear();
     }
+    state.self_ptr = None;
 }
 
 fn log_degrade_once(reason: &str) {
@@ -358,6 +382,7 @@ pub fn tick(local_x: f64, local_z: f64) {
             diag_logged: false,
             empty_mgr_ticks: 0,
             publish_logged: false,
+            self_ptr: None,
             tracked: HashMap::new(),
         })
     });
@@ -368,6 +393,7 @@ pub fn tick(local_x: f64, local_z: f64) {
     if crate::truckersmp::active() {
         // TruckersMP owns `nearby` when connected; don't overwrite its entries.
         rt.was_publishing = false;
+        rt.self_ptr = None;
         rt.tracked.clear();
         return;
     }
@@ -447,10 +473,8 @@ pub fn tick(local_x: f64, local_z: f64) {
         );
     }
 
+    let mut resolved = Vec::with_capacity(active_count.min(NEARBY_MAX));
     for idx in 0..active_count {
-        if nearby.count as usize >= NEARBY_MAX {
-            break;
-        }
         let Some(player_ptr) = read_usize(array_data + idx * size_of::<usize>()) else {
             continue;
         };
@@ -501,10 +525,20 @@ pub fn tick(local_x: f64, local_z: f64) {
         let Some((px, pz)) = pos else {
             continue;
         };
-
         let dself_x = px - local_x;
         let dself_z = pz - local_z;
-        if dself_x * dself_x + dself_z * dself_z < LOCAL_SELF_SQ {
+        let dist_sq = dself_x * dself_x + dself_z * dself_z;
+        resolved.push((idx, player_ptr, unit_ptr, px, pz, dist_sq));
+    }
+
+    let dist_pairs: Vec<(usize, f64)> = resolved.iter().map(|&(_, ptr, _, _, _, d)| (ptr, d)).collect();
+    let locked_self = update_self_lock(&mut rt.self_ptr, &dist_pairs);
+
+    for (idx, player_ptr, unit_ptr, px, pz, dist_sq) in resolved {
+        if nearby.count as usize >= NEARBY_MAX {
+            break;
+        }
+        if Some(player_ptr) == locked_self || dist_sq <= LOCAL_SELF_LOCK_SQ {
             continue;
         }
 
@@ -563,5 +597,16 @@ mod tests {
         // Drive fast south (+z) at 15 m/s -> adopts south (0.5).
         update_peer_heading(&mut peer, 0.0, 8.0, t0 + Duration::from_secs(3));
         assert!(turns_apart(peer.heading, 0.5) < 1e-4, "fast south heading={}", peer.heading);
+    }
+
+    #[test]
+    fn sticky_self_lock_filters_lagging_self_and_releases_departing_peer() {
+        let mut self_ptr: Option<usize> = None;
+        // Self lags by 1.5 m (2.25 m^2 <= 4.0) while a teammate is 30 m away -> locks onto self.
+        assert_eq!(update_self_lock(&mut self_ptr, &[(0x1000, 2.25), (0x2000, 900.0)]), Some(0x1000));
+        // At highway speed, self network sync lags 6 m (36 m^2 <= 144.0) -> stays locked & filtered.
+        assert_eq!(update_self_lock(&mut self_ptr, &[(0x1000, 36.0), (0x2000, 900.0)]), Some(0x1000));
+        // If the locked pointer moves > 12 m away (e.g. overlapping peer in NCZ drove off) -> releases lock.
+        assert_eq!(update_self_lock(&mut self_ptr, &[(0x1000, 169.0), (0x2000, 900.0)]), None);
     }
 }

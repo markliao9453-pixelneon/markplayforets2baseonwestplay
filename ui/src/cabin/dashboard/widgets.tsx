@@ -3,7 +3,9 @@ import { useShallow } from 'zustand/react/shallow'
 import { LyricsLines } from '../apps/Lyrics'
 import { type Backdrop, type Look, useWordsOver, wordsClass } from '../apps/music/contrast'
 import { Crossfade } from '../apps/music/Crossfade'
+import { TwitchWidget } from '../apps/twitch/TwitchWidget'
 import { VideoWidget } from '../apps/youtube/VideoWidget'
+import { isAwaitingJobPickup, jobRunSignature } from '../maps/jobSpots'
 import { LyricsGlyph, NextGlyph, NoteGlyph, PauseGlyph, PlayGlyph, PreviousGlyph } from '../apps/music/glyphs'
 import { TrackSlide } from '../apps/music/TrackSlide'
 import { useTrackTransition } from '../apps/music/useTrackTransition'
@@ -47,8 +49,9 @@ export interface WidgetProps {
  * YouTube Music, or Player; otherwise Not Playing.
  */
 export function NowPlayingWidget({ size = 'M' }: WidgetProps) {
-  const { showing, spotify, appleMusic, youtubeMusic, player } = useNowPlaying()
-  if (showing === 'video') return <VideoWidget />
+  const { showing, spotify, appleMusic, youtubeMusic, player, twitch } = useNowPlaying()
+  if (showing === 'video') return <VideoWidget size={size} />
+  if (showing === 'twitch' && twitch) return <TwitchWidget size={size} />
   if (showing === 'spotify' && spotify) return <SpotifyWidget spotify={spotify} size={size} />
   if (showing === 'appleMusic' && appleMusic) return <AppleMusicWidget appleMusic={appleMusic} size={size} />
   if (showing === 'youtubeMusic' && youtubeMusic) return <YouTubeMusicWidget youtubeMusic={youtubeMusic} size={size} />
@@ -351,6 +354,9 @@ function MusicWidget({
 export function DestinationWidget({ size = 'M' }: WidgetProps) {
   const view = useDestinationView()
   const job = useLive((state) => state.job)
+  const jobSpots = useLive((state) => state.jobSpots)
+  const jobCoupledKey = useLive((state) => state.jobCoupledKey)
+  const trailerConnected = useLive((state) => state.telemetry?.trailerConnected)
   const navMeters = useLive((state) => Math.max(0, Math.round((state.telemetry?.navigationDistance ?? 0) / 10) * 10))
   const details = useCabin((state) => state.dashboardLayout.details)
 
@@ -364,12 +370,14 @@ export function DestinationWidget({ size = 'M' }: WidgetProps) {
 
   if (view === EMPTY) return null
 
+  const coupledDuringJob = Boolean(job && jobCoupledKey === jobRunSignature(job))
+  const awaitingPickup = isAwaitingJobPickup(job, trailerConnected, jobSpots?.selectedTarget ?? -1, coupledDuringJob)
   const hasJobTotal = Boolean(job && job.active && job.plannedDistanceKm > 0)
   const totalMeters = hasJobTotal && job ? job.plannedDistanceKm * 1000 : routeOrigin.current.totalMeters
   const hasTrack = totalMeters > 0 || navMeters > 0
   const progress =
     hasTrack && totalMeters > 0
-      ? hasJobTotal && job && !job.cargoLoaded
+      ? awaitingPickup
         ? 4
         : Math.max(4, Math.min(96, Math.round(((totalMeters - navMeters) / totalMeters) * 100)))
       : 4

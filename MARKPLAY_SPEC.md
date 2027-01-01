@@ -348,7 +348,7 @@
 
 ## 11. 下一版待辦清單（`v2.8.2` / 後續版本）
 
-### 11.1 修正 Convoy 聯運顯示自己的名字與玩家名稱抽動（⏳ 待辦）
+### 11.1 修正 Convoy 聯運顯示自己的名字與玩家名稱抽動（✅ 已實作）
 - **現象**：SCS Convoy 聯運途中，地圖上會顯示玩家自己的名稱標籤，且名稱標籤一抽一抽地抖動。
 - **根因**：
   1. `crates/plugin/src/convoy.rs` 僅以 `LOCAL_SELF_SQ = 0.09`（`0.3 m`）排除自身，車輛行駛時網路同步 `mp_player_info_t` 座標與 SDK 即時座標常差 0.5–3 m，導致自身漏進 `nearby.players` 並在 0.3 m 邊界反覆閃現。
@@ -360,10 +360,25 @@
 ### 11.2 移除 12/31 新年快樂期間限定橫幅（⏳ 待辦）
 - **規劃**：`v2.8.0`／`v2.8.1` 先保留；待下一版發版時一併移除 `ui/src/companion/notices.ts`、`ui/src/companion/pages/UpdateSheet.tsx`、`ui/src/companion/companion.css` 與 `ui/src/companion/notices.test.ts` 中的季節性新年橫幅程式與樣式。
 
-### 11.3 首頁儀表板「正在播放」支援 Twitch 實況小視窗（⏳ 待辦）
+### 11.3 首頁儀表板「正在播放」支援 Twitch 實況小視窗（✅ 已實作）
 - **現象**：觀看 Twitch 實況時切回首頁儀表板，右上角「正在播放」顯示「未在播放」且無畫面（背景僅持續播放聲音）。
 - **規劃修法**（純前端即可完成，後端已支援任意矩形 `show(x, y, width, height)`）：
   - 將 `'twitch'` 加入 `ui/src/cabin/dashboard/nowPlaying.ts`（`NOW_PLAYING_ORDER`）與 `useNowPlaying.ts`（含等化器頁顯示目前實況資訊）。
   - 參照 YouTube 的 `VideoWidget.tsx` 新增 `TwitchWidget.tsx`，切回儀表板時直接將 Twitch WebView2 縮入右上角小卡顯示，點擊可呼叫播放／暫停、靜音與全螢幕返回 Twitch，並處理 `leavePlayer()` 避免覆蓋小視窗顯示。
+
+### 11.4 車機內建繁中輸入法（注音＋倉頡，螢幕點選與實體鍵盤共用）（⏳ 待辦）
+- **定位**：以還原真實車載系統體驗與遊戲內穩定性為主，不依賴外部 Windows TSF／第三方輸入法選字彈窗（避免全螢幕看不到選字窗、跳出桌面或各家 IME 相容地雷）。
+- **現況**：`ui/src/cabin/keyboard/layouts.ts` 目前僅支援韓文拼字（`hangul.ts`）與日文羅馬字轉假名（`kana.ts`），繁體中文尚未提供內建組字與選字列。
+- **規劃實作**：
+  - **車機內建輸入引擎（`ui/src/cabin/keyboard/`，純前端、螢幕點擊與實體鍵盤共用）**：
+    - 新增 **注音（標準大千排列）** 與 **倉頡** 兩種繁中鍵盤佈局，可透過地球鍵在繁中／英文間快速切換。
+    - 實作組字引擎（`zhuyin.ts`、`cangjie.ts`）＋輕量開源常用繁中字詞表與車機鍵盤上方橫向候選字列（支援組字預覽、點選／數字鍵選字、翻頁、空白確認一聲與退格逐碼刪除）。
+    - 停車打字時，玩家用滑鼠點車機螢幕或直接敲實體鍵盤（大千鍵位／倉頡字根），皆直接進入車機內建引擎並於卡車螢幕內顯示選字列，全螢幕／無邊框／聯運表現一致。
+  - **插件端最小防呆（銜接 8.4）**：
+    - `crates/plugin/src/keyboard.rs` 補齊 `WM_IME_*` 攔截防漏鍵（避免玩家忘了切回英文時把按鍵漏給遊戲），並維持可接收系統 IME 最終送出的 `WM_IME_CHAR` 字元，不另外針對各家第三方 IME 客製選字窗。
+
+### 11.5 伴生程式「關於」頁面補上官方 X 與聯絡信箱（✅ 已實作）
+- **規劃**：於 `app/src/main.rs` 與伴生程式「關於」頁面新增 MarkPlay 官方 X（`https://x.com/MarkPlayForETS2`）連結按鈕與官方聯絡信箱（`markplaytheplugin@gmail.com`）。
+
 
 

@@ -708,6 +708,9 @@
       video.markplay-active-video {
         z-index: 2147483647 !important;
       }
+      html.markplay-crop video {
+        object-fit: cover !important;
+      }
     `
     ;(document.head || document.documentElement).appendChild(style)
   }
@@ -872,6 +875,10 @@
   function handleCommand(cmd) {
     if (!cmd || typeof cmd !== 'object') return
     switch (cmd.action) {
+      case 'crop': {
+        document.documentElement.classList.toggle('markplay-crop', Boolean(cmd.on))
+        break
+      }
       case 'load': {
         const channel = String(cmd.channel || '').trim().toLowerCase()
         if (!/^[a-z0-9_]{2,32}$/.test(channel)) return

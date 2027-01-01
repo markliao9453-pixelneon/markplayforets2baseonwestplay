@@ -98,6 +98,7 @@ export function RadarBanner() {
   const map = useMapData()
   const radar = useCabin((s) => s.radar)
   const truckScreen = useCabin((s) => s.truckScreen)
+  const route = useCabin((s) => s.navigation.route)
   const imperial = useLive((s) => s.mph)
   const cameraOutside = useLive((s) => s.cameraOutside)
   const gameShown = useLive((s) => s.gameShown)
@@ -222,9 +223,20 @@ export function RadarBanner() {
         : `${alert.distanceMetres} m`
       : null
 
+  // Keep clear of turn-by-turn guidance:
+  // - Dashboard places `<GuidanceCard variant="overlay" />` in the map's top-right -> anchor radar banner top-left.
+  // - Fullscreen Maps places `<GuidanceCard variant="banner" />` & search top-left -> anchor radar banner top-right.
+  // - Other apps have no map guidance -> keep centered at the top edge.
+  const alignClass =
+    route.kind === 'dashboard'
+      ? ' radar-banner-left'
+      : route.kind === 'app' && route.app === 'maps'
+        ? ' radar-banner-right'
+        : ''
+
   return (
     <div
-      className={alert.overspeed ? 'radar-banner radar-banner-over' : 'radar-banner'}
+      className={`${alert.overspeed ? 'radar-banner radar-banner-over' : 'radar-banner'}${alignClass}`}
       role="status"
       aria-live="polite"
     >

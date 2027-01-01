@@ -1288,7 +1288,7 @@ export type TwitchCommand =
   | { action: 'reload' }
   | { action: 'volume'; percent: number }
   | { action: 'quality'; quality: TwitchQuality }
-  | { action: 'show'; x: number; y: number; width: number; height: number }
+  | { action: 'show'; x: number; y: number; width: number; height: number; crop?: boolean }
   | { action: 'hide' }
   | { action: 'close' }
   | { action: 'feed'; id: number; which: 'following' | 'live'; language?: TwitchLanguage }

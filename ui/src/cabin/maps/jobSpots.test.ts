@@ -57,13 +57,32 @@ describe('jobSpots selection & geometry', () => {
       z: -2000,
       heading: 0,
     })
-    expect(activeJobSpot({ active: true, cargoLoaded: true, market: 'freight_market' }, loadedSpots, true)).toBeNull()
+    // External contracts start with selectedTarget=0 and source=invalid before coupling: do NOT draw faraway target bay yet.
+    expect(
+      activeJobSpot(
+        { active: true, cargoLoaded: true, market: 'external_contracts' },
+        { ...loadedSpots, selectedTarget: 0, source: { valid: false, x: 0, z: 0, heading: 0 } },
+        false,
+        false,
+      ),
+    ).toBeNull()
+    // Once coupled on an external contract, draw the destination red dropoff bay (target) cleanly.
+    expect(
+      activeJobSpot(
+        { active: true, cargoLoaded: true, market: 'external_contracts' },
+        { ...loadedSpots, selectedTarget: 0, source: { valid: false, x: 0, z: 0, heading: 0 } },
+        true,
+        true,
+      ),
+    ).toEqual({ role: 'dropoff', x: 5000, z: 3000, heading: 0.75 })
+    expect(activeJobSpot({ active: true, cargoLoaded: true, market: 'freight_market' }, loadedSpots, true, true)).toBeNull()
 
-    // Once delivery difficulty is chosen (0..3), keep showing red dropoff bay even after detaching trailer.
+    // Once coupled during this job and delivery difficulty is chosen (0..3), keep showing red dropoff bay even after detaching trailer.
     const selected = activeJobSpot(
       { active: true, cargoLoaded: true, market: 'external_contracts' },
       { ...loadedSpots, selectedTarget: 1 },
       false,
+      true,
     )
     expect(selected).toEqual({ role: 'dropoff', x: 5000, z: 3000, heading: 0.75 })
   })

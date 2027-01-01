@@ -933,13 +933,39 @@
   position: relative;
 }
 
-/* The Dashboard's Now Playing while a video plays (VideoWidget.tsx): only the video, the card's own shape;
-   its controls, over it, on a press. */
+/* The Dashboard's Now Playing while a YouTube/Twitch video plays (VideoWidget.tsx / TwitchWidget.tsx):
+   adapts to each widget size: full-bleed on wide/compact cards, or top 16:9 frame + bottom controls bar on squarish L cards. */
 .now-playing.yt-widget {
   padding: 0;
-  background: #000;
+  gap: 0;
+  background: #0b0d12;
   box-shadow: none;
   backdrop-filter: none;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+}
+
+.yt-widget-stage {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  width: 100%;
+  background: #000;
+  overflow: hidden;
+  border-radius: inherit;
+}
+
+.now-playing.yt-widget.split .yt-widget-stage {
+  flex: none;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  max-height: 68%;
+  border-radius: inherit;
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
 }
 
 .yt-widget-video {
@@ -961,18 +987,23 @@
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  padding: 14px 16px 12px;
+  padding: 12px 14px 10px;
   color: #fff;
   font-family: 'Roboto Variable', Roboto, Arial, sans-serif;
   transition: background-color 200ms var(--motion-ease);
 }
 
+.yt-widget-over.split-hit {
+  padding: 0;
+  cursor: pointer;
+}
+
 .yt-widget-over.shown {
-  background: rgb(0 0 0 / 0.5);
+  background: rgb(0 0 0 / 0.56);
 }
 
 .yt-widget-title {
-  font-size: calc(20px * var(--text-scale, 1));
+  font-size: calc(18px * var(--text-scale, 1));
   font-weight: 500;
   line-height: 1.25;
   display: -webkit-box;
@@ -980,7 +1011,20 @@
   -webkit-box-orient: vertical;
   overflow: hidden;
   pointer-events: none;
-  padding-right: 44px;
+  padding-right: 92px;
+}
+
+.tw-widget-live {
+  display: inline-block;
+  margin-right: 7px;
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: #eb0400;
+  color: #fff;
+  font-size: 0.72em;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  vertical-align: 1px;
 }
 
 .yt-widget-controls {
@@ -990,45 +1034,132 @@
 }
 
 .shell .yt-widget-controls button,
-.shell .yt-widget-full {
+.shell .yt-widget-top-actions button {
   display: grid;
   place-items: center;
-  width: 60px;
-  height: 60px;
+  width: 52px;
+  height: 52px;
   border-radius: 50%;
 }
 
 .yt-widget-controls button svg {
-  width: 34px;
-  height: 34px;
+  width: 30px;
+  height: 30px;
 }
 
 .shell .yt-widget-controls button.main {
-  width: 68px;
-  height: 68px;
+  width: 60px;
+  height: 60px;
   background: rgb(255 255 255 / 0.18);
 }
 
 .yt-widget-controls button.main svg {
-  width: 38px;
-  height: 38px;
+  width: 34px;
+  height: 34px;
 }
 
 .shell .yt-widget-controls button:disabled {
   opacity: 0.4;
 }
 
-.shell .yt-widget-full {
+.yt-widget-top-actions {
   position: absolute;
   top: 6px;
   right: 6px;
-  width: 48px;
-  height: 48px;
+  display: flex;
+  align-items: center;
+  gap: 2px;
 }
 
-.yt-widget-full svg {
-  width: 26px;
-  height: 26px;
+.shell .yt-widget-top-actions button {
+  width: 42px;
+  height: 42px;
+}
+
+.yt-widget-full svg,
+.yt-widget-fit svg {
+  width: 22px;
+  height: 22px;
+}
+
+/* Split L-card bottom strip: title + channel + direct playback/aspect/fullscreen controls. */
+.yt-widget-bar {
+  flex: 1;
+  min-height: 0;
+  padding: 8px 14px 10px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 6px;
+  background: linear-gradient(180deg, rgba(16, 19, 27, 0.94), rgba(11, 13, 18, 0.98));
+  color: #f8fafc;
+}
+
+.yt-widget-bar-meta {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.yt-widget-bar-title {
+  font-size: calc(16px * var(--text-scale, 1));
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.yt-widget-bar-sub {
+  font-size: calc(13px * var(--text-scale, 1));
+  color: rgba(248, 250, 252, 0.68);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.yt-widget-bar-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+
+.shell .yt-widget-bar-controls button {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  color: #f8fafc;
+  background: rgba(255, 255, 255, 0.08);
+  transition: background-color 140ms var(--motion-ease), transform 120ms var(--motion-ease);
+}
+
+.shell .yt-widget-bar-controls button.main {
+  width: 44px;
+  height: 44px;
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.shell .yt-widget-bar-controls button:active {
+  transform: scale(0.92);
+  background: rgba(255, 255, 255, 0.26);
+}
+
+.shell .yt-widget-bar-controls button:disabled {
+  opacity: 0.36;
+}
+
+.yt-widget-bar-controls button svg {
+  width: 21px;
+  height: 21px;
+}
+
+.yt-widget-bar-controls button.main svg {
+  width: 24px;
+  height: 24px;
 }
 
 /* The player's side of the top bar: Sign in (YouTube's blue, outlined), or their picture and its menu. */

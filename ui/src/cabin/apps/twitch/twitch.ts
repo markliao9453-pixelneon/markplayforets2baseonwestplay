@@ -12,6 +12,7 @@ import {
   type TwitchStream,
 } from '../../../shared/host'
 import { whenTransitionEnds } from '../../state/launch'
+import type { Hole } from '../youtube/youtube'
 import {
   nativeTwitchLanguageName,
   resolveTwitchLanguage,
@@ -43,6 +44,8 @@ interface TwitchStore {
   signingIn: boolean
   /** Stream currently loaded / watching. */
   current: TwitchStream | null
+  /** Hole currently cut out of the CarPlay shell for the Dashboard mini-player (`null`: none). */
+  hole: Hole | null
   /** Fullscreen player overlay is open. */
   open: boolean
   /** Player was left open when switching to another cabin screen: reopen on return. */
@@ -111,6 +114,7 @@ export const useTwitch = create<TwitchStore>()(
       account: null,
       signingIn: false,
       current: null,
+      hole: null,
       open: false,
       returnToPlayer: false,
       holdSidebar: false,
@@ -310,6 +314,7 @@ export function stopStream(): void {
   command({ action: 'hide' })
   useTwitch.setState({
     current: null,
+    hole: null,
     open: false,
     returnToPlayer: false,
     holdSidebar: false,

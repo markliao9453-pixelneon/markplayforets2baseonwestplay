@@ -3,7 +3,7 @@ import { appVersion } from '../bridge'
 import { Button, Checking, Group, Panel, Row, Switch } from '../room/parts'
 import { banner, useWords } from '../room/room'
 import { GLOW, useScreenAt } from '../room/screen'
-import { officialNoticeCopy } from '../notices'
+import { OFFICIAL_CONTACT_EMAIL, OFFICIAL_X_HANDLE, officialContactCopy, officialNoticeCopy } from '../notices'
 import { betaUpdatesCopy, lookForUpdate } from '../update'
 import { GAME_NAMES, type GameInfo } from '../setup'
 import { appLogPlace, openSocial, type HostStatus } from '../useHostStatus'
@@ -25,8 +25,9 @@ export function About({ status, setup, cw, settings, update, showUpdate }: PageP
   const currentSettings = settings.settings
   const betaCopy = betaUpdatesCopy(words.locale)
   const officialNotice = officialNoticeCopy(words.locale)
+  const contact = officialContactCopy(words.locale)
   const [version, setVersion] = useState('')
-  const [copied, setCopied] = useState(false)
+  const [copiedBanner, setCopiedBanner] = useState<{ title: string; text: string } | null>(null)
   // Whether there's an update: the one found, or none after looking again.
   const [looked, setLooked] = useState(false)
   const [checkingUpdate, setCheckingUpdate] = useState(false)
@@ -60,17 +61,24 @@ export function About({ status, setup, cw, settings, update, showUpdate }: PageP
     }
   }
   useEffect(() => {
-    if (!copied) return
-    const timer = window.setTimeout(() => setCopied(false), COPIED_MS)
+    if (!copiedBanner) return
+    const timer = window.setTimeout(() => setCopiedBanner(null), COPIED_MS)
     return () => window.clearTimeout(timer)
-  }, [copied])
-  useScreenAt('dashboard', GLOW.dashboard, copied ? banner(w.copied) : null)
+  }, [copiedBanner])
+  useScreenAt('dashboard', GLOW.dashboard, copiedBanner ? banner(copiedBanner) : null)
 
   const copy = () => {
     const text = report(version, status, setup.games, appLog)
     navigator.clipboard.writeText(text).then(
-      () => setCopied(true),
+      () => setCopiedBanner(w.copied),
       (error: unknown) => console.error('The report could not be copied', error),
+    )
+  }
+
+  const copyEmail = () => {
+    navigator.clipboard.writeText(OFFICIAL_CONTACT_EMAIL).then(
+      () => setCopiedBanner({ title: contact.emailCopied, text: OFFICIAL_CONTACT_EMAIL }),
+      (error: unknown) => console.error('Contact email could not be copied', error),
     )
   }
 
@@ -95,6 +103,22 @@ export function About({ status, setup, cw, settings, update, showUpdate }: PageP
           onClick={() => {
             openSocial('github').catch((error: unknown) => console.error('GitHub could not be opened', error))
           }}
+        />
+        <Row
+          title={contact.xTitle}
+          detail={contact.xDetail}
+          value={OFFICIAL_X_HANDLE}
+          link
+          onClick={() => {
+            openSocial('x').catch((error: unknown) => console.error('X could not be opened', error))
+          }}
+        />
+        <Row
+          title={contact.emailTitle}
+          detail={contact.emailDetail}
+          value={OFFICIAL_CONTACT_EMAIL}
+          link
+          onClick={copyEmail}
         />
         {update ? (
           <Row

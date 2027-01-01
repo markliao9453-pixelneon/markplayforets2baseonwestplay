@@ -36,9 +36,9 @@ export function VideoHole({ className, crop = false }: { className: string; crop
     // The screen it's on, while it comes or goes (CabinApp.tsx's `Screens`).
     const slot = element.closest('.screen-slot')
     const moving = () => !!slot && (slot.classList.contains('entering') || slot.classList.contains('leaving'))
-    // The Dashboard's column away for the map grown, or sliding (Dashboard.tsx: map-wide until it rests again).
+    // The Dashboard's column away for the map grown, or sliding (Dashboard.tsx: map-grown / map-wide until it rests again).
     const board = element.closest('.dashboard')
-    const away = () => !!board?.classList.contains('map-wide')
+    const away = () => Boolean(board?.classList.contains('map-wide') || board?.classList.contains('map-grown'))
     const place = () => {
       const area = document.querySelector('.carplay')?.getBoundingClientRect()
       const box = element.getBoundingClientRect()

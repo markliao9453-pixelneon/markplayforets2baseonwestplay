@@ -473,9 +473,11 @@ unsafe fn on_job(configuration: &ConfigurationEvent) {
             }
         }
         log!(
-            "job: {} ({} kg) from {}, {} to {}, {}",
+            "job: {} ({} kg, market={}, loaded={}) from {}, {} to {}, {}",
             job.cargo.as_str(),
             job.cargo_mass,
+            job.market.as_str(),
+            job.cargo_loaded,
             job.source_company.as_str(),
             job.source_city.as_str(),
             job.destination_company.as_str(),

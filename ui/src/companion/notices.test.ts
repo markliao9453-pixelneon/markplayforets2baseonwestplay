@@ -2,7 +2,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { describe, expect, it } from 'vitest'
-import { isNewYearWindow, newYearGreeting, officialNoticeCopy } from './notices'
+import {
+  isNewYearWindow,
+  newYearGreeting,
+  OFFICIAL_CONTACT_EMAIL,
+  OFFICIAL_X_HANDLE,
+  officialContactCopy,
+  officialNoticeCopy,
+} from './notices'
 
 describe('official notice copy', () => {
   it('localizes official free/open-source and trademark notices for zh-TW, zh-CN, ja, and en fallback', () => {
@@ -10,6 +17,15 @@ describe('official notice copy', () => {
     expect(officialNoticeCopy('zh_CN').title).toContain('免费开源')
     expect(officialNoticeCopy('ja-JP').title).toContain('無料オープンソース')
     expect(officialNoticeCopy('de-DE').title).toContain('Free & Open Source')
+  })
+
+  it('localizes official X and contact email rows with fixed handles', () => {
+    expect(OFFICIAL_X_HANDLE).toBe('@MarkPlayForETS2')
+    expect(OFFICIAL_CONTACT_EMAIL).toBe('markplaytheplugin@gmail.com')
+    expect(officialContactCopy('zh-Hant-TW').emailTitle).toContain('聯絡信箱')
+    expect(officialContactCopy('zh-CN').xTitle).toContain('官方 X')
+    expect(officialContactCopy('ja-JP').emailCopied).toContain('コピー')
+    expect(officialContactCopy('en-US').xTitle).toContain('Official X')
   })
 })
 

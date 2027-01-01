@@ -1,13 +1,21 @@
 import { describe, expect, it } from 'vitest'
 import { type NowPlayingSource, shownSource } from './nowPlaying'
 
-const none: Record<NowPlayingSource, boolean> = { video: false, spotify: false, appleMusic: false, youtubeMusic: false, player: false }
+const none: Record<NowPlayingSource, boolean> = {
+  video: false,
+  twitch: false,
+  spotify: false,
+  appleMusic: false,
+  youtubeMusic: false,
+  player: false,
+}
 const only = (...sources: NowPlayingSource[]) => ({ ...none, ...Object.fromEntries(sources.map((s) => [s, true])) })
 
 describe("the Dashboard's Now Playing", () => {
-  it('shows what plays, the video first when two do', () => {
+  it('shows what plays, the video or twitch stream first when two do', () => {
     expect(shownSource(only('appleMusic'), only('video', 'appleMusic'), null)).toBe('appleMusic')
     expect(shownSource(only('video', 'appleMusic'), only('video', 'appleMusic'), null)).toBe('video')
+    expect(shownSource(only('twitch', 'spotify'), only('twitch', 'spotify'), null)).toBe('twitch')
   })
 
   it('keeps the song between two songs, not the paused video under it', () => {

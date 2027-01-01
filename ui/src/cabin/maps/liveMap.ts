@@ -14,7 +14,8 @@ import {
 } from './yardZoom'
 import { guidanceOf } from './guidance'
 import { destinationFlagRole, findJobDropoffPlace, type DestinationFlagRole } from './jobFlags'
-import { activeJobSpot, jobSpotGeoJson, jobSpotKey } from './jobSpots'
+import { activeJobSpot, jobRunSignature, jobSpotGeoJson, jobSpotKey } from './jobSpots'
+import { NearbySmoother } from './nearbySmooth'
 import { findNearestVisiblePlace, matchTappedFeature } from './mapPick'
 import { type Destination, loadPlaces } from './places'
 import { PLAYER_ICON_DARK, drawPlayerIcon, isPlayerIconId, playerIconId } from './playerIcons'
@@ -217,6 +218,7 @@ interface LiveMap {
   playersDrawn: number
   viewTold: number
   playerMarkers: Map<number, { marker: maplibregl.Marker; name: string }>
+  nearbySmoother: NearbySmoother
   /** Under TruckersMP, driving a route: the route ahead (its traffic shown on it), when it was last worked
    * out, and the read of the trucks along it last shown (`null`: to show anew). */
   ahead: Point[] | null
@@ -465,6 +467,7 @@ function create(data: MapData, appearance: Appearance): LiveMap {
     playersDrawn: 0,
     viewTold: 0,
     playerMarkers: new Map(),
+    nearbySmoother: new NearbySmoother(),
     ahead: null,
     aheadTold: 0,
     aheadShown: null,
@@ -817,10 +820,14 @@ function syncPlayers(target: LiveMap, now: number) {
     setMapView(hosts.length > 0 ? viewArea(target.map) : null)
   }
   const { tracks, names, clock } = useTruckersMp.getState()
-  const around = useLive.getState().nearby?.players ?? []
-  if (hosts.length === 0 || now - target.playersDrawn < PLAYERS_DRAWN_EVERY) return
+  const nearby = useLive.getState().nearby
+  const hasNearby = Boolean(nearby && nearby.players.length > 0)
+  // Smoothly update nearby Convoy/TMP players every rendered frame (in lockstep with the 60 FPS camera);
+  // keep the lighter 33 ms cadence when only remote TruckersMP feed tracks are present.
+  if (hosts.length === 0 || (!hasNearby && now - target.playersDrawn < PLAYERS_DRAWN_EVERY)) return
   // None to draw, and none drawn: nothing to do.
-  if (tracks.size === 0 && around.length === 0) {
+  if (tracks.size === 0 && !hasNearby) {
+    target.nearbySmoother.reset()
     target.currentPeers = []
     if (target.playersShown === 0 && target.playerMarkers.size === 0) return
   }
@@ -828,18 +835,21 @@ function syncPlayers(target: LiveMap, now: number) {
   // The style still loading: next frame.
   if (!source) return
   target.playersDrawn = now
+  const selfTruck = truckAt(samples, now - target.followDelay)
+  const selfPos: readonly [number, number] | null = selfTruck ? [selfTruck.x, selfTruck.z] : null
+  const around = target.nearbySmoother.sample(nearby, selfPos, now)
   const point = (x: number, z: number, bearing: number) => ({
     type: 'Feature' as const,
     properties: { bearing },
     geometry: { type: 'Point' as const, coordinates: toLngLat(x, z) },
   })
-  // Around the player, as the SDK has them; the feed's own place for them left out.
-  const close = new Set(around.map(([id]) => id))
+  // Around the player, smoothed from Convoy/SDK snapshots; the feed's own place for them left out.
+  const close = new Set(around.map((p) => p.id))
   const t = now / 1000 + (clock ?? 0) - PLAYERS_BEHIND
   const rendered: { id: number; coords: [number, number]; name: string; priority: number }[] = []
   const peers: PeerSample[] = []
   const features = [
-    ...around.map(([id, x, z, heading, sdkName]) => {
+    ...around.map(({ id, x, z, heading, name: sdkName }) => {
       const coords = toLngLat(x, z)
       const label = (sdkName && sdkName.trim()) || names.get(id) || ''
       if (label) rendered.push({ id, coords, name: label, priority: 0 })
@@ -1080,13 +1090,13 @@ function place() {
       syncGarages(current)
       syncSecretRoads(current, now)
       syncJobSpots(current)
-      syncPlayers(current, now)
       syncRouteTraffic(current, now)
       syncRoute(current, now)
       syncCanopies(current, now)
       current.raised?.update(now)
       current.meshes?.update(now)
       updateCamera(current, now, dt)
+      syncPlayers(current, now)
       showLabels(current)
       keepView(current, now)
     })
@@ -1383,8 +1393,9 @@ function syncCanopies(target: LiveMap, now: number) {
 function syncJobSpots(target: LiveMap) {
   const source = target.map.getSource<GeoJSONSource>(JOB_SPOTS_SOURCE)
   if (!source) return
-  const { job, jobSpots, telemetry } = useLive.getState()
-  const spot = activeJobSpot(job, jobSpots, telemetry?.trailerConnected)
+  const { job, jobSpots, jobCoupledKey, telemetry } = useLive.getState()
+  const coupledDuringJob = Boolean(job && jobCoupledKey === jobRunSignature(job))
+  const spot = activeJobSpot(job, jobSpots, telemetry?.trailerConnected, coupledDuringJob)
   const key = jobSpotKey(spot)
   if (target.jobSpotShown === key) return
   target.jobSpotShown = key
@@ -1403,8 +1414,9 @@ function syncRoute(target: LiveMap, now: number) {
   const head = map.getSource<GeoJSONSource>(ROUTE_HEAD_SOURCE)
   target.progress = null
   if (!rest || !head) return
-  const { route, routeNext, job, jobSpots, telemetry } = useLive.getState()
-  const role = destinationFlagRole(job, telemetry?.trailerConnected, jobSpots?.selectedTarget ?? -1)
+  const { route, routeNext, job, jobSpots, jobCoupledKey, telemetry } = useLive.getState()
+  const coupledDuringJob = Boolean(job && jobCoupledKey === jobRunSignature(job))
+  const role = destinationFlagRole(job, telemetry?.trailerConnected, jobSpots?.selectedTarget ?? -1, coupledDuringJob)
   if (target.destinationRole !== role) {
     target.destinationRole = role
     destination.getElement().className = role === 'waypoint' ? 'map-destination' : `map-destination ${role}`
@@ -1418,7 +1430,7 @@ function syncRoute(target: LiveMap, now: number) {
     target.dropoffPreviewKey = dropoffKey
     const dropoffAt =
       dropoffKey && target.places
-        ? findJobDropoffPlace(target.places, job, telemetry?.trailerConnected, jobSpots?.selectedTarget ?? -1)
+        ? findJobDropoffPlace(target.places, job, telemetry?.trailerConnected, jobSpots?.selectedTarget ?? -1, coupledDuringJob)
         : null
     if (dropoffAt) {
       dropoffPreview.setLngLat(dropoffAt)
@@ -1519,7 +1531,13 @@ function updateCamera(target: LiveMap, now: number, dt: number) {
   }
 
   const liveState = useLive.getState()
-  const activeSpot = activeJobSpot(liveState.job, liveState.jobSpots, liveState.telemetry?.trailerConnected)
+  const coupledDuringJob = Boolean(liveState.job && liveState.jobCoupledKey === jobRunSignature(liveState.job))
+  const activeSpot = activeJobSpot(
+    liveState.job,
+    liveState.jobSpots,
+    liveState.telemetry?.trailerConnected,
+    coupledDuringJob,
+  )
   const routeEnd = liveState.route?.nodes.at(-1)?.position ?? null
   const yard = stepYardZoom(target.yardZoom, {
     nowMs: now,

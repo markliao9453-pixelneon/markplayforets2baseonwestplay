@@ -3,6 +3,7 @@ import { formatTripDistance } from '../../../shared/format'
 import type { GameCurrencyInfo } from '../../../shared/host'
 import { useAppIcon } from '../../state/hooks'
 import { useCabin, useLive } from '../../state/store'
+import { isAwaitingJobPickup, jobRunSignature } from '../../maps/jobSpots'
 import { useText } from '../../state/text'
 import {
   clampPercent,
@@ -40,6 +41,8 @@ export function JobApp() {
   const w = text.markplay.job
   const isZh = text.locale.toLowerCase().startsWith('zh')
   const job = useLive((state) => state.job)
+  const jobSpots = useLive((state) => state.jobSpots)
+  const jobCoupledKey = useLive((state) => state.jobCoupledKey)
   const telemetry = useLive(
     useShallow((state) => {
       const raw = state.telemetry
@@ -98,11 +101,19 @@ export function JobApp() {
     ? w.specialTransport
     : (w.markets[marketKey] ?? w.markets.unknown)
 
+  const coupledDuringJob = Boolean(job && jobCoupledKey === jobRunSignature(job))
+  const awaitingPickup = isAwaitingJobPickup(
+    job,
+    telemetry?.trailerConnected,
+    jobSpots?.selectedTarget ?? -1,
+    coupledDuringJob,
+  )
+
   const plannedKm = Math.max(0, job.plannedDistanceKm || 0)
   const navMeters = Math.max(0, telemetry?.navigationDistance ?? 0)
   const navKm = navMeters / 1000
   const progress =
-    job.cargoLoaded && plannedKm > 0
+    !awaitingPickup && plannedKm > 0
       ? Math.max(2, Math.min(98, Math.round(((plannedKm - navKm) / plannedKm) * 100)))
       : 4
 
@@ -121,7 +132,7 @@ export function JobApp() {
   // Fuel reachability calculation
   const fuelLitres = Math.max(0, telemetry?.fuel ?? 0)
   const fuelRangeKm = Math.max(0, telemetry?.fuelRange ?? 0)
-  const remainingKm = navKm > 0 ? navKm : plannedKm
+  const remainingKm = !awaitingPickup && navKm > 0 ? navKm : plannedKm
   const reachesDest = fuelRangeKm > 0 ? fuelRangeKm >= remainingKm : true
   const litresPerKm =
     telemetry?.fuelAvgConsumption && telemetry.fuelAvgConsumption > 0.001
@@ -268,8 +279,8 @@ export function JobApp() {
             <div className="job-compact-top">
               <div className="job-compact-title">
                 <div className="job-badges">
-                  <span className={`job-badge status ${job.cargoLoaded ? 'delivering' : 'pickup'}`}>
-                    {job.cargoLoaded ? w.statusDelivering : w.statusPickup}
+                  <span className={`job-badge status ${!awaitingPickup ? 'delivering' : 'pickup'}`}>
+                    {!awaitingPickup ? w.statusDelivering : w.statusPickup}
                   </span>
                   <span className="job-badge market">{marketLabel}</span>
                 </div>

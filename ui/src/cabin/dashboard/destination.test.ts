@@ -75,8 +75,17 @@ describe('destinationView', () => {
     expect(late?.late).toBe(true)
   })
 
-  it('shows the pickup with the cargo before it is loaded', () => {
+  it('shows the pickup with the cargo before it is loaded or before coupling an external contract', () => {
     expect(destinationView({ ...job, cargoLoaded: false }, null, telemetry, [], text, 0)).toEqual({
+      kicker: 'Pickup',
+      title: 'Agrominta',
+      subtitle: 'Bari',
+      detail: 'Tomatoes · 18.4 t',
+      late: false,
+    })
+    expect(
+      destinationView({ ...job, cargoLoaded: true, market: 'external_contracts' }, null, telemetry, [], text, 0, undefined, false, undefined, true),
+    ).toEqual({
       kicker: 'Pickup',
       title: 'Agrominta',
       subtitle: 'Bari',

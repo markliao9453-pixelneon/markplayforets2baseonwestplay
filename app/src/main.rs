@@ -223,6 +223,7 @@ async fn mail_account_test(
 enum Social {
     Discord,
     Github,
+    X,
 }
 
 /// Opens MarkPlay's fixed community or official repository link in the player's browser.
@@ -231,6 +232,7 @@ fn open_social(site: Social) {
     westplay_host::browser::open(match site {
         Social::Discord => "https://discord.gg/JNqYadN8dG",
         Social::Github => "https://github.com/markliao9453-pixelneon/markplayforets2baseonwestplay",
+        Social::X => "https://x.com/MarkPlayForETS2",
     });
 }
 

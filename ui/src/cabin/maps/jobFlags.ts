@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import type { JobInfo } from '../../shared/host'
-import { isCompanyTrailerMarket } from './jobSpots'
+import { isAwaitingJobPickup } from './jobSpots'
 import type { Destination } from './places'
 
 export type DestinationFlagRole = 'pickup' | 'dropoff' | 'waypoint'
@@ -18,11 +18,10 @@ export function destinationFlagRole(
   job: Pick<JobInfo, 'active' | 'cargoLoaded' | 'market'> | null,
   trailerConnected?: boolean,
   selectedTarget = -1,
+  coupledDuringJob = false,
 ): DestinationFlagRole {
   if (!job?.active) return 'waypoint'
-  const awaitingCompanyTrailer =
-    isCompanyTrailerMarket(job.market) && trailerConnected === false && selectedTarget < 0
-  return job.cargoLoaded && !awaitingCompanyTrailer ? 'dropoff' : 'pickup'
+  return isAwaitingJobPickup(job, trailerConnected, selectedTarget, coupledDuringJob) ? 'pickup' : 'dropoff'
 }
 
 function norm(text: string | undefined): string {
@@ -30,7 +29,7 @@ function norm(text: string | undefined): string {
 }
 
 /**
- * While heading to pick up cargo (`job.active && !job.cargoLoaded`), locates the final drop-off company in
+ * While heading to pick up cargo (`isAwaitingJobPickup`), locates the final drop-off company in
  * `places` so the map can show a secondary red drop-off flag alongside the active green pickup flag.
  * Returns `null` unless a single unambiguous company matches both city and company name.
  */
@@ -39,8 +38,9 @@ export function findJobDropoffPlace(
   job: Pick<JobInfo, 'active' | 'cargoLoaded' | 'market' | 'destinationCity' | 'destinationCompany'> | null,
   trailerConnected?: boolean,
   selectedTarget = -1,
+  coupledDuringJob = false,
 ): [number, number] | null {
-  if (destinationFlagRole(job, trailerConnected, selectedTarget) !== 'pickup' || !job) return null
+  if (destinationFlagRole(job, trailerConnected, selectedTarget, coupledDuringJob) !== 'pickup' || !job) return null
   const city = norm(job.destinationCity)
   const company = norm(job.destinationCompany)
   if (!city || !company) return null

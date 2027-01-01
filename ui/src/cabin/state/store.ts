@@ -19,6 +19,7 @@ import {
   type TruckInfo,
 } from '../../shared/host'
 import type { Maneuver, TurnKind } from '../maps/guidance'
+import { jobRunSignature } from '../maps/jobSpots'
 import {
   receiveAnswer as receiveAppleMusicAnswer,
   receivePlayback as receiveAppleMusicPlayback,
@@ -523,6 +524,8 @@ export interface LiveState {
   job: JobInfo | null
   /** Live pickup trailer spot & selected delivery parking spot (`null`: none). */
   jobSpots: JobSpots | null
+  /** Signature of the active job once a trailer has been coupled during this run (`null`: not coupled yet). */
+  jobCoupledKey: string | null
   /** The kind of screen the game draws WestPlay on; `null` until it has drawn one. */
   screenLayout: ScreenLayoutId | null
   autoPageHeight: number | null
@@ -605,6 +608,7 @@ export const useLive = create<LiveState>()(() => ({
   truck: previewTruck(),
   job: null,
   jobSpots: null,
+  jobCoupledKey: null,
   screenLayout: previewLayout(),
   autoPageHeight: null,
   ownedGarages: [],
@@ -682,8 +686,15 @@ function receiveHostMessage(now: () => number): (message: HostMessage) => void {
   return (message) => {
     switch (message.type) {
       case 'telemetry': {
-        const previous = useLive.getState().telemetry
-        useLive.setState({ telemetry: message.data })
+        const live = useLive.getState()
+        const previous = live.telemetry
+        const activeJob = live.job?.active ? live.job : null
+        const coupledSig = activeJob && message.data.trailerConnected ? jobRunSignature(activeJob) : null
+        if (coupledSig && live.jobCoupledKey !== coupledSig) {
+          useLive.setState({ telemetry: message.data, jobCoupledKey: coupledSig })
+        } else {
+          useLive.setState({ telemetry: message.data })
+        }
         if (previous?.electricEnabled !== message.data.electricEnabled) {
           // The tablet isn't the truck's screen: no brand as it starts.
           const truckScreen = useLive.getState().screenLayout !== 'tablet'
@@ -697,10 +708,18 @@ function receiveHostMessage(now: () => number): (message: HostMessage) => void {
         useLive.setState({ truck: hasTruck(message.data) ? message.data : null })
         break
       case 'job':
-        useLive.setState((live) => ({
-          job: message.data.active ? message.data : null,
-          jobSpots: message.data.active ? live.jobSpots : null,
-        }))
+        useLive.setState((live) => {
+          if (!message.data.active) {
+            return { job: null, jobSpots: null, jobCoupledKey: null }
+          }
+          const sig = jobRunSignature(message.data)
+          const keepCoupled = live.jobCoupledKey === sig || Boolean(live.telemetry?.trailerConnected)
+          return {
+            job: message.data,
+            jobSpots: live.jobSpots,
+            jobCoupledKey: keepCoupled ? sig : null,
+          }
+        })
         break
       case 'jobSpots':
         useLive.setState({ jobSpots: message.data.active ? message.data : null })
@@ -873,7 +892,7 @@ function receiveHostMessage(now: () => number): (message: HostMessage) => void {
         // The game closed: the screen goes off as with the truck's electrics (the kept apps go with it), and
         // the next game's first telemetry powers it on afresh.
         if (!message.running) {
-          useLive.setState({ telemetry: null, nearby: null, jobSpots: null })
+          useLive.setState({ telemetry: null, nearby: null, jobSpots: null, jobCoupledKey: null })
           useCabin.getState().powerEvent({ type: 'electrics', on: false, at: now() })
         }
         break

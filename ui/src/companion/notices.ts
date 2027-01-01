@@ -8,12 +8,22 @@
  */
 
 export const OFFICIAL_REPO_URL = 'https://github.com/markliao9453-pixelneon/markplayforets2baseonwestplay'
+export const OFFICIAL_X_HANDLE = '@MarkPlayForETS2'
+export const OFFICIAL_CONTACT_EMAIL = 'markplaytheplugin@gmail.com'
 
 export interface OfficialNoticeCopy {
   title: string
   detail: string
   action: string
   trademark: string
+}
+
+export interface OfficialContactCopy {
+  xTitle: string
+  xDetail: string
+  emailTitle: string
+  emailDetail: string
+  emailCopied: string
 }
 
 export interface NewYearGreetingCopy {
@@ -66,6 +76,44 @@ export function officialNoticeCopy(locale: string): OfficialNoticeCopy {
           'MarkPlay is permanently free and open source, published exclusively on GitHub. Never buy paid repacks; forks must preserve copyright notices and rename under GPL-3.0 §7(b)/(e).',
         action: 'Open Official GitHub',
         trademark: 'Copyright © 2026 MarkPlay (Based on WestPlay v2.4.1) · Name & logo trademarks reserved',
+      }
+  }
+}
+
+/** Localized Official X (@MarkPlayForETS2) and Contact Email copy for the companion About page. */
+export function officialContactCopy(locale: string): OfficialContactCopy {
+  switch (noticeLangOf(locale)) {
+    case 'zh-tw':
+      return {
+        xTitle: '官方 X（Twitter）',
+        xDetail: '追蹤最新更新、預告與公告',
+        emailTitle: '聯絡信箱',
+        emailDetail: '點擊複製官方聯絡信箱',
+        emailCopied: '已複製聯絡信箱',
+      }
+    case 'zh-cn':
+      return {
+        xTitle: '官方 X（Twitter）',
+        xDetail: '关注最新更新、预告与公告',
+        emailTitle: '联系邮箱',
+        emailDetail: '点击复制官方联系邮箱',
+        emailCopied: '已复制联系邮箱',
+      }
+    case 'ja':
+      return {
+        xTitle: '公式 X（Twitter）',
+        xDetail: '最新アップデートやお知らせをチェック',
+        emailTitle: 'お問い合わせメール',
+        emailDetail: 'クリックしてメールアドレスをコピー',
+        emailCopied: 'メールアドレスをコピーしました',
+      }
+    default:
+      return {
+        xTitle: 'Official X (Twitter)',
+        xDetail: 'Follow release updates and announcements',
+        emailTitle: 'Contact Email',
+        emailDetail: 'Click to copy the official contact email',
+        emailCopied: 'Contact email copied',
       }
   }
 }

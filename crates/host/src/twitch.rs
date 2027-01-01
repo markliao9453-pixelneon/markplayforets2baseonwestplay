@@ -36,8 +36,18 @@ pub enum Command {
     Volume { percent: u8 },
     /// Quality preference (`auto`, `chunked` for Source, `720p60`, `480p30`).
     Quality { quality: String },
-    /// Show the video at this rectangle of the frame (pixels), under the cabin page.
-    Show { x: f32, y: f32, width: u32, height: u32 },
+    /// Show the video at this rectangle of the frame (pixels), under the cabin page; `crop`: filling it,
+    /// cropped (otherwise all of it, with bars where its shape isn't the rectangle's).
+    Show {
+        x: f32,
+        y: f32,
+        width: u32,
+        height: u32,
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        crop: bool,
+    },
+    /// The video fills its page, cropped, or shows all of it (`Show`'s `crop`, as Twitch's page hears it).
+    Crop { on: bool },
     /// Hide the video visual (audio continues until paused/stopped).
     Hide,
     /// Close the Twitch WebView entirely.
@@ -198,6 +208,7 @@ struct Outbox {
     ready: bool,
     pending: Vec<String>,
     volume: Option<String>,
+    crop: Option<String>,
     speakers: Option<String>,
     head: Option<String>,
     outside: Option<String>,
@@ -211,6 +222,10 @@ impl Outbox {
         match command {
             Command::Volume { .. } => {
                 self.volume = Some(json.clone());
+                return self.ready.then_some(json);
+            }
+            Command::Crop { .. } => {
+                self.crop = Some(json.clone());
                 return self.ready.then_some(json);
             }
             Command::Speakers { .. } => {
@@ -257,7 +272,15 @@ impl Outbox {
         self.ready = true;
         let mut out = Vec::new();
         // Head before speakers: cab_sound.js computes seat gain from head as speakers are placed.
-        for remembered in [&self.volume, &self.head, &self.speakers, &self.outside, &self.equalizer, &self.spectrum] {
+        for remembered in [
+            &self.crop,
+            &self.volume,
+            &self.head,
+            &self.speakers,
+            &self.outside,
+            &self.equalizer,
+            &self.spectrum,
+        ] {
             if let Some(msg) = remembered {
                 out.push(msg.clone());
             }
@@ -306,10 +329,16 @@ impl Twitch {
 
     pub fn command(&self, command: &Command) -> windows::core::Result<()> {
         match command {
-            Command::Show { x, y, width, height } => {
+            Command::Show { x, y, width, height, crop } => {
+                self.pass(&Command::Crop { on: *crop })?;
                 let page = self.frame.get();
                 let (x, y, width, height) = within(page, *x, *y, *width, *height);
-                self.view.place(x, y, width, height)?;
+                // Keep small dashboard mini-players rendered at full quality & scaled down evenly (as youtube.rs).
+                if width * 2 < page.0 {
+                    self.view.fit(page, x, y, width, height)?;
+                } else {
+                    self.view.place(x, y, width, height)?;
+                }
                 self.view.show(true)
             }
             Command::Hide => self.view.show(false),

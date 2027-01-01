@@ -58,6 +58,7 @@ export function destinationView(
   clock: ClockStyle = HOURS_24,
   mph = false,
   resolvedCity?: string | null,
+  awaitingPickup?: boolean,
 ): DestinationView | null {
   // Late or not by the player's own time, as the job's; shown by the cab's clock (a Convoy session's, in
   // the time zone where the truck is: `cabClock`).
@@ -65,7 +66,7 @@ export function destinationView(
   const cab = telemetry ? cabClock(telemetry, clockShift) : 0
   const routeLeft = telemetry && telemetry.navigationDistance > 0 ? telemetry.navigationDistance : null
   if (job) {
-    if (!job.cargoLoaded) {
+    if (awaitingPickup ?? !job.cargoLoaded) {
       const tonnes = (job.cargoMass / 1000).toFixed(1).replace('.', text.decimal)
       return {
         kicker: text.pickup,

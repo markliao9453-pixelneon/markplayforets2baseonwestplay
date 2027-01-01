@@ -41,14 +41,46 @@ export function isCompanyTrailerMarket(market?: string): boolean {
   return market === 'freight_market' || market === 'external_contracts'
 }
 
+/** Stable identifier for the current active job run so we can track whether the trailer has been coupled yet. */
+export function jobRunSignature(
+  job: Pick<
+    JobInfo,
+    'market' | 'sourceCity' | 'sourceCompany' | 'destinationCity' | 'destinationCompany' | 'cargo' | 'deliveryTime' | 'income'
+  >,
+): string {
+  return `${job.market ?? ''}|${job.sourceCity}|${job.sourceCompany}|${job.destinationCity}|${job.destinationCompany}|${job.cargo}|${job.deliveryTime}|${job.income}`
+}
+
+/**
+ * True while the truck still needs to pick up / couple its job cargo:
+ * - Any job with `cargoLoaded === false` (e.g. `cargo_market` / `external_market` before loading).
+ * - `freight_market` / `external_contracts` (where SCS SDK always sets `cargoLoaded = true`) while uncoupled
+ *   before the trailer has ever been hooked up during this job. Note: WoT `external_contracts` initialize
+ *   `selectedTarget = 0` at job start rather than `-1`, so `coupledDuringJob` prevents misclassifying pickup as
+ *   delivery while still keeping drop-off active when detaching at the destination bay.
+ * - `cargo_market` / `external_market` (including rigid trucks without a semi-trailer) rely strictly on
+ *   `cargoLoaded` so rigid deliveries with `trailerConnected === false` are never misclassified as pickups.
+ */
+export function isAwaitingJobPickup(
+  job: Pick<JobInfo, 'active' | 'cargoLoaded' | 'market'> | null,
+  trailerConnected?: boolean,
+  selectedTarget = -1,
+  coupledDuringJob = false,
+): boolean {
+  if (!job?.active) return false
+  if (!job.cargoLoaded) return true
+  if (!isCompanyTrailerMarket(job.market)) return false
+  if (trailerConnected !== false) return false
+  if (coupledDuringJob) return false
+  if (job.market === 'external_contracts') return true
+  return selectedTarget < 0
+}
+
 /**
  * Selects which exact parking/trailer bay (if any) should be rendered on the map:
- * - While driving to pick up cargo (`!job.cargoLoaded` / `!jobSpots.trailerLoaded`, or for `freight_market` /
- *   `external_contracts` before the company trailer is coupled while `selectedTarget < 0`): green pickup bay (`source`).
- *   Note: `cargo_market` / `external_market` (including rigid trucks without a semi-trailer) rely strictly on
- *   `cargoLoaded` so rigid deliveries with `trailerConnected === false` are never misclassified as pickups.
- * - While delivering after choosing a parking difficulty (`selectedTarget >= 0`, including `3` for rigid):
- *   red delivery parking spot (`target`).
+ * - While driving to pick up cargo (`isAwaitingJobPickup(...)` or `!jobSpots.trailerLoaded`): green pickup bay (`source`).
+ * - While delivering after a delivery target is active (`selectedTarget >= 0`, including `3` for rigid and
+ *   WoT external contracts' pre-populated delivery bay `0`): red delivery parking spot (`target`).
  * - Before choosing parking difficulty (`selectedTarget < 0`) or when unavailable: returns `null` so the map
  *   keeps the standard company flag without mis-marking an unselected bay.
  */
@@ -56,11 +88,11 @@ export function activeJobSpot(
   job: Pick<JobInfo, 'active' | 'cargoLoaded' | 'market'> | null,
   jobSpots: JobSpots | null,
   trailerConnected?: boolean,
+  coupledDuringJob = false,
 ): ActiveJobSpot | null {
   if (!job?.active || !jobSpots?.active) return null
-  const awaitingCompanyTrailer =
-    isCompanyTrailerMarket(job.market) && trailerConnected === false && jobSpots.selectedTarget < 0
-  if (!job.cargoLoaded || !jobSpots.trailerLoaded || awaitingCompanyTrailer) {
+  const awaitingPickup = isAwaitingJobPickup(job, trailerConnected, jobSpots.selectedTarget, coupledDuringJob)
+  if (awaitingPickup || !jobSpots.trailerLoaded) {
     if (!isValidSpot(jobSpots.source)) return null
     return {
       role: 'pickup',

@@ -176,7 +176,7 @@ export function openSupportPage(): Promise<void> {
 }
 
 /** MarkPlay's fixed community and official repository links. */
-export type Social = 'discord' | 'github'
+export type Social = 'discord' | 'github' | 'x'
 
 /** Opens one of WestPlay's pages elsewhere in the player's browser (the app holds their addresses). */
 export function openSocial(site: Social): Promise<void> {

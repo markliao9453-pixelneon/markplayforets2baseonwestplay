@@ -97,13 +97,14 @@ export function Shell({ children, overlay, entering = false }: ShellProps) {
   const watchingTwitch = useTwitch((state) => state.open)
   const watching = watchingYouTube || watchingTwitch
   const holdSidebar = useYouTube((state) => state.holdSidebar) || useTwitch((state) => state.holdSidebar)
-  // YouTube Music's music video in its Now Playing, the same way.
+  // YouTube / Twitch / YouTube Music video cutout in the CarPlay area.
   const youtubeHole = useYouTube((state) => state.hole)
+  const twitchHole = useTwitch((state) => state.hole)
   const musicHole = useYouTubeMusic((state) => state.hole)
   // Safari's page the same way, with what of Safari is drawn over it (apps/safari/hole.ts).
   const pageHole = usePageHole((state) => state.hole)
   const pageCovers = usePageHole((state) => state.covers)
-  const hole = youtubeHole ?? musicHole ?? pageHole
+  const hole = youtubeHole ?? twitchHole ?? musicHole ?? pageHole
   const covers = useMemo(() => (pageHole ? Object.values(pageCovers) : []), [pageHole, pageCovers])
   // Over a video full screen, pointing at the left edge brings the sidebar back (shell/sidebarPeek.ts).
   const carplay = useRef<HTMLDivElement>(null)
