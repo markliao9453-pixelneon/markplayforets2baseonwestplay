@@ -178,7 +178,7 @@ jobs:
           RUST_CRATES: ${{ steps.changes.outputs.rust_crates }}
         run: |
           if ($env:RUST_SCOPE -eq 'workspace') {
-            cargo test --workspace --release --lib --bins --tests -- --skip lists_this_pcs_gpus_with_ids_that_tell_them_apart --skip a_game_run_normally_isnt_elevated
+            cargo test --workspace --release --all-targets -- --skip lists_this_pcs_gpus_with_ids_that_tell_them_apart --skip a_game_run_normally_isnt_elevated
           } else {
             $pkgArgs = @()
             foreach ($c in ($env:RUST_CRATES -split ',' | Where-Object { $_ })) {
@@ -186,7 +186,7 @@ jobs:
               $pkgArgs += $c
             }
             Write-Host "Running targeted Rust tests: $pkgArgs"
-            cargo test @pkgArgs --release --lib --bins --tests -- --skip lists_this_pcs_gpus_with_ids_that_tell_them_apart --skip a_game_run_normally_isnt_elevated
+            cargo test @pkgArgs --release --all-targets -- --skip lists_this_pcs_gpus_with_ids_that_tell_them_apart --skip a_game_run_normally_isnt_elevated
           }
 
       - name: Publish signed MarkPlay-Setup.exe & auto-updater feed

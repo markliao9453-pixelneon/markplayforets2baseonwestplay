@@ -20,3 +20,4 @@ description: MarkPlay 核心安全紅線、CI 防呆與規則索引（所有對�
 - 允許外部 CLI（如 `gh release view`、`gh api`）回傳非零狀態的步驟，腳本尾端必須加 `$global:LASTEXITCODE = 0` 與 `exit 0`。
 - 動態旗標（如 `-p crate1 -p crate2`）一律組成 PowerShell 陣列並用 `@pkgArgs` 展開，禁止拼成單一字串。
 - **Changelog／Release 正則必含完整 SemVer 與空白邊界**：`sync-releases.yml` 與 `build.yml` 擷取版本標題時必須匹配可選 `-prerelease` 尾碼（如 `(?:\-[0-9A-Za-z.-]+)?`）並要求版號後接空白或行尾 `(?:\s|$)`，嚴禁使用 `\b` 或截斷 `-beta.N`（否則舊版 `-beta.1` 會覆蓋正式版 GitHub Release 說明）。
+- **單一套件 `cargo test -p` 禁止無條件加 `--lib`**：`westplay-app`、`westplay-probe`、`westplay-maps` 為純 binary 套件（無 `src/lib.rs`），當 CI 變更偵測只針對這類套件執行 `cargo test -p <crate> --lib --bins --tests` 時，Cargo 會直接回報 `error: no library targets found in package`；CI 測試一律改用 `--all-targets`（同樣會略過 doctests，且對純 lib、純 bin 與 workspace 皆相容）。
