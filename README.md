@@ -121,6 +121,17 @@ MarkPlay 介面與車機系統完整支援與 ETS2／ATS 同步的 **43 種語�
 
 ---
 
+## 模組作者：第三方自製螢幕相容規範
+
+歡迎為 ETS2 / ATS 製作相容 MarkPlay 的自製車機、中控內裝或外掛平板配件！MarkPlay 支援兩種官方掛載方式：
+
+- **標準車內 GPS 螢幕（最推薦）**：照 SCS 原廠規範使用 `gps_path` 與 `gps.tobj`（實體尺寸 `≥ 8.0 × 4.5 cm`），MarkPlay 會自動掃描 3D 模型並依實際長寬比自動排版（支援橫式、超寬、直立螢幕）。
+- **外掛配件螢幕**：將配件螢幕材質指向 `/material/ui/westplay/screen_tablet.tobj`（固定比例約 `1.425:1`，請僅設 `interior_model` 避免破壞車外視角偵測）。
+
+👉 完整技術細節、材質範例、UV 設定與相容承諾請見：**[第三方自製螢幕相容規範（CUSTOM_SCREENS.md）](docs/readme/CUSTOM_SCREENS.md)**。
+
+---
+
 ## 更新日誌
 
 > 完整歷史紀錄請見 [CHANGELOG.md](CHANGELOG.md) 或 [GitHub Releases](https://github.com/markliao9453-pixelneon/markplayforets2baseonwestplay/releases)。
