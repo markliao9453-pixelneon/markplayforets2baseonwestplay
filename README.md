@@ -27,6 +27,12 @@
     <a href="#更新日誌">
       <img alt="更新日誌" src="https://img.shields.io/badge/%E6%9B%B4%E6%96%B0%E6%97%A5%E8%AA%8C-Changelog-10B981?style=for-the-badge" />
     </a>
+    <a href="https://x.com/MarkPlayForETS2">
+      <img alt="X @MarkPlayForETS2" src="https://img.shields.io/badge/X-@MarkPlayForETS2-000000?style=for-the-badge&logo=x&logoColor=white" />
+    </a>
+    <a href="mailto:markplaytheplugin@gmail.com">
+      <img alt="Email markplaytheplugin@gmail.com" src="https://img.shields.io/badge/Email-markplaytheplugin%40gmail.com-EA4335?style=for-the-badge&logo=gmail&logoColor=white" />
+    </a>
   </p>
   <p>
     <img alt="Platform: Windows 10/11" src="https://img.shields.io/badge/Windows-10%20%7C%2011%20(x64)-0078D6?style=flat-square" />

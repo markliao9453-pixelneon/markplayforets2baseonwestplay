@@ -27,6 +27,12 @@
     <a href="#änderungsprotokoll">
       <img alt="Änderungsprotokoll" src="https://img.shields.io/badge/%C3%84nderungsprotokoll-Changelog-10B981?style=for-the-badge" />
     </a>
+    <a href="https://x.com/MarkPlayForETS2">
+      <img alt="X @MarkPlayForETS2" src="https://img.shields.io/badge/X-@MarkPlayForETS2-000000?style=for-the-badge&logo=x&logoColor=white" />
+    </a>
+    <a href="mailto:markplaytheplugin@gmail.com">
+      <img alt="Email markplaytheplugin@gmail.com" src="https://img.shields.io/badge/Email-markplaytheplugin%40gmail.com-EA4335?style=for-the-badge&logo=gmail&logoColor=white" />
+    </a>
   </p>
   <p>
     <img src="../images/home-dark.jpg" width="840" alt="MarkPlay Startseite" />

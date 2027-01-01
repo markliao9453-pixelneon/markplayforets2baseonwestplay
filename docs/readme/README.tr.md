@@ -27,6 +27,12 @@
     <a href="#değişiklik-günlüğü">
       <img alt="Değişiklik Günlüğü" src="https://img.shields.io/badge/De%C4%9Fi%C5%9Fiklik%20G%C3%BCnl%C3%BC%C4%9F%C3%BC-Changelog-10B981?style=for-the-badge" />
     </a>
+    <a href="https://x.com/MarkPlayForETS2">
+      <img alt="X @MarkPlayForETS2" src="https://img.shields.io/badge/X-@MarkPlayForETS2-000000?style=for-the-badge&logo=x&logoColor=white" />
+    </a>
+    <a href="mailto:markplaytheplugin@gmail.com">
+      <img alt="Email markplaytheplugin@gmail.com" src="https://img.shields.io/badge/Email-markplaytheplugin%40gmail.com-EA4335?style=for-the-badge&logo=gmail&logoColor=white" />
+    </a>
   </p>
   <p>
     <img src="../images/home-dark.jpg" width="840" alt="MarkPlay Ana Ekran" />
